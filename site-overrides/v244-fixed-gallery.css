@@ -57,13 +57,14 @@
 .page-cabinet .cabinet-grid>.cab-card.cab-tall p{-webkit-line-clamp:9}
 .page-cabinet .cabinet-grid>.cab-card:hover{transform:none!important;box-shadow:0 10px 30px #0006,inset 0 0 0 1px var(--rarity)}
 
-/* Lore gallery follows the same fixed-unit geometry. Existing editorial sizes
-   survive: compact, wide and spotlight are different *fixed* spans. */
+/* Lore gallery fills the entire available width with responsive equal columns.
+   Compact, wide and spotlight retain their editorial spans and fixed heights. */
 .page-library .tv-lore{container-type:inline-size}
 .page-library .tv-lore .lore-grid{
- display:grid!important;grid-template-columns:repeat(auto-fill,236px)!important;
+ display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))!important;
+ width:100%;min-width:0;box-sizing:border-box;
  grid-auto-rows:202px!important;grid-auto-flow:row dense!important;
- gap:13px!important;justify-content:start!important;align-content:start!important;
+ gap:13px!important;justify-content:stretch!important;align-content:start!important;
 }
 .page-library .tv-lore .lore-grid>.lore-card{
  box-sizing:border-box!important;width:100%!important;height:202px!important;
@@ -89,6 +90,8 @@
 @container (max-width:505px){
  .page-cabinet .cabinet-grid.v2-grid.four{grid-template-columns:repeat(auto-fill,236px)!important}
  .page-cabinet .cabinet-grid>.cab-card.cab-featured{grid-column:span 1}
+}
+@container (max-width:432px){
  .page-library .tv-lore .lore-grid>.lore-card.wide,
  .page-library .tv-lore .lore-grid>.lore-card.spotlight{grid-column:span 1!important}
  .page-library .tv-lore .lore-grid>.lore-card.spotlight{
