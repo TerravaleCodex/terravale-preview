@@ -411,8 +411,54 @@ function render(section,c,result,refresh){
   window.TerravaleVerifiedAccount?.state?.profile?.is_dm;
  viewWallet(section,c,result,refresh,!!isDm);
 }
+// Draft visibility policies are deliberately separate from wallet balances.
+// Party scope waits for authoritative multi-party membership; never infer it.
+const visibilityDrafts=new Map();
+function renderCurrencyVisibility(host,campaign,chars){
+ const id=String(campaign?.id||campaign||chars[0]?.campaign||'');
+ const account=String(window.TerravaleVerifiedAccount?.state?.user?.id||'');
+ const key=account+'|'+id;
+ if(!visibilityDrafts.has(key))visibilityDrafts.set(key,{campaign:{},characters:{}});
+ const draft=visibilityDrafts.get(key);
+ let scope='campaign',recipient=chars[0]?.id||'';
+ const panel=el('section','tv254-panel tv316-visibility');
+ const header=el('div','tv316-visibility-head');
+ header.append(el('div','tv254-eyebrow','TREASURY · DISCOVERY'),el('h3','','Currency visibility'),el('p','tv254-muted','Choose which currencies players should know about. Hidden currencies stay in the DM treasury; balances and exchange rates are not changed.'));
+ const controls=el('div','tv255-chip-row'),targets=el('div','tv255-chip-row'),rows=el('div','tv316-currency-list');
+ const note=el('p','tv254-muted','Unsaved preview · changes do not yet affect player wallets.');
+ const reset=button('Reset scope',()=>{if(scope==='campaign')draft.campaign={};else delete draft.characters[recipient];draw()});
+ function draw(){
+  controls.replaceChildren();targets.replaceChildren();rows.replaceChildren();
+  for(const [id,label] of [['campaign','Campaign'],['party','Party'],['character','Character']]){
+   const b=button(label,()=>{scope=id;draw()},'tv255-choice-chip'+(scope===id?' chosen':''));
+   b.setAttribute('aria-pressed',String(scope===id));controls.append(b);
+  }
+  if(scope==='party'){targets.append(el('p','tv254-muted','Party-specific visibility requires the planned multi-party membership system. Campaign and character previews are available now.'));reset.disabled=true;return}
+  reset.disabled=false;
+  if(scope==='character'){
+   for(const c of chars){const b=button(c.name,()=>{recipient=c.id;draw()},'tv255-choice-chip'+(recipient===c.id?' chosen':''));b.setAttribute('aria-pressed',String(recipient===c.id));targets.append(b)}
+   if(!recipient){rows.append(el('p','tv254-muted','No characters available.'));reset.disabled=true;return}
+  }
+  const current=scope==='campaign'?draft.campaign:(draft.characters[recipient]||={});
+  for(const system of rules().currencies){
+   const row=el('div','tv316-currency-row'),copy=el('div');
+   const inherited=draft.campaign[system.id]??true;
+   const value=current[system.id]??(scope==='campaign'?true:'inherit');
+   const effective=value==='inherit'?inherited:value;
+   copy.append(el('strong','',system.name),el('small','tv254-muted',effective?'Visible to players (preview)':'Hidden from players (preview)'));
+   const buttons=el('div','tv255-chip-row');
+   for(const [v,label] of (scope==='campaign'?[[true,'Visible'],[false,'Hidden']]:[['inherit','Inherit'],[true,'Visible'],[false,'Hidden']])){
+    const b=button(label,()=>{if(v==='inherit')delete current[system.id];else current[system.id]=v;draw()},'tv255-choice-chip'+(value===v?' chosen':''));
+    b.setAttribute('aria-pressed',String(value===v));buttons.append(b);
+   }
+   row.append(copy,buttons);rows.append(row);
+  }
+ }
+ panel.append(header,controls,targets,rows,note,reset);host.append(panel);draw();
+}
 function renderTreasury(host,campaign,chars){
  host.replaceChildren();
+ renderCurrencyVisibility(host,campaign,chars);
  if(!chars.length){host.append(el('p','tv254-muted','No characters in the campaign.'));return}
  const chosen=chars.find(c=>c.id===renderTreasury.selected)||chars[0];
  renderTreasury.selected=chosen.id;
