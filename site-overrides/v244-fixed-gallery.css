@@ -1,13 +1,13 @@
-/* V2.44 fixed geometry gallery: width and height remain stable during sidebar morph.
-   The grid fills open cells and the cards move; an item never stretches into
-   an abandoned grid column. All colours use the real V2 theme and rarity tokens. */
+/* Responsive gallery columns fill the available width while preserving fixed
+   row heights, editorial card spans and native rarity/theme colours. */
 #pageRoot.page-cabinet{container-type:inline-size}
 .page-cabinet .cabinet-grid.v2-grid.four{
  display:grid!important;
- grid-template-columns:repeat(auto-fill,236px)!important;
+ grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))!important;
  grid-auto-rows:190px!important;
  grid-auto-flow:row dense!important;
- align-content:start;justify-content:start;
+ align-content:start;justify-content:stretch;
+ width:100%;min-width:0;box-sizing:border-box;
  gap:14px!important;
 }
 .page-cabinet .cabinet-grid>.cab-card{
