@@ -232,13 +232,22 @@ function viewTreasurySimple(host,c,result){
  }
  host.append(details);
 }
-function viewWallet(host,c,result,refresh,isDm){
+function viewWallet(host,c,result,refresh,isDm,playerPreview=false){
  if(isDm){viewTreasurySimple(host,c,result);return}
  host.replaceChildren();
  if(!result){host.append(el('p','tv254-muted','Loading native holdings…'));return}
  const p=stateFor(c);
- const systems=rules().currencies;
+ const allowed=previewCurrencySystems(c);
+ const systems=rules().currencies.filter(s=>allowed.has(s.id));
+ const lookup=denomLookup();
+ const original=result;
+ result={...result,holdings:allHoldings(result).filter(r=>allowed.has(lookup.get(r.denomination_id)?.system_id)),ledger:(result.ledger||[]).filter(r=>allowed.has(lookup.get(r.denomination_id)?.system_id))};
  const total=sumGC(result);
+ if(!systems.length){host.append(el('h3','','Coin Purse'),el('p','tv254-muted','No currencies available.'));return}
+ if(!systems.some(s=>s.id===p.display))p.display=systems[0].id;
+ if(!systems.some(s=>s.id===p.system)){p.system=systems[0].id;p.denom=null}
+ const preview=hasVisibilityDraft(c);
+ if(preview)host.append(el('p','tv254-muted','DM visibility preview · local to this account and browser; not saved to the campaign.'));
  const info=el('div','tv255-wallet-header');
  info.append(el('div','tv254-eyebrow',isDm?'DM TREASURY · NATIVE CURRENCY':'CHARACTER WALLET · ACTUAL HOLDINGS'),
   el('h3','',isDm?'Treasury · '+title(c):'Coin Purse'));
@@ -246,16 +255,16 @@ function viewWallet(host,c,result,refresh,isDm){
  const renderConverted=(delta)=>{
   const i=(displayIndex+delta+systems.length)%systems.length;
   p.display=systems[i]?.id||'guild-seals';
-  viewWallet(host,c,result,refresh,isDm);
+  viewWallet(host,c,original,refresh,isDm,playerPreview);
  };
  const shown=systems[displayIndex]||systems[0];
  const converter=el('div','tv256-conversion-carousel');
  converter.title='Display only · actual holdings total '+total.toLocaleString()+' Guild Copper';
  converter.setAttribute('aria-label','Display currency conversion');
  const prev=button('‹',()=>renderConverted(-1),'tv256-currency-arrow');
- prev.setAttribute('aria-label','Previous display currency');
+ prev.setAttribute('aria-label','Previous display currency');prev.disabled=systems.length<2;
  const next=button('›',()=>renderConverted(1),'tv256-currency-arrow');
- next.setAttribute('aria-label','Next display currency');
+ next.setAttribute('aria-label','Next display currency');next.disabled=systems.length<2;
  const conversion=el('div','tv256-conversion-readout');
  if(shown){
   conversion.append(el('small','','EQUIVALENT IN '+shown.name));
@@ -318,7 +327,7 @@ function viewWallet(host,c,result,refresh,isDm){
   const back=button('‹',()=>selectNext(-1),'tv256-currency-arrow');
   back.setAttribute('aria-label','Previous currency to record');
   const forward=button('›',()=>selectNext(1),'tv256-currency-arrow');
-  forward.setAttribute('aria-label','Next currency to record');
+  forward.setAttribute('aria-label','Next currency to record');back.disabled=forward.disabled=systems.length<2;
   const current=el('strong','tv256-record-currency',selected?.name||'Currency');
   systemBar.append(back,current,forward);
   denominationBar.replaceChildren();
@@ -341,6 +350,7 @@ function viewWallet(host,c,result,refresh,isDm){
   if(!Number.isInteger(count)||count<1||count>1000000){status.textContent='Choose a whole amount between 1 and 1,000,000.';return}
   const delta=count*sign;
   const id=p.denom;
+  if(!previewCurrencySystems(c).has(denomLookup().get(id)?.system_id)){status.textContent='Currency is not available in this preview.';return}
   const held=Number(allHoldings(result).find(x=>x.denomination_id===id)?.quantity)||0;
   if(delta<0&&held<count){
    status.textContent='You only have '+held+' of this denomination. You cannot spend coins you do not have.';return;
@@ -414,6 +424,13 @@ function render(section,c,result,refresh){
 // Draft visibility policies are deliberately separate from wallet balances.
 // Party scope waits for authoritative multi-party membership; never infer it.
 const visibilityDrafts=new Map();
+function visibilityKey(c){return String(window.TerravaleVerifiedAccount?.state?.user?.id||'')+'|'+String(c.campaign||'')}
+function hasVisibilityDraft(c){const d=visibilityDrafts.get(visibilityKey(c));return !!d&&(Object.keys(d.campaign).length>0||Object.keys(d.characters[c.id]||{}).length>0||Object.keys(d.parties).length>0)}
+function previewCurrencySystems(c){
+ const d=visibilityDrafts.get(visibilityKey(c));
+ const party=d?.partyList?.find(p=>p.character_ids?.includes(c.id));
+ return new Set(rules().currencies.filter(s=>(d?.characters[c.id]?.[s.id]??(party?d?.parties[party.id]?.[s.id]:undefined)??d?.campaign[s.id]??true)).map(s=>s.id));
+}
 const treasuryTabs=new Map();
 function renderCurrencyVisibility(host,campaign,chars){
  const id=String(campaign?.id||campaign||chars[0]?.campaign||'');
@@ -460,7 +477,7 @@ function renderCurrencyVisibility(host,campaign,chars){
   }
  }
  panel.append(controls,targets,toolbar,rows);host.append(panel);draw();
- if(api()&&id)api().rpc('terravale_list_campaign_parties',{p_campaign:id}).then(({data,error})=>{if(!error&&Array.isArray(data)&&panel.isConnected){parties=data;draw()}}).catch(()=>{});
+ if(api()&&id)api().rpc('terravale_list_campaign_parties',{p_campaign:id}).then(({data,error})=>{if(!error&&Array.isArray(data)&&panel.isConnected){parties=data;draft.partyList=data;draw()}}).catch(()=>{});
 }
 function renderTreasury(host,campaign,chars){
  host.replaceChildren();
