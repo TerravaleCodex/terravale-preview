@@ -42,7 +42,7 @@
  position:fixed;inset:0;margin:auto;max-height:min(86vh,850px);
  width:min(540px,calc(100vw - 26px));max-width:none;box-sizing:border-box;
  padding:0;border:1px solid var(--edge,var(--s20-edge));border-top:3px solid var(--tv263-color);
- border-radius:15px;background:var(--panel,var(--s20-panel,#10182e));color:var(--ink,var(--s20-ink,#f5f5fa));
+ border-radius:15px;background:var(--surface,var(--bg,#141414));color:var(--ink,#f5f5fa);
  box-shadow:0 20px 75px #0009;overflow-y:auto;z-index:2147483000;
 }
 .tv263-item-inspector[data-rarity="Uncommon"]{--tv263-color:#54bfa0}
@@ -51,7 +51,7 @@
 .tv263-item-inspector[data-rarity="Legendary"]{--tv263-color:#e0ae58}
 .tv263-item-inspector[data-rarity="Artifact"]{--tv263-color:#e57c84}
 .tv263-item-inspector[data-rarity="Unique"]{--tv263-color:#d6baff}
-.tv263-item-inspector::backdrop{background:rgba(2,5,14,.75);backdrop-filter:blur(5px)}
+.tv263-item-inspector::backdrop{background:color-mix(in srgb,var(--bg,#000) 75%,transparent);backdrop-filter:blur(5px)}
 .tv263-inspector-shell{display:grid;gap:16px;padding:24px 26px 20px}
 .tv263-inspector-head{display:flex;justify-content:space-between;gap:16px;align-items:start}
 .tv263-inspector-head .v2-overline{font-size:10px;letter-spacing:.1em;color:var(--soft,var(--s20-soft))}
@@ -83,3 +83,7 @@
  .tv263-item-stats{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){#tv263-backpack-panel .tv263-backpack-toggle{transition:none}}
+
+/* The body-mounted inspector uses the global active theme, never sheet-only blue tokens. */
+#tv263-item-inspector{background:var(--surface,var(--bg,#141414))!important;color:var(--ink,#f5f5fa)!important}
+#tv263-item-inspector .tv263-inspector-close{background:var(--raised,var(--surface,#222));color:var(--ink,#eee)}
