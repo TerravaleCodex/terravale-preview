@@ -385,3 +385,22 @@ dialog.tv298-wizard[open]{display:flex;flex-direction:column;overflow:hidden;max
 .tv315-search-result:hover{text-decoration:underline}
 .tv314-guide .tv313-navigation{position:sticky;top:16px}
 @media(max-width:760px){.tv314-guide .tv313-navigation{position:static}.tv315-guide-links button{flex:1 1 120px}}
+
+/* V317 Treasury discovery controls */
+.tv317-treasury-tabs{margin-bottom:14px}
+.tv317-visibility{display:grid;gap:12px}
+.tv317-visibility h3,.tv317-visibility p{margin:0}
+.tv317-scope,.tv317-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tv317-toolbar strong{margin-right:auto;font-size:12px}
+.tv317-currency-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:22px}
+.tv317-currency-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--edge,#444);min-width:0}
+.tv317-currency-row>div:first-child{display:grid;gap:3px;min-width:0}
+.tv317-currency-row strong{font-size:13px}
+.tv317-currency-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.tv317-switch{border:0;background:none;padding:4px;cursor:pointer}
+.tv317-track{display:block;width:35px;height:20px;border-radius:20px;background:var(--raised,#222);border:1px solid var(--edge,#444);position:relative}
+.tv317-track:after{content:"";position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:var(--soft,#aaa)}
+.tv317-switch[aria-checked="true"] .tv317-track{background:color-mix(in srgb,var(--accent,#aaa) 40%,var(--raised,#222));border-color:var(--accent,#aaa)}
+.tv317-switch[aria-checked="true"] .tv317-track:after{transform:translateX(15px);background:var(--ink,#eee)}
+.tv317-switch:focus-visible{outline:2px solid var(--accent,#aaa);outline-offset:2px}
+@media(max-width:760px){.tv317-currency-list{grid-template-columns:1fr}}
