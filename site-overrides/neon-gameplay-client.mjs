@@ -24,14 +24,124 @@ const RPC=Object.freeze({
   "terravale_divine_canon_player_state": [
     "target_character"
   ],
+  "terravale_divine_canon_rest": [
+    "target_character",
+    "rest_kind"
+  ],
+  "terravale_divine_dm_archive_list": [
+    "target_campaign",
+    "target_set",
+    "family",
+    "needle",
+    "page_size",
+    "page_offset"
+  ],
+  "terravale_divine_dm_archive_read": [
+    "target_campaign",
+    "target_entry"
+  ],
+  "terravale_divine_dm_archive_search_v282": [
+    "target_campaign",
+    "target_character",
+    "filter_family",
+    "filter_patron",
+    "filter_tier",
+    "filter_slot",
+    "filter_availability",
+    "filter_uses",
+    "needle",
+    "sort_by",
+    "page_size",
+    "page_offset"
+  ],
+  "terravale_divine_dm_archive_search_v285": [
+    "target_campaign",
+    "target_character",
+    "filter_family",
+    "filter_patron",
+    "filter_tier",
+    "filter_slot",
+    "filter_availability",
+    "filter_uses",
+    "needle",
+    "sort_by",
+    "page_size",
+    "page_offset",
+    "filter_divinity"
+  ],
+  "terravale_divine_dm_grant_boon": [
+    "target_character",
+    "target_boon",
+    "give_boon",
+    "reason"
+  ],
+  "terravale_divine_dm_relationship_config": [
+    "target_campaign",
+    "enable_all",
+    "source_key",
+    "target_key",
+    "link_enabled",
+    "link_impact",
+    "link_every"
+  ],
   "terravale_divine_dm_relationship_state": [
     "target_campaign"
+  ],
+  "terravale_divine_dm_save_boon": [
+    "target_campaign",
+    "boon_spec",
+    "existing_boon",
+    "archive_boon"
+  ],
+  "terravale_divine_dm_save_patron": [
+    "target_campaign",
+    "patron_spec",
+    "existing_patron"
+  ],
+  "terravale_divine_dm_set_favour": [
+    "target_character",
+    "target_patron",
+    "new_score",
+    "reason"
+  ],
+  "terravale_divine_dm_set_favour_v282": [
+    "target_character",
+    "target_patron",
+    "new_score",
+    "reason",
+    "apply_links"
+  ],
+  "terravale_divine_dm_source_manifest": [
+    "target_campaign"
+  ],
+  "terravale_divine_dm_source_read": [
+    "target_campaign",
+    "target_source"
   ],
   "terravale_divine_dm_state": [
     "target_character"
   ],
   "terravale_divine_player_state": [
     "target_character"
+  ],
+  "terravale_divine_refill_boon": [
+    "target_grant"
+  ],
+  "terravale_divine_use_boon": [
+    "target_grant"
+  ],
+  "terravale_dm_assign_custom_feat": [
+    "target_feat",
+    "target_character",
+    "grant_feat",
+    "reason"
+  ],
+  "terravale_dm_edit_inventory_item": [
+    "target_character",
+    "item_id",
+    "item_payload",
+    "mechanics",
+    "delete_item"
   ],
   "terravale_dm_grant_proficiency_choice": [
     "target_character",
@@ -40,7 +150,25 @@ const RPC=Object.freeze({
     "number_of_choices",
     "purpose"
   ],
+  "terravale_dm_save_custom_feat": [
+    "target_campaign",
+    "existing_feat",
+    "feat_spec",
+    "delete_feat"
+  ],
+  "terravale_dm_set_character_training": [
+    "target_character",
+    "training_kind",
+    "proficiency_id",
+    "operation",
+    "selected_modes"
+  ],
   "terravale_get_user_preferences": [],
+  "terravale_item_action": [
+    "target_character",
+    "target_item",
+    "operation"
+  ],
   "terravale_item_rest": [
     "target_character",
     "rest_kind"
@@ -63,6 +191,11 @@ const RPC=Object.freeze({
   "terravale_neon_staging_sheet_read": [
     "p_character_id"
   ],
+  "terravale_send_item_to_dm_vault": [
+    "source_character",
+    "source_item_id",
+    "send_quantity"
+  ],
   "terravale_set_campaign_spell_policy": [
     "p_campaign",
     "p_ruleset",
@@ -77,6 +210,18 @@ const RPC=Object.freeze({
   "terravale_set_user_appearance": [
     "new_theme",
     "new_variant"
+  ],
+  "terravale_vault_issue_item": [
+    "vault_item_id",
+    "recipient_character",
+    "send_quantity"
+  ],
+  "terravale_vault_save_item": [
+    "target_campaign",
+    "existing_item",
+    "item_payload",
+    "mechanics_payload",
+    "delete_item"
   ],
   "terravale_wallet_adjust": [
     "target_character",
