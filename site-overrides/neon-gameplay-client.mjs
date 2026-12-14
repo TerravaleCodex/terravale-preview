@@ -5,9 +5,40 @@ const RPC=Object.freeze({
     "p_character",
     "p_party"
   ],
+  "terravale_character_owner_labels": [],
+  "terravale_claim_proficiency_choice": [
+    "request_id",
+    "chosen_ids"
+  ],
   "terravale_create_campaign_party": [
     "p_campaign",
     "p_name"
+  ],
+  "terravale_crimson_variant_entitlement": [],
+  "terravale_divine_canon_dm_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_offers_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_dm_relationship_state": [
+    "target_campaign"
+  ],
+  "terravale_divine_dm_state": [
+    "target_character"
+  ],
+  "terravale_divine_player_state": [
+    "target_character"
+  ],
+  "terravale_dm_grant_proficiency_choice": [
+    "target_character",
+    "proficiency_kind",
+    "choice_pool",
+    "number_of_choices",
+    "purpose"
   ],
   "terravale_get_user_preferences": [],
   "terravale_item_rest": [
