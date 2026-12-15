@@ -83,7 +83,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
     <div class="logo" aria-hidden="true">✧</div>
     <div class="eyebrow">The Living Codex · Staging</div>
     <h1>Discord and character access test</h1>
-    <p class="lead">This isolated page checks your new <strong>Neon staging</strong> login. It checks your Discord session and reads permission counts from Neon. It cannot change your characters, campaigns, or live Terravale account.</p>
+    <p class="lead">This isolated page checks your new <strong>Neon staging</strong> login. It checks your Discord session and reads permission counts from Neon. The isolated gameplay panel can save staging preferences. It cannot modify your live Terravale account.</p>
   </header>
   <section class="panel" aria-label="Neon staging authentication">
     <div class="info"><strong>Neon · Better Auth</strong><span class="pill">STAGING ONLY</span></div>
@@ -102,6 +102,13 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
       <button type="button" id="signout" class="secondary" hidden>Sign out of staging</button>
     </div>
     <output id="permissions-result" class="hint" hidden aria-live="polite"></output>
+    <section id="ng-panel" hidden class="sheet-read" aria-label="Neon staging gameplay">
+<h2>Neon staging account and campaigns</h2><p class="hint">Changes here affect staging only. The production Codex is unaffected.</p>
+<div class="controls"><button type="button" id="ng-load">Load account preferences</button></div>
+<form id="ng-preferences" hidden><label for="ng-theme">Theme</label> <select id="ng-theme"><option value="classic">classic</option><option value="shady">shady</option><option value="zero">zero</option><option value="night">night</option><option value="guildie">guildie</option><option value="verdant">verdant</option><option value="crimson">crimson</option><option value="nullmeridian">nullmeridian</option><option value="gloamglass">gloamglass</option></select>
+<label for="ng-variant">Crimson variant</label> <select id="ng-variant"><option value="velvet">Velvet</option><option value="obsidian">Obsidian</option></select><button type="submit">Save staging appearance</button></form>
+<div class="controls"><button type="button" id="ng-campaigns">Load campaigns</button><select id="ng-campaign" aria-label="Campaign"></select><button type="button" id="ng-parties">Load parties (DM)</button></div>
+<ul id="ng-party-list"></ul><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -138,7 +145,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
         </section>
       </section>
     </section>
-    <p class="hint" style="margin-bottom:0">This test uses Neon's official authentication client. No passwords, OAuth secrets, session tokens or database credentials appear in this page. Only authorised owner/DM sheet reads are available; the saved sheet stays in memory for your session preview and is never modified.</p>
+    <p class="hint" style="margin-bottom:0">This test uses Neon's official authentication client. No passwords, OAuth secrets, session tokens or database credentials appear in this page. The sheet preview remains read-only; the separate gameplay panel uses authenticated staging RPCs.</p>
   </section>
   <p class="footer"><span class="marker">Separate test environment</span><br>
   <a href="/terravale-preview/veiled-codex/">Return to the live Codex</a> ·
@@ -166,6 +173,347 @@ const els={connect:document.getElementById("connect"),check:document.getElementB
   status:document.getElementById("status"),title:document.getElementById("status-title"),
   detail:document.getElementById("status-detail")};
 let client=null,busy=false,signedIn=false,readBridge=null,makeLegacyContext=null,loadOriginalProfile=null,toV2ReadOnlySheet=null,makeV287NeonReadOnlySnapshot=null,makeV287ResourceReview=null;
+// Staging-only Neon transport. Database grants enforce authorization.
+const RPC=Object.freeze({
+  "terravale_assign_campaign_party": [
+    "p_campaign",
+    "p_character",
+    "p_party"
+  ],
+  "terravale_character_owner_labels": [],
+  "terravale_claim_proficiency_choice": [
+    "request_id",
+    "chosen_ids"
+  ],
+  "terravale_create_campaign_party": [
+    "p_campaign",
+    "p_name"
+  ],
+  "terravale_crimson_variant_entitlement": [],
+  "terravale_current_achievement_revision": [],
+  "terravale_demo_campaign_id": [],
+  "terravale_demo_curator_labels": [],
+  "terravale_demo_party": [],
+  "terravale_divine_canon_dm_adjust_burden": [
+    "target_character",
+    "patron",
+    "delta",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_offer": [
+    "target_character",
+    "target_entry",
+    "terms"
+  ],
+  "terravale_divine_canon_dm_record_bargain": [
+    "target_award",
+    "consequence"
+  ],
+  "terravale_divine_canon_dm_resolve_offer": [
+    "target_offer",
+    "outcome"
+  ],
+  "terravale_divine_canon_dm_set_effect": [
+    "target_character",
+    "target_effect",
+    "new_stacks",
+    "note"
+  ],
+  "terravale_divine_canon_dm_set_relation": [
+    "target_character",
+    "new_entanglement",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_set_status": [
+    "target_award",
+    "new_status",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_grant": [
+    "target_character",
+    "target_entry",
+    "target_slot",
+    "target_ability",
+    "reason"
+  ],
+  "terravale_divine_canon_offers_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_respond_offer": [
+    "target_offer",
+    "accepted"
+  ],
+  "terravale_divine_canon_rest": [
+    "target_character",
+    "rest_kind"
+  ],
+  "terravale_divine_canon_revoke": [
+    "target_award",
+    "reason"
+  ],
+  "terravale_divine_dm_archive_list": [
+    "target_campaign",
+    "target_set",
+    "family",
+    "needle",
+    "page_size",
+    "page_offset"
+  ],
+  "terravale_divine_dm_archive_read": [
+    "target_campaign",
+    "target_entry"
+  ],
+  "terravale_divine_dm_archive_search_v282": [
+    "target_campaign",
+    "target_character",
+    "filter_family",
+    "filter_patron",
+    "filter_tier",
+    "filter_slot",
+    "filter_availability",
+    "filter_uses",
+    "needle",
+    "sort_by",
+    "page_size",
+    "page_offset"
+  ],
+  "terravale_divine_dm_archive_search_v285": [
+    "target_campaign",
+    "target_character",
+    "filter_family",
+    "filter_patron",
+    "filter_tier",
+    "filter_slot",
+    "filter_availability",
+    "filter_uses",
+    "needle",
+    "sort_by",
+    "page_size",
+    "page_offset",
+    "filter_divinity"
+  ],
+  "terravale_divine_dm_grant_boon": [
+    "target_character",
+    "target_boon",
+    "give_boon",
+    "reason"
+  ],
+  "terravale_divine_dm_index_source_entries": [
+    "target_campaign",
+    "target_set",
+    "entries"
+  ],
+  "terravale_divine_dm_relationship_config": [
+    "target_campaign",
+    "enable_all",
+    "source_key",
+    "target_key",
+    "link_enabled",
+    "link_impact",
+    "link_every"
+  ],
+  "terravale_divine_dm_relationship_state": [
+    "target_campaign"
+  ],
+  "terravale_divine_dm_save_boon": [
+    "target_campaign",
+    "boon_spec",
+    "existing_boon",
+    "archive_boon"
+  ],
+  "terravale_divine_dm_save_patron": [
+    "target_campaign",
+    "patron_spec",
+    "existing_patron"
+  ],
+  "terravale_divine_dm_set_favour": [
+    "target_character",
+    "target_patron",
+    "new_score",
+    "reason"
+  ],
+  "terravale_divine_dm_set_favour_v282": [
+    "target_character",
+    "target_patron",
+    "new_score",
+    "reason",
+    "apply_links"
+  ],
+  "terravale_divine_dm_source_add": [
+    "target_campaign",
+    "target_set",
+    "source_path",
+    "source_kind",
+    "source_markdown"
+  ],
+  "terravale_divine_dm_source_manifest": [
+    "target_campaign"
+  ],
+  "terravale_divine_dm_source_read": [
+    "target_campaign",
+    "target_source"
+  ],
+  "terravale_divine_dm_state": [
+    "target_character"
+  ],
+  "terravale_divine_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_refill_boon": [
+    "target_grant"
+  ],
+  "terravale_divine_use_boon": [
+    "target_grant"
+  ],
+  "terravale_dm_approve_language": [
+    "target_character",
+    "language_id"
+  ],
+  "terravale_dm_assign_custom_feat": [
+    "target_feat",
+    "target_character",
+    "grant_feat",
+    "reason"
+  ],
+  "terravale_dm_edit_inventory_item": [
+    "target_character",
+    "item_id",
+    "item_payload",
+    "mechanics",
+    "delete_item"
+  ],
+  "terravale_dm_grant_proficiency_choice": [
+    "target_character",
+    "proficiency_kind",
+    "choice_pool",
+    "number_of_choices",
+    "purpose"
+  ],
+  "terravale_dm_save_custom_feat": [
+    "target_campaign",
+    "existing_feat",
+    "feat_spec",
+    "delete_feat"
+  ],
+  "terravale_dm_set_character_training": [
+    "target_character",
+    "training_kind",
+    "proficiency_id",
+    "operation",
+    "selected_modes"
+  ],
+  "terravale_get_user_preferences": [],
+  "terravale_item_action": [
+    "target_character",
+    "target_item",
+    "operation"
+  ],
+  "terravale_item_rest": [
+    "target_character",
+    "rest_kind"
+  ],
+  "terravale_list_campaign_parties": [
+    "p_campaign"
+  ],
+  "terravale_neon_health_v1": [
+    "p_character",
+    "p_expected_updated_at",
+    "p_hp",
+    "p_temp_hp"
+  ],
+  "terravale_neon_staging_account_bootstrap": [],
+  "terravale_neon_staging_character_preview": [],
+  "terravale_neon_staging_probe": [],
+  "terravale_neon_staging_sheet_extras_read": [
+    "p_character_id"
+  ],
+  "terravale_neon_staging_sheet_read": [
+    "p_character_id"
+  ],
+  "terravale_register_ad_dismissal": [],
+  "terravale_save_starting_proficiencies": [
+    "target_character",
+    "chosen_tools",
+    "chosen_languages"
+  ],
+  "terravale_send_item_to_dm_vault": [
+    "source_character",
+    "source_item_id",
+    "send_quantity"
+  ],
+  "terravale_set_campaign_spell_policy": [
+    "p_campaign",
+    "p_ruleset",
+    "p_override",
+    "p_editions",
+    "p_expected_revision"
+  ],
+  "terravale_set_personal_adblocker": [
+    "desired_enabled"
+  ],
+  "terravale_set_tutorial_progress": [
+    "new_step",
+    "finish"
+  ],
+  "terravale_set_user_appearance": [
+    "new_theme",
+    "new_variant"
+  ],
+  "terravale_unlock_verdant_growth": [],
+  "terravale_vault_issue_item": [
+    "vault_item_id",
+    "recipient_character",
+    "send_quantity"
+  ],
+  "terravale_vault_save_item": [
+    "target_campaign",
+    "existing_item",
+    "item_payload",
+    "mechanics_payload",
+    "delete_item"
+  ],
+  "terravale_wallet_adjust": [
+    "target_character",
+    "target_denomination",
+    "delta_quantity",
+    "purpose"
+  ],
+  "terravale_wallet_self_adjust": [
+    "target_character",
+    "target_denomination",
+    "delta_quantity",
+    "purpose"
+  ],
+  "terravale_wallet_transfer": [
+    "source_character",
+    "recipient_character",
+    "target_denomination",
+    "transfer_quantity"
+  ]
+});
+const ENDPOINT="https://ep-young-mode-bg86754w.apirest.c-9.eu-central-1.aws.neon.tech/terravale/rest/v1";
+function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
+ if(typeof getAccessToken!=="function"||typeof request!=="function")throw new TypeError("Neon session required");
+ return Object.freeze({async rpc(name,args={}){
+ if(!Object.hasOwn(RPC,name)||!args||typeof args!=="object"||Array.isArray(args)||Object.keys(args).some(k=>!RPC[name].includes(k)))return {data:null,error:{message:"Unsupported Neon RPC"}};
+ try{
+ const token=await getAccessToken();
+ if(typeof token!=="string"||!/^[-\w]+\.[-\w]+\.[-\w]+$/.test(token))return {data:null,error:{message:"Neon sign-in required"}};
+ const response=await request(ENDPOINT+"/rpc/"+name,{method:"POST",cache:"no-store",credentials:"omit",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(args)});
+ if(!response.ok)return {data:null,error:{message:"Neon request failed",status:response.status}};
+ const raw=await response.text();return {data:raw?JSON.parse(raw):null,error:null};
+ }catch{return {data:null,error:{message:"Neon request could not complete"}};}
+ }});
+}
+
+let gameplay=null,gameplayEpoch=0;
+const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
 const V2_SHEET_URL="/terravale-preview/neon-staging-auth/sheet/?live=1";
 const V287_NATIVE_URL="/terravale-preview/neon-staging-auth/native-v287/";
@@ -200,6 +548,12 @@ function status(kind,heading,body){
 function setBusy(value){busy=value;els.connect.disabled=value||!client;els.check.disabled=value||!client;els.permissions.disabled=value||!client||!signedIn;els.characters.disabled=value||!client||!signedIn;els.v2reads.disabled=value||!client||!signedIn||!readBridge;els.signout.disabled=value;}
 function showSession(user){
   signedIn=Boolean(user);
+  gameplayEpoch++;
+  ng('panel').hidden=!signedIn;
+  ng('preferences').hidden=true;
+  ng('campaign').replaceChildren();
+  ng('party-list').replaceChildren();
+  ng('result').textContent="";
   els.permissions.disabled=busy||!client||!signedIn;
   els.characters.disabled=busy||!client||!signedIn;
   els.v2reads.disabled=busy||!client||!signedIn||!readBridge;
@@ -695,6 +1049,59 @@ els.signout.addEventListener("click",async()=>{
   catch(err){status("error","Unable to sign out of staging",safeError(err))}
   finally{setBusy(false)}
 });
+async function gameplayAction(action){
+ if(!signedIn||!gameplay||busy)return;
+ const epoch=gameplayEpoch;
+ setBusy(true);
+ const controls=Array.from(ng('panel').querySelectorAll('button,select'));
+ controls.forEach(x=>x.disabled=true);
+ ng('result').textContent='Working…';
+ try{
+  const result=await action(()=>epoch===gameplayEpoch&&signedIn);
+  if(epoch===gameplayEpoch&&signedIn)ng('result').textContent=result||'Done';
+ }catch(e){if(epoch===gameplayEpoch&&signedIn)ng('result').textContent=String(e.message||'Request failed').slice(0,180);}
+ finally{controls.forEach(x=>x.disabled=false);setBusy(false);}
+}
+async function gameplayRPC(name,args={}){
+ const reply=await gameplay.rpc(name,args);
+ if(reply.error)throw Error(reply.error.message);
+ return reply.data;
+}
+ng('load').addEventListener('click',()=>gameplayAction(async current=>{
+ const p=await gameplayRPC('terravale_get_user_preferences');
+ if(!current())return;
+ ng('theme').value=p.theme;ng('variant').value=p.crimson_variant;ng('preferences').hidden=false;
+ return 'Preferences loaded from Neon.';
+}));
+ng('preferences').addEventListener('submit',e=>{
+ e.preventDefault();
+ const theme=ng('theme').value,variant=ng('variant').value;
+ gameplayAction(async current=>{
+ const p=await gameplayRPC('terravale_set_user_appearance',{new_theme:theme,new_variant:variant});
+ if(p.saved!==true)throw Error('Save not confirmed');
+ if(!current())return;
+ ng('theme').value=p.theme;ng('variant').value=p.crimson_variant;
+ return 'Appearance saved to Neon staging.';
+ });
+});
+ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
+ const r=await readBridge.from('campaigns').select('id,name').order('name');
+ if(r.error)throw Error(r.error.message);
+ if(!current())return;
+ ng('campaign').replaceChildren();ng('party-list').replaceChildren();
+ for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
+ return r.data.length+' campaigns loaded from Neon.';
+}));
+ng('campaign').addEventListener('change',()=>ng('party-list').replaceChildren());
+ng('parties').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value;if(!id)throw Error('Load and select a campaign first');
+ const p=await gameplayRPC('terravale_list_campaign_parties',{p_campaign:id});
+ if(!current())return;
+ ng('party-list').replaceChildren();
+ for(const party of p){const li=document.createElement('li');li.textContent=party.name+' · '+party.character_ids.length+' characters';ng('party-list').append(li);}
+ return p.length+' parties loaded from Neon.';
+}));
+
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
 if(callbackError){
@@ -718,6 +1125,7 @@ try{
     dataApiUrl:DATA_API_URL,
     getAccessToken:()=>getSignedStagingJwt()
   });
+  gameplay=createNeonGameplayClient({getAccessToken:()=>getSignedStagingJwt()});
   if(callbackError){els.connect.disabled=false;els.check.disabled=false}
   else await checkSession();
 }catch(err){
