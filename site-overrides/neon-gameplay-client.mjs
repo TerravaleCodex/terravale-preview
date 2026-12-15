@@ -129,6 +129,11 @@ const RPC=Object.freeze({
     "give_boon",
     "reason"
   ],
+  "terravale_divine_dm_index_source_entries": [
+    "target_campaign",
+    "target_set",
+    "entries"
+  ],
   "terravale_divine_dm_relationship_config": [
     "target_campaign",
     "enable_all",
@@ -165,6 +170,13 @@ const RPC=Object.freeze({
     "reason",
     "apply_links"
   ],
+  "terravale_divine_dm_source_add": [
+    "target_campaign",
+    "target_set",
+    "source_path",
+    "source_kind",
+    "source_markdown"
+  ],
   "terravale_divine_dm_source_manifest": [
     "target_campaign"
   ],
@@ -183,6 +195,10 @@ const RPC=Object.freeze({
   ],
   "terravale_divine_use_boon": [
     "target_grant"
+  ],
+  "terravale_dm_approve_language": [
+    "target_character",
+    "language_id"
   ],
   "terravale_dm_assign_custom_feat": [
     "target_feat",
@@ -246,6 +262,11 @@ const RPC=Object.freeze({
     "p_character_id"
   ],
   "terravale_register_ad_dismissal": [],
+  "terravale_save_starting_proficiencies": [
+    "target_character",
+    "chosen_tools",
+    "chosen_languages"
+  ],
   "terravale_send_item_to_dm_vault": [
     "source_character",
     "source_item_id",
