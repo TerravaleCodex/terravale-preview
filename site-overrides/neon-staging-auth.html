@@ -108,7 +108,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <form id="ng-preferences" hidden><label for="ng-theme">Theme</label> <select id="ng-theme"><option value="classic">classic</option><option value="shady">shady</option><option value="zero">zero</option><option value="night">night</option><option value="guildie">guildie</option><option value="verdant">verdant</option><option value="crimson">crimson</option><option value="nullmeridian">nullmeridian</option><option value="gloamglass">gloamglass</option></select>
 <label for="ng-variant">Crimson variant</label> <select id="ng-variant"><option value="velvet">Velvet</option><option value="obsidian">Obsidian</option></select><button type="submit">Save staging appearance</button></form>
 <div class="controls"><button type="button" id="ng-campaigns">Load campaigns</button><select id="ng-campaign" aria-label="Campaign"></select><button type="button" id="ng-parties">Load parties (DM)</button></div>
-<ul id="ng-party-list"></ul>
+<ul id="ng-party-list"></ul><section class="sheet-read"><h3>Campaign spell policy (DM)</h3><button type="button" id="ng-policy-load">Load spell policy</button><form id="ng-policy" hidden><label>Ruleset <select id="ng-ruleset"><option value="" disabled>Select ruleset</option><option value="2014">SRD 2014</option><option value="2024">SRD 2024</option><option value="tv5e">Tv5e</option><option value="custom">Custom</option></select></label><label><input id="ng-override" type="checkbox">Override catalogue defaults</label><label><input id="ng-ed2014" type="checkbox">2014</label><label><input id="ng-ed2024" type="checkbox">2024</label><output id="ng-policy-revision"></output><button type="submit">Save staging spell policy</button></form></section>
 <form id="ng-party-create"><label for="ng-party-name">New party name</label><input id="ng-party-name" required maxlength="80"><button type="submit">Create staging party</button></form>
 <div class="controls"><button type="button" id="ng-roster">Load campaign roster</button><select id="ng-character" aria-label="Character"></select><select id="ng-party" aria-label="Party"><option value="">Unassigned</option></select><button type="button" id="ng-assign">Save party assignment</button></div>
 <form id="ng-tutorial" hidden><label for="ng-step">Tutorial step</label><input id="ng-step" type="number" min="0" max="20" required><label><input id="ng-finish" type="checkbox">Complete tutorial</label><button type="submit">Save tutorial progress</button></form><section class="sheet-read"><h3>Character health and wallet</h3><p class="hint">Select a campaign and load its roster above. Load a character before editing. Death and revival are not supported here.</p><button id="ng-load-state" type="button">Load selected character</button>
@@ -442,6 +442,9 @@ const RPC=Object.freeze({
   "terravale_list_campaign_parties": [
     "p_campaign"
   ],
+  "terravale_neon_campaign_spell_policy_read": [
+    "p_campaign"
+  ],
   "terravale_neon_health_v1": [
     "p_character",
     "p_expected_updated_at",
@@ -533,6 +536,7 @@ function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
  }});
 }
 
+let ngPolicy=null;
 let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null,ngTraining=null;
 const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
@@ -569,7 +573,7 @@ function status(kind,heading,body){
 function setBusy(value){busy=value;els.connect.disabled=value||!client;els.check.disabled=value||!client;els.permissions.disabled=value||!client||!signedIn;els.characters.disabled=value||!client||!signedIn;els.v2reads.disabled=value||!client||!signedIn||!readBridge;els.signout.disabled=value;}
 function showSession(user){
   signedIn=Boolean(user);
-  gameplayEpoch++;clearGameplayState();
+  gameplayEpoch++;clearPolicy();clearGameplayState();
   ng('panel').hidden=!signedIn;
   ng('preferences').hidden=true;ng('tutorial').hidden=true;ng('party-name').value='';ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));
   ng('campaign').replaceChildren();
@@ -1114,7 +1118,7 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  return r.data.length+' campaigns loaded from Neon.';
 }));
 function clearGameplayState(){clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
-function clearPartyControls(){clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
+function clearPartyControls(){clearPolicy();clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
  const p=await gameplayRPC('terravale_list_campaign_parties',{p_campaign:id});
@@ -1338,6 +1342,25 @@ ng('choice').addEventListener('submit',e=>{e.preventDefault();gameplayAction(cur
 ng('feat').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_assign_custom_feat',s=>{
  const id=ng('feat-id').value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw Error('Enter a valid feat ID');
  return {target_character:s.character.id,target_feat:id,grant_feat:ng('feat-op').value==='grant',reason:'Staging assignment'};},r=>r?.granted===true||r?.revoked===true,current));});
+
+function clearPolicy(){ngPolicy=null;ng('policy').hidden=true;ng('policy-revision').textContent='';}
+function renderPolicy(p){ngPolicy=p;ng('ruleset').value=p.ruleset??'';ng('override').checked=Boolean(p.override_catalogues);ng('ed2014').checked=p.editions.includes('2014');ng('ed2024').checked=p.editions.includes('2024');ng('policy-revision').textContent='Revision '+p.revision+(p.revision===0?' · not yet configured':'');ng('policy').hidden=false;}
+ng('policy-load').addEventListener('click',()=>gameplayAction(async current=>{
+ clearPolicy();const id=ng('campaign').value;if(!id)throw Error('Select a campaign first');
+ const p=await gameplayRPC('terravale_neon_campaign_spell_policy_read',{p_campaign:id});
+ if(p?.campaign_id!==id||!Number.isInteger(p.revision)||!Array.isArray(p.editions))throw Error('Invalid policy response');
+ if(!current())return;renderPolicy(p);return 'Campaign policy loaded from Neon.';
+}));
+ng('policy').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const p=ngPolicy,id=ng('campaign').value,ruleset=ng('ruleset').value,override=ng('override').checked;
+ if(!p||p.campaign_id!==id||!['2014','2024','tv5e','custom'].includes(ruleset)||ruleset==='custom'&&!override)throw Error('Load policy and choose a valid ruleset (custom requires override)');
+ const editions=['2014','2024'].filter(y=>ng('ed'+y).checked);
+ const result=await gameplay.rpc('terravale_set_campaign_spell_policy',{p_campaign:id,p_ruleset:ruleset,p_override:override,p_editions:editions,p_expected_revision:p.revision});
+ if(!current())return;
+ if(result.error){clearPolicy();throw Error('Policy save not confirmed. Reload before retrying.');}
+ const saved=result.data;if(saved?.campaign_id!==id||saved.revision!==p.revision+1||!Array.isArray(saved.editions)){clearPolicy();throw Error('Unexpected policy response. Reload before retrying.');}
+ renderPolicy(saved);return 'Campaign spell policy saved to Neon staging.';
+});});
 
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
