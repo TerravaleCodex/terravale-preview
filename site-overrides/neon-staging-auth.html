@@ -124,7 +124,12 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <form id="ng-relation"><label>Entanglement <input id="ng-entanglement" type="number" min="0" max="5" required></label><button type="submit">Save entanglement</button></form>
 <form id="ng-effect"><label>Effect <select id="ng-effect-key"><option>Drunk</option><option>Blackout</option><option>Rapture</option><option>Scorched</option><option>Blackout Sign</option></select></label><label>Stacks <input id="ng-effect-stacks" type="number" min="0" max="99" required></label><button type="submit">Save effect</button></form>
 <form id="ng-burden"><label>Patron <select id="ng-burden-key"><option>amora</option><option>coeus</option><option>errigan</option><option>eshael</option><option>fjoras</option><option>ixi</option><option>kalma</option><option>kwaeth</option><option>luna</option><option>pae</option><option>rao</option><option>torridae</option><option>tyrius</option><option>vaelniv</option></select></label><label>Change <input id="ng-burden-delta" type="number" min="-3" max="3" required></label><button type="submit">Adjust burden</button></form>
-<label>Reason / note <input id="ng-dm-reason" maxlength="500"></label><ul id="ng-dm-divine-summary"></ul></div></section><output id="ng-result" aria-live="polite"></output></section>
+<label>Reason / note <input id="ng-dm-reason" maxlength="500"></label><ul id="ng-dm-divine-summary"></ul></div></section><section id="ng-training" hidden class="sheet-read"><h3>Training and proficiency choices</h3><button type="button" id="ng-training-load">Load training</button><div id="ng-training-controls" hidden><ul id="ng-training-summary"></ul>
+<form id="ng-claim"><label>Bonus request <select id="ng-request"></select></label><label>Selected proficiency IDs (comma-separated) <input id="ng-chosen" required></label><button type="submit">Claim choices (owner)</button></form>
+<form id="ng-language"><label>Pending language <select id="ng-language-id"></select></label><button type="submit">Approve language (DM)</button></form>
+<form id="ng-training-form"><label>Kind <select id="ng-training-kind"><option>tool</option><option>language</option></select></label><label>Proficiency ID <input id="ng-proficiency-id" pattern="[a-z0-9][a-z0-9-]{1,79}" required></label><label>Operation <select id="ng-training-op"><option>grant</option><option>hide</option><option>restore</option><option>set_modes</option></select></label><label><input id="ng-speak" type="checkbox">Speak</label><label><input id="ng-read" type="checkbox">Read</label><label><input id="ng-write" type="checkbox">Write</label><button type="submit">Save training (DM)</button></form>
+<form id="ng-choice"><label>Kind <select id="ng-choice-kind"><option>tool</option><option>language</option></select></label><label>Pool <select id="ng-choice-pool"><option>any</option><option>artisan</option><option>instrument</option><option>game</option><option>artisan-instrument</option></select></label><label>Count <input id="ng-choice-count" type="number" min="1" max="5" value="1" required></label><label>Purpose <input id="ng-choice-purpose" maxlength="240"></label><button type="submit">Grant choice (DM)</button></form>
+<form id="ng-feat"><label>Custom feat ID <input id="ng-feat-id" required></label><label>Action <select id="ng-feat-op"><option>grant</option><option>revoke</option></select></label><button type="submit">Save assignment (DM)</button></form></div></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -528,7 +533,7 @@ function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
  }});
 }
 
-let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null;
+let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null,ngTraining=null;
 const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
 const V2_SHEET_URL="/terravale-preview/neon-staging-auth/sheet/?live=1";
@@ -1108,7 +1113,7 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-function clearGameplayState(){clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
+function clearGameplayState(){clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
 function clearPartyControls(){clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
@@ -1166,7 +1171,7 @@ async function loadGameplayState(id,current){
  ng('coin').replaceChildren();
  for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
  ng('wallet').hidden=!ng('coin').options.length;
- renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;
+ renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;ng('training').hidden=false;
  return 'Authorised character state loaded.';
 }
 ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
@@ -1299,6 +1304,40 @@ ng('grant').addEventListener('submit',e=>{e.preventDefault();gameplayAction(curr
 ng('relation').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_canon_dm_set_relation',{new_entanglement:dmInt('entanglement',0,5),reason:dmReason()},r=>Number.isInteger(r?.entanglement),current));});
 ng('effect').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_canon_dm_set_effect',{target_effect:ng('effect-key').value,new_stacks:dmInt('effect-stacks',0,99),note:dmReason()},r=>Number.isInteger(r?.stacks),current));});
 ng('burden').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>{const delta=dmInt('burden-delta',-3,3);if(!delta)throw Error('Choose a nonzero change');return dmDivineMutation('terravale_divine_canon_dm_adjust_burden',{patron:ng('burden-key').value,delta,reason:dmReason()},r=>Number.isInteger(r?.stacks),current);});});
+
+function clearTraining(){ngTraining=null;ng('training-controls').hidden=true;ng('training-summary').replaceChildren();ng('request').replaceChildren();ng('language-id').replaceChildren();ng('chosen').value='';ng('feat-id').value='';}
+async function loadTraining(s,current){
+ const r=await gameplayRPC('terravale_neon_staging_sheet_extras_read',{p_character_id:s.character.id});
+ if(r?.character_id!==s.character.id)throw Error('Authorised training data unavailable');
+ if(!current())return;clearTraining();ngTraining=r;
+ for(const k of ['tools','languages','dm_bonus','pending_languages'])for(const p of r.proficiencies?.[k]||[]){const li=document.createElement('li');li.textContent=k+': '+(p.id||p.name||String(p));ng('training-summary').append(li);}
+ for(const q of r.bonus_requests||[])ng('request').append(new Option(q.kind+' · '+q.choice_pool+' · '+q.choice_count+' choices',q.id));
+ for(const p of r.proficiencies?.pending_languages||[])if(p.id)ng('language-id').append(new Option(p.id,p.id));
+ for(const f of r.custom_feats||[]){const li=document.createElement('li');li.textContent='Feat: '+f.name+' · ID '+f.feat_id;ng('training-summary').append(li);}
+ ng('claim').hidden=r.access!=='owned'||!ng('request').options.length;
+ ng('language').hidden=!ng('language-id').options.length;
+ ng('training-controls').hidden=false;return 'Training data loaded from Neon.';
+}
+ng('training-load').addEventListener('click',()=>gameplayAction(async current=>{clearTraining();return loadTraining(selectedGameplayCharacter(),current);}));
+async function trainingMutation(name,args,validate,current){
+ const s=selectedGameplayCharacter();if(ngTraining?.character_id!==s.character.id)throw Error('Load training first');
+ const r=await gameplayRPC(name,args(s));if(!validate(r))throw Error('Training change not confirmed');
+ if(!current())return;clearTraining();try{await loadTraining(s,current);}catch{return 'Saved; reload training to refresh.';}
+ return 'Training change saved to Neon staging.';
+}
+ng('claim').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_claim_proficiency_choice',s=>{
+ const q=ngTraining.bonus_requests.find(x=>x.id===ng('request').value),ids=ng('chosen').value.split(',').map(x=>x.trim()).filter(Boolean);
+ if(!q||s.character.access!=='owned'||ids.length!==q.choice_count||new Set(ids).size!==ids.length)throw Error('Choose exactly the requested number of distinct proficiencies');
+ return {request_id:q.id,chosen_ids:ids};},r=>r?.complete===true,current));});
+ng('language').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_approve_language',s=>({target_character:s.character.id,language_id:ng('language-id').value}),r=>r?.approved===true,current));});
+ng('training-form').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_set_character_training',s=>{
+ const operation=ng('training-op').value,kind=ng('training-kind').value,selected_modes=operation==='set_modes'?['speak','read','write'].filter(x=>ng(x).checked):[];
+ if(operation==='set_modes'&&(kind!=='language'||!selected_modes.length))throw Error('Select language abilities');
+ return {target_character:s.character.id,training_kind:kind,proficiency_id:ng('proficiency-id').value,operation,selected_modes};},r=>r?.updated===true,current));});
+ng('choice').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_grant_proficiency_choice',s=>({target_character:s.character.id,proficiency_kind:ng('choice-kind').value,choice_pool:ng('choice-kind').value==='language'?'any':ng('choice-pool').value,number_of_choices:dmInt('choice-count',1,5),purpose:ng('choice-purpose').value}),r=>r?.created===true,current));});
+ng('feat').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_assign_custom_feat',s=>{
+ const id=ng('feat-id').value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw Error('Enter a valid feat ID');
+ return {target_character:s.character.id,target_feat:id,grant_feat:ng('feat-op').value==='grant',reason:'Staging assignment'};},r=>r?.granted===true||r?.revoked===true,current));});
 
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
