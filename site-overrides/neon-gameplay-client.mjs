@@ -196,6 +196,9 @@ const RPC=Object.freeze({
   "terravale_divine_use_boon": [
     "target_grant"
   ],
+  "terravale_dm_approve_initial_character": [
+    "target_character"
+  ],
   "terravale_dm_approve_language": [
     "target_character",
     "language_id"
@@ -205,6 +208,10 @@ const RPC=Object.freeze({
     "target_character",
     "grant_feat",
     "reason"
+  ],
+  "terravale_dm_decide_character_level_up": [
+    "target_request",
+    "approve_level"
   ],
   "terravale_dm_decide_initial_spells": [
     "p_proposal",
@@ -257,11 +264,21 @@ const RPC=Object.freeze({
   "terravale_neon_campaign_spell_policy_read": [
     "p_campaign"
   ],
+  "terravale_neon_create_character_draft": [
+    "p_campaign",
+    "p_name",
+    "p_ancestry",
+    "p_class",
+    "p_backstory"
+  ],
   "terravale_neon_health_v1": [
     "p_character",
     "p_expected_updated_at",
     "p_hp",
     "p_temp_hp"
+  ],
+  "terravale_neon_lifecycle_read": [
+    "p_character"
   ],
   "terravale_neon_spellbook_workflow_read": [
     "p_character"
@@ -280,6 +297,9 @@ const RPC=Object.freeze({
     "p_editions"
   ],
   "terravale_register_ad_dismissal": [],
+  "terravale_request_character_level_up": [
+    "target_character"
+  ],
   "terravale_save_starting_proficiencies": [
     "target_character",
     "chosen_tools",
