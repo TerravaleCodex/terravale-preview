@@ -246,6 +246,9 @@ const RPC=Object.freeze({
   "terravale_list_campaign_parties": [
     "p_campaign"
   ],
+  "terravale_neon_campaign_spell_policy_read": [
+    "p_campaign"
+  ],
   "terravale_neon_health_v1": [
     "p_character",
     "p_expected_updated_at",
