@@ -8,6 +8,8 @@ on:
       - "site-overrides/launch-home.html"
       - "site-overrides/neon-staging-auth.html"
       - "site-overrides/neon-v2-client.mjs"
+      - "site-overrides/neon-v2-query-client.mjs"
+      - "tests/neon-v2-query-client.mjs"
       - "site-overrides/neon-gameplay-client.mjs"
       - "tools/build-neon-v2-integration.cjs"
       - "tests/neon-v2-client.mjs"
@@ -404,6 +406,7 @@ jobs:
       - name: Verify Neon V2 integration facade and isolated build
         run: |
           node tests/neon-v2-client.mjs
+          node tests/neon-v2-query-client.mjs
           node tools/build-neon-v2-integration.cjs
       - name: Publish the dashboard entrance and retain verified V2 content
         shell: bash
