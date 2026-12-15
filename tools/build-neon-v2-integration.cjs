@@ -23,6 +23,6 @@ const out=process.env.NEON_INTEGRATION_OUTPUT||".neon-integration-build";
 if(path.resolve(out).startsWith(path.resolve("published")+path.sep)||path.resolve(out)===path.resolve("published"))throw Error("Integration build must remain outside published site");
 fs.mkdirSync(out,{recursive:true});
 fs.writeFileSync(path.join(out,"index.html"),html);
-for(const name of ["neon-v2-client.mjs","neon-gameplay-client.mjs","neon-readonly-bridge.mjs","neon-v2-account-context.mjs"])fs.copyFileSync("site-overrides/"+name,path.join(out,name));
+for(const name of ["neon-v2-client.mjs","neon-v2-query-client.mjs","neon-gameplay-client.mjs","neon-readonly-bridge.mjs","neon-v2-account-context.mjs"])fs.copyFileSync("site-overrides/"+name,path.join(out,name));
 if(digest(fs.readFileSync(src,"utf8"))!==before)throw Error("Production build changed");
 console.log("PASS: isolated V2 integration build; original production HTML unchanged");
