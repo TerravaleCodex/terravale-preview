@@ -83,7 +83,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
     <div class="logo" aria-hidden="true">✧</div>
     <div class="eyebrow">The Living Codex · Staging</div>
     <h1>Discord and character access test</h1>
-    <p class="lead">This isolated page checks your new <strong>Neon staging</strong> login. It checks your Discord session and reads permission counts from Neon. The isolated gameplay panel can save staging preferences. It cannot modify your live Terravale account.</p>
+    <p class="lead">This isolated page checks your new <strong>Neon staging</strong> login. It checks your Discord session and reads permission counts from Neon. The isolated gameplay panel can save staging preferences, tutorial progress and party assignments. It cannot modify your live Terravale account.</p>
   </header>
   <section class="panel" aria-label="Neon staging authentication">
     <div class="info"><strong>Neon · Better Auth</strong><span class="pill">STAGING ONLY</span></div>
@@ -108,7 +108,10 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <form id="ng-preferences" hidden><label for="ng-theme">Theme</label> <select id="ng-theme"><option value="classic">classic</option><option value="shady">shady</option><option value="zero">zero</option><option value="night">night</option><option value="guildie">guildie</option><option value="verdant">verdant</option><option value="crimson">crimson</option><option value="nullmeridian">nullmeridian</option><option value="gloamglass">gloamglass</option></select>
 <label for="ng-variant">Crimson variant</label> <select id="ng-variant"><option value="velvet">Velvet</option><option value="obsidian">Obsidian</option></select><button type="submit">Save staging appearance</button></form>
 <div class="controls"><button type="button" id="ng-campaigns">Load campaigns</button><select id="ng-campaign" aria-label="Campaign"></select><button type="button" id="ng-parties">Load parties (DM)</button></div>
-<ul id="ng-party-list"></ul><output id="ng-result" aria-live="polite"></output></section>
+<ul id="ng-party-list"></ul>
+<form id="ng-party-create"><label for="ng-party-name">New party name</label><input id="ng-party-name" required maxlength="80"><button type="submit">Create staging party</button></form>
+<div class="controls"><button type="button" id="ng-roster">Load campaign roster</button><select id="ng-character" aria-label="Character"></select><select id="ng-party" aria-label="Party"><option value="">Unassigned</option></select><button type="button" id="ng-assign">Save party assignment</button></div>
+<form id="ng-tutorial" hidden><label for="ng-step">Tutorial step</label><input id="ng-step" type="number" min="0" max="20" required><label><input id="ng-finish" type="checkbox">Complete tutorial</label><button type="submit">Save tutorial progress</button></form><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -550,7 +553,7 @@ function showSession(user){
   signedIn=Boolean(user);
   gameplayEpoch++;
   ng('panel').hidden=!signedIn;
-  ng('preferences').hidden=true;
+  ng('preferences').hidden=true;ng('tutorial').hidden=true;ng('party-name').value='';ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));
   ng('campaign').replaceChildren();
   ng('party-list').replaceChildren();
   ng('result').textContent="";
@@ -1053,7 +1056,7 @@ async function gameplayAction(action){
  if(!signedIn||!gameplay||busy)return;
  const epoch=gameplayEpoch;
  setBusy(true);
- const controls=Array.from(ng('panel').querySelectorAll('button,select'));
+ const controls=Array.from(ng('panel').querySelectorAll('button,select,input'));
  controls.forEach(x=>x.disabled=true);
  ng('result').textContent='Working…';
  try{
@@ -1070,7 +1073,7 @@ async function gameplayRPC(name,args={}){
 ng('load').addEventListener('click',()=>gameplayAction(async current=>{
  const p=await gameplayRPC('terravale_get_user_preferences');
  if(!current())return;
- ng('theme').value=p.theme;ng('variant').value=p.crimson_variant;ng('preferences').hidden=false;
+ ng('theme').value=p.theme;ng('variant').value=p.crimson_variant;ng('preferences').hidden=false;ng('step').value=p.tutorial_last_step??0;ng('finish').checked=Boolean(p.tutorial_completed);ng('tutorial').hidden=false;
  return 'Preferences loaded from Neon.';
 }));
 ng('preferences').addEventListener('submit',e=>{
@@ -1088,18 +1091,52 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  const r=await readBridge.from('campaigns').select('id,name').order('name');
  if(r.error)throw Error(r.error.message);
  if(!current())return;
- ng('campaign').replaceChildren();ng('party-list').replaceChildren();
+ ng('campaign').replaceChildren();clearPartyControls();
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-ng('campaign').addEventListener('change',()=>ng('party-list').replaceChildren());
-ng('parties').addEventListener('click',()=>gameplayAction(async current=>{
- const id=ng('campaign').value;if(!id)throw Error('Load and select a campaign first');
+function clearPartyControls(){ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
+ng('campaign').addEventListener('change',clearPartyControls);
+async function refreshParties(id,current){
  const p=await gameplayRPC('terravale_list_campaign_parties',{p_campaign:id});
  if(!current())return;
- ng('party-list').replaceChildren();
- for(const party of p){const li=document.createElement('li');li.textContent=party.name+' · '+party.character_ids.length+' characters';ng('party-list').append(li);}
+ ng('party-list').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));
+ for(const party of p){const li=document.createElement('li');li.textContent=party.name+' · '+party.character_ids.length+' characters';ng('party-list').append(li);ng('party').append(new Option(party.name,party.id));}
  return p.length+' parties loaded from Neon.';
+}
+ng('party-create').addEventListener('submit',e=>{e.preventDefault();const id=ng('campaign').value,name=ng('party-name').value.trim();gameplayAction(async current=>{
+ if(!id||!name)throw Error('Select a campaign and enter a party name');
+ const created=await gameplayRPC('terravale_create_campaign_party',{p_campaign:id,p_name:name});
+ if(typeof created!=='string'||!created)throw Error('Party creation not confirmed');
+ if(!current())return;
+ ng('party-name').value='';
+ try{await refreshParties(id,current);}catch{return 'Party created; reload parties to refresh.';}
+ return 'Party created in Neon staging.';
+});});
+ng('roster').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value;if(!id)throw Error('Select a campaign');
+ const r=await readBridge.from('characters').select('id,name,status,campaign_id').eq('campaign_id',id).order('name');
+ if(r.error)throw Error(r.error.message);if(!current())return;
+ ng('character').replaceChildren();for(const c of r.data)ng('character').append(new Option(c.name,c.id));
+ return r.data.length+' visible characters loaded.';
+}));
+ng('assign').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value,c=ng('character').value,p=ng('party').value||null;
+ if(!id||!c)throw Error('Select a campaign and character');
+ await gameplayRPC('terravale_assign_campaign_party',{p_campaign:id,p_character:c,p_party:p});
+ if(!current())return;
+ try{await refreshParties(id,current);}catch{return 'Assignment saved; reload parties to refresh.';}
+ return 'Party assignment saved in Neon staging.';
+}));
+ng('tutorial').addEventListener('submit',e=>{e.preventDefault();const step=Number(ng('step').value),finish=ng('finish').checked;gameplayAction(async current=>{
+ if(!Number.isInteger(step)||step<0||step>20)throw Error('Invalid tutorial step');
+ const r=await gameplayRPC('terravale_set_tutorial_progress',{new_step:step,finish});
+ if(!current())return;ng('step').value=r.tutorial_last_step;ng('finish').checked=r.tutorial_completed;
+ return 'Tutorial progress saved to Neon staging.';
+});});
+ng('parties').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value;if(!id)throw Error('Load and select a campaign first');
+ return refreshParties(id,current);
 }));
 
 const query=new URLSearchParams(location.search);
