@@ -113,7 +113,12 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <div class="controls"><button type="button" id="ng-roster">Load campaign roster</button><select id="ng-character" aria-label="Character"></select><select id="ng-party" aria-label="Party"><option value="">Unassigned</option></select><button type="button" id="ng-assign">Save party assignment</button></div>
 <form id="ng-tutorial" hidden><label for="ng-step">Tutorial step</label><input id="ng-step" type="number" min="0" max="20" required><label><input id="ng-finish" type="checkbox">Complete tutorial</label><button type="submit">Save tutorial progress</button></form><section class="sheet-read"><h3>Character health and wallet</h3><p class="hint">Select a campaign and load its roster above. Load a character before editing. Death and revival are not supported here.</p><button id="ng-load-state" type="button">Load selected character</button>
 <form id="ng-health" hidden><label>HP <input id="ng-hp" type="number" min="1" required></label><label>Temporary HP <input id="ng-temp" type="number" min="0" max="9999" required></label><button type="submit">Save health</button></form>
-<form id="ng-wallet" hidden><label>Denomination <select id="ng-coin"></select></label><label>Change <input id="ng-delta" type="number" min="-1000000" max="1000000" required></label><button type="submit">Adjust wallet</button></form></section><output id="ng-result" aria-live="polite"></output></section>
+<form id="ng-wallet" hidden><label>Denomination <select id="ng-coin"></select></label><label>Change <input id="ng-delta" type="number" min="-1000000" max="1000000" required></label><button type="submit">Adjust wallet</button></form></section><section id="ng-inventory" hidden class="sheet-read"><h3>Inventory and recovery</h3><p class="hint">Staging only. Item recovery does not perform a full character rest.</p>
+<label>Item <select id="ng-item"></select></label><output id="ng-item-detail"></output>
+<div class="controls"><button type="button" id="ng-use">Use charges</button><button type="button" id="ng-attune">Attune</button><button type="button" id="ng-unattune">Unattune</button><button type="button" id="ng-dawn">Dawn recharge (DM)</button></div>
+<form id="ng-return" hidden><label>Quantity <input id="ng-return-qty" type="number" min="1" max="999" value="1" required></label><button type="submit">Return item to DM vault</button></form>
+<div class="controls"><button type="button" id="ng-short">Recover item charges (short rest)</button><button type="button" id="ng-long">Recover item charges (long rest)</button></div>
+<form id="ng-transfer" hidden><label>Recipient <select id="ng-recipient"></select></label><label>Denomination <select id="ng-transfer-coin"></select></label><label>Amount <input id="ng-transfer-qty" type="number" min="1" max="1000000" required></label><button type="submit">Transfer currency</button></form></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -1097,7 +1102,7 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-function clearGameplayState(){ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();}
+function clearGameplayState(){ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
 function clearPartyControls(){clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
@@ -1155,6 +1160,7 @@ async function loadGameplayState(id,current){
  ng('coin').replaceChildren();
  for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
  ng('wallet').hidden=!ng('coin').options.length;
+ renderGameplayInventory(s);
  return 'Authorised character state loaded.';
 }
 ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
@@ -1174,6 +1180,54 @@ ng('wallet').addEventListener('submit',e=>{e.preventDefault();const s=ngState,co
  if(r?.saved!==true)throw Error('Wallet save not confirmed');
  if(!current())return;ng('delta').value='';clearGameplayState();try{await loadGameplayState(s.character.id,current);}catch{return 'Wallet saved; reload character to refresh.';}
  return 'Wallet saved to Neon staging.';
+});});
+
+function renderGameplayInventory(s){
+ ng('inventory').hidden=false;ng('item').replaceChildren();
+ for(const item of Array.isArray(s.state.inventory)?s.state.inventory:[]){if(typeof item.id==='string')ng('item').append(new Option((item.name||'Item')+' × '+(item.qty??item.quantity??1),item.id));}
+ ng('recipient').replaceChildren();for(const o of ng('character').options){if(o.value!==s.character.id)ng('recipient').append(new Option(o.textContent,o.value));}
+ ng('transfer-coin').replaceChildren();for(const w of s.wallet||[])if(w.quantity>0)ng('transfer-coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
+ ng('transfer').hidden=!ng('recipient').options.length||!ng('transfer-coin').options.length;
+ renderItemDetail();
+}
+function renderItemDetail(){
+ const s=ngState,id=ng('item').value;
+ const item=Array.isArray(s?.state?.inventory)?s.state.inventory.find(i=>i.id===id):null;
+ const props=s?.item_properties?.find(i=>i.item_id===id)?.properties;
+ ng('item-detail').textContent=props?'Charges: '+(props.charges??0)+' / '+(props.max_charges??0)+' · '+(props.attuned?'Attuned':'Not attuned'):'No tracked item mechanics';
+ ng('return').hidden=!(item&&s.character.access==='owned'&&!item.slot&&item.location!=='equipped');
+ ng('return-qty').max=Math.min(999,Number(item?.qty??item?.quantity??1));ng('return-qty').value=props?ng('return-qty').max:'1';
+}
+ng('item').addEventListener('change',renderItemDetail);
+async function refreshAfterMutation(s,current,message){
+ if(!current())return;
+ clearGameplayState();try{await loadGameplayState(s.character.id,current);}catch{return message+' Reload character to refresh.';}return message;
+}
+function selectedGameplayCharacter(){const s=ngState;if(!s||s.character.id!==ng('character').value)throw Error('Load selected character first');return s;}
+for(const op of ['use','attune','unattune','dawn'])ng(op).addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('item').value;if(!id)throw Error('Select an item');
+ const r=await gameplayRPC('terravale_item_action',{target_character:s.character.id,target_item:id,operation:op});
+ if(r?.item_id!==id)throw Error('Item action not confirmed');
+ return refreshAfterMutation(s,current,'Item action saved to Neon staging.');
+}));
+for(const rest of ['short','long'])ng(rest).addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),r=await gameplayRPC('terravale_item_rest',{target_character:s.character.id,rest_kind:rest});
+ if(!Array.isArray(r?.recharged))throw Error('Recovery not confirmed');
+ return refreshAfterMutation(s,current,r.recharged.length+' item charge pools recovered.');
+}));
+ng('return').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('item').value,qty=Number(ng('return-qty').value);
+ if(!id||!Number.isInteger(qty)||qty<1||qty>999||s.character.access!=='owned')throw Error('Invalid return request');
+ const r=await gameplayRPC('terravale_send_item_to_dm_vault',{source_character:s.character.id,source_item_id:id,send_quantity:qty});
+ if(r?.sent!==true)throw Error('Return not confirmed');
+ return refreshAfterMutation(s,current,'Item returned to staging DM vault.');
+});});
+ng('transfer').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('recipient').value,coin=ng('transfer-coin').value,qty=Number(ng('transfer-qty').value);
+ if(!id||id===s.character.id||!coin||!Number.isInteger(qty)||qty<1||qty>1000000)throw Error('Invalid transfer request');
+ const r=await gameplayRPC('terravale_wallet_transfer',{source_character:s.character.id,recipient_character:id,target_denomination:coin,transfer_quantity:qty});
+ if(r?.success!==true)throw Error('Transfer not confirmed');if(current())ng('transfer-qty').value='';
+ return refreshAfterMutation(s,current,'Currency transferred in Neon staging.');
 });});
 
 const query=new URLSearchParams(location.search);
