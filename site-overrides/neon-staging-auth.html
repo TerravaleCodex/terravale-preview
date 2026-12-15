@@ -118,7 +118,13 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <div class="controls"><button type="button" id="ng-use">Use charges</button><button type="button" id="ng-attune">Attune</button><button type="button" id="ng-unattune">Unattune</button><button type="button" id="ng-dawn">Dawn recharge (DM)</button></div>
 <form id="ng-return" hidden><label>Quantity <input id="ng-return-qty" type="number" min="1" max="999" value="1" required></label><button type="submit">Return item to DM vault</button></form>
 <div class="controls"><button type="button" id="ng-short">Recover item charges (short rest)</button><button type="button" id="ng-long">Recover item charges (long rest)</button></div>
-<form id="ng-transfer" hidden><label>Recipient <select id="ng-recipient"></select></label><label>Denomination <select id="ng-transfer-coin"></select></label><label>Amount <input id="ng-transfer-qty" type="number" min="1" max="1000000" required></label><button type="submit">Transfer currency</button></form></section><section id="ng-divine" hidden class="sheet-read"><h3>Divine gifts and bargains</h3><button type="button" id="ng-divine-load">Load divine state</button><ul id="ng-divine-list"></ul><label>Custom boon <select id="ng-boon"></select></label><div class="controls"><button type="button" id="ng-boon-use">Use boon charge</button><button type="button" id="ng-boon-refill">Refill boon (DM)</button><button type="button" id="ng-divine-short">Divine short-rest recovery</button><button type="button" id="ng-divine-long">Divine long-rest recovery</button></div><label>Formal offer <select id="ng-offer"></select></label><pre id="ng-offer-details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><div class="controls"><button type="button" id="ng-accept">Accept offer</button><button type="button" id="ng-decline">Decline offer</button></div></section><output id="ng-result" aria-live="polite"></output></section>
+<form id="ng-transfer" hidden><label>Recipient <select id="ng-recipient"></select></label><label>Denomination <select id="ng-transfer-coin"></select></label><label>Amount <input id="ng-transfer-qty" type="number" min="1" max="1000000" required></label><button type="submit">Transfer currency</button></form></section><section id="ng-divine" hidden class="sheet-read"><h3>Divine gifts and bargains</h3><button type="button" id="ng-divine-load">Load divine state</button><ul id="ng-divine-list"></ul><label>Custom boon <select id="ng-boon"></select></label><div class="controls"><button type="button" id="ng-boon-use">Use boon charge</button><button type="button" id="ng-boon-refill">Refill boon (DM)</button><button type="button" id="ng-divine-short">Divine short-rest recovery</button><button type="button" id="ng-divine-long">Divine long-rest recovery</button></div><label>Formal offer <select id="ng-offer"></select></label><pre id="ng-offer-details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><div class="controls"><button type="button" id="ng-accept">Accept offer</button><button type="button" id="ng-decline">Decline offer</button></div></section><section id="ng-dm-divine" hidden class="sheet-read"><h3>Divine administration</h3><p class="hint">Campaign DM only. All changes affect staging.</p><button type="button" id="ng-dm-divine-load">Load DM divine state</button><div id="ng-dm-divine-controls" hidden>
+<form id="ng-favour"><label>Patron <select id="ng-patron"></select></label><label>Favour <input id="ng-score" type="number" min="-10" max="10" required></label><label><input id="ng-links" type="checkbox" checked> Apply relationships</label><button type="submit">Save favour</button></form>
+<form id="ng-grant"><label>Boon <select id="ng-grant-boon"></select></label><label>Operation <select id="ng-grant-op"><option value="grant">Grant</option><option value="revoke">Revoke</option></select></label><button type="submit">Save grant</button></form>
+<form id="ng-relation"><label>Entanglement <input id="ng-entanglement" type="number" min="0" max="5" required></label><button type="submit">Save entanglement</button></form>
+<form id="ng-effect"><label>Effect <select id="ng-effect-key"><option>Drunk</option><option>Blackout</option><option>Rapture</option><option>Scorched</option><option>Blackout Sign</option></select></label><label>Stacks <input id="ng-effect-stacks" type="number" min="0" max="99" required></label><button type="submit">Save effect</button></form>
+<form id="ng-burden"><label>Patron <select id="ng-burden-key"><option>amora</option><option>coeus</option><option>errigan</option><option>eshael</option><option>fjoras</option><option>ixi</option><option>kalma</option><option>kwaeth</option><option>luna</option><option>pae</option><option>rao</option><option>torridae</option><option>tyrius</option><option>vaelniv</option></select></label><label>Change <input id="ng-burden-delta" type="number" min="-3" max="3" required></label><button type="submit">Adjust burden</button></form>
+<label>Reason / note <input id="ng-dm-reason" maxlength="500"></label><ul id="ng-dm-divine-summary"></ul></div></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -522,7 +528,7 @@ function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
  }});
 }
 
-let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null;
+let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null;
 const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
 const V2_SHEET_URL="/terravale-preview/neon-staging-auth/sheet/?live=1";
@@ -1102,7 +1108,7 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-function clearGameplayState(){clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
+function clearGameplayState(){clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
 function clearPartyControls(){clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
@@ -1160,7 +1166,7 @@ async function loadGameplayState(id,current){
  ng('coin').replaceChildren();
  for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
  ng('wallet').hidden=!ng('coin').options.length;
- renderGameplayInventory(s);ng('divine').hidden=false;
+ renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;
  return 'Authorised character state loaded.';
 }
 ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
@@ -1264,6 +1270,35 @@ for(const accept of [true,false])ng(accept?'accept':'decline').addEventListener(
  if(r?.id!==id)throw Error('Response not confirmed');
  return refreshDivine(s,current,'Offer status: '+r.status);
 }));
+
+function clearDmDivine(){ngDmDivine=null;ng('dm-divine-controls').hidden=true;ng('dm-divine-summary').replaceChildren();ng('patron').replaceChildren();ng('grant-boon').replaceChildren();ng('dm-reason').value='';}
+function dmFavour(){const f=ngDmDivine?.custom.favour.find(x=>x.patron_id===ng('patron').value);ng('score').value=f?.score??0;}
+ng('patron').addEventListener('change',dmFavour);
+async function loadDmDivine(s,current){
+ const [custom,canon]=await Promise.all(['terravale_divine_dm_state','terravale_divine_canon_player_state'].map(name=>gameplayRPC(name,{target_character:s.character.id})));
+ if(!current())return;
+ clearDmDivine();ngDmDivine={character:s.character.id,custom,canon};
+ for(const p of custom.patrons||[])if(p.key_name!=='nyrha')ng('patron').append(new Option(p.name,p.id));
+ for(const b of custom.catalog||[])ng('grant-boon').append(new Option(b.name+' · '+b.state,b.id));
+ dmFavour();ng('entanglement').value=canon.divine_state?.entanglement??0;ng('effect-stacks').value=0;ng('burden-delta').value=1;
+ for(const v of [...(canon.statuses||[]).map(x=>x.key+' · '+x.stacks),...(canon.burdens||[]).map(x=>x.name+' · '+x.stacks),...(custom.grants||[]).map(x=>(custom.catalog||[]).find(b=>b.id===x.boon_id)?.name+' · '+x.status)]){const li=document.createElement('li');li.textContent=v;ng('dm-divine-summary').append(li);}
+ ng('dm-divine-controls').hidden=false;return 'DM divine state loaded.';
+}
+ng('dm-divine-load').addEventListener('click',()=>gameplayAction(async current=>{clearDmDivine();return loadDmDivine(selectedGameplayCharacter(),current);}));
+async function dmDivineMutation(name,args,validate,current){
+ const s=selectedGameplayCharacter();if(ngDmDivine?.character!==s.character.id)throw Error('Load authorised DM state first');
+ const r=await gameplayRPC(name,{target_character:s.character.id,...args});
+ if(!validate(r))throw Error('DM operation not confirmed');
+ if(!current())return;clearDmDivine();clearDivine();try{await loadDmDivine(s,current);}catch{return 'Saved; reload DM state to refresh.';}
+ return 'DM divine change saved to Neon staging.';
+}
+function dmInt(id,min,max){const n=Number(ng(id).value);if(ng(id).value===''||!Number.isInteger(n)||n<min||n>max)throw Error('Invalid numeric value');return n;}
+const dmReason=()=>ng('dm-reason').value;
+ng('favour').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_dm_set_favour_v282',{target_patron:ng('patron').value,new_score:dmInt('score',-10,10),reason:dmReason(),apply_links:ng('links').checked},r=>r?.saved===true,current));});
+ng('grant').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_dm_grant_boon',{target_boon:ng('grant-boon').value,give_boon:ng('grant-op').value==='grant',reason:dmReason()},r=>Boolean(r?.id),current));});
+ng('relation').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_canon_dm_set_relation',{new_entanglement:dmInt('entanglement',0,5),reason:dmReason()},r=>Number.isInteger(r?.entanglement),current));});
+ng('effect').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_canon_dm_set_effect',{target_effect:ng('effect-key').value,new_stacks:dmInt('effect-stacks',0,99),note:dmReason()},r=>Number.isInteger(r?.stacks),current));});
+ng('burden').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>{const delta=dmInt('burden-delta',-3,3);if(!delta)throw Error('Choose a nonzero change');return dmDivineMutation('terravale_divine_canon_dm_adjust_burden',{patron:ng('burden-key').value,delta,reason:dmReason()},r=>Number.isInteger(r?.stacks),current);});});
 
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
