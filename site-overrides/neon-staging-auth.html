@@ -111,7 +111,9 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <ul id="ng-party-list"></ul>
 <form id="ng-party-create"><label for="ng-party-name">New party name</label><input id="ng-party-name" required maxlength="80"><button type="submit">Create staging party</button></form>
 <div class="controls"><button type="button" id="ng-roster">Load campaign roster</button><select id="ng-character" aria-label="Character"></select><select id="ng-party" aria-label="Party"><option value="">Unassigned</option></select><button type="button" id="ng-assign">Save party assignment</button></div>
-<form id="ng-tutorial" hidden><label for="ng-step">Tutorial step</label><input id="ng-step" type="number" min="0" max="20" required><label><input id="ng-finish" type="checkbox">Complete tutorial</label><button type="submit">Save tutorial progress</button></form><output id="ng-result" aria-live="polite"></output></section>
+<form id="ng-tutorial" hidden><label for="ng-step">Tutorial step</label><input id="ng-step" type="number" min="0" max="20" required><label><input id="ng-finish" type="checkbox">Complete tutorial</label><button type="submit">Save tutorial progress</button></form><section class="sheet-read"><h3>Character health and wallet</h3><p class="hint">Select a campaign and load its roster above. Load a character before editing. Death and revival are not supported here.</p><button id="ng-load-state" type="button">Load selected character</button>
+<form id="ng-health" hidden><label>HP <input id="ng-hp" type="number" min="1" required></label><label>Temporary HP <input id="ng-temp" type="number" min="0" max="9999" required></label><button type="submit">Save health</button></form>
+<form id="ng-wallet" hidden><label>Denomination <select id="ng-coin"></select></label><label>Change <input id="ng-delta" type="number" min="-1000000" max="1000000" required></label><button type="submit">Adjust wallet</button></form></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -515,7 +517,7 @@ function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
  }});
 }
 
-let gameplay=null,gameplayEpoch=0;
+let gameplay=null,gameplayEpoch=0,ngState=null;
 const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
 const V2_SHEET_URL="/terravale-preview/neon-staging-auth/sheet/?live=1";
@@ -551,7 +553,7 @@ function status(kind,heading,body){
 function setBusy(value){busy=value;els.connect.disabled=value||!client;els.check.disabled=value||!client;els.permissions.disabled=value||!client||!signedIn;els.characters.disabled=value||!client||!signedIn;els.v2reads.disabled=value||!client||!signedIn||!readBridge;els.signout.disabled=value;}
 function showSession(user){
   signedIn=Boolean(user);
-  gameplayEpoch++;
+  gameplayEpoch++;clearGameplayState();
   ng('panel').hidden=!signedIn;
   ng('preferences').hidden=true;ng('tutorial').hidden=true;ng('party-name').value='';ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));
   ng('campaign').replaceChildren();
@@ -1095,7 +1097,8 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-function clearPartyControls(){ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
+function clearGameplayState(){ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();}
+function clearPartyControls(){clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
  const p=await gameplayRPC('terravale_list_campaign_parties',{p_campaign:id});
@@ -1117,7 +1120,7 @@ ng('roster').addEventListener('click',()=>gameplayAction(async current=>{
  const id=ng('campaign').value;if(!id)throw Error('Select a campaign');
  const r=await readBridge.from('characters').select('id,name,status,campaign_id').eq('campaign_id',id).order('name');
  if(r.error)throw Error(r.error.message);if(!current())return;
- ng('character').replaceChildren();for(const c of r.data)ng('character').append(new Option(c.name,c.id));
+ clearGameplayState();ng('character').replaceChildren();for(const c of r.data)ng('character').append(new Option(c.name,c.id));
  return r.data.length+' visible characters loaded.';
 }));
 ng('assign').addEventListener('click',()=>gameplayAction(async current=>{
@@ -1138,6 +1141,40 @@ ng('parties').addEventListener('click',()=>gameplayAction(async current=>{
  const id=ng('campaign').value;if(!id)throw Error('Load and select a campaign first');
  return refreshParties(id,current);
 }));
+
+ng('character').addEventListener('change',clearGameplayState);
+async function loadGameplayState(id,current){
+ const raw=await gameplayRPC('terravale_neon_staging_sheet_read',{p_character_id:id});
+ const s=Array.isArray(raw)?raw[0]:raw;
+ if(!s||s.character?.id!==id||!['owned','dm'].includes(s.character.access)||!s.state)throw Error('No authorised character state');
+ if(!current())return;
+ ngState=s;
+ const max=Number(s.character.approved_build?.character?.maxHp);
+ ng('hp').value=s.state.hp;ng('hp').max=max;ng('temp').value=s.state.temp_hp??0;
+ ng('health').hidden=!(s.character.status==='approved'&&Number.isInteger(max)&&max>0&&s.state.hp>0&&s.state.updated_at&&!s.state.death_saves?.dead);
+ ng('coin').replaceChildren();
+ for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
+ ng('wallet').hidden=!ng('coin').options.length;
+ return 'Authorised character state loaded.';
+}
+ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
+ clearGameplayState();const id=ng('character').value;if(!id)throw Error('Select a character first');return loadGameplayState(id,current);
+}));
+ng('health').addEventListener('submit',e=>{e.preventDefault();const s=ngState,hp=Number(ng('hp').value),temp=Number(ng('temp').value);gameplayAction(async current=>{
+ if(!s||s.character.id!==ng('character').value||!s.state.updated_at||!Number.isInteger(hp)||hp<1||hp>Number(s.character.approved_build?.character?.maxHp)||!Number.isInteger(temp)||temp<0||temp>9999)throw Error('Reload character or correct health values');
+ const r=await gameplayRPC('terravale_neon_health_v1',{p_character:s.character.id,p_expected_updated_at:s.state.updated_at,p_hp:hp,p_temp_hp:temp});
+ if(r?.id!==s.character.id||!r.updated_at)throw Error('Health save not confirmed');
+ if(!current())return;ngState.state={...s.state,hp:r.hp,temp_hp:r.temp_hp,updated_at:r.updated_at};ng('hp').value=r.hp;ng('temp').value=r.temp_hp;
+ return 'Health saved to Neon staging.';
+});});
+ng('wallet').addEventListener('submit',e=>{e.preventDefault();const s=ngState,coin=ng('coin').value,delta=Number(ng('delta').value);gameplayAction(async current=>{
+ if(!s||s.character.id!==ng('character').value||!coin||!Number.isInteger(delta)||!delta||Math.abs(delta)>1000000)throw Error('Invalid wallet adjustment');
+ const name=s.character.access==='owned'?'terravale_wallet_self_adjust':'terravale_wallet_adjust';
+ const r=await gameplayRPC(name,{target_character:s.character.id,target_denomination:coin,delta_quantity:delta,purpose:'Staging wallet adjustment'});
+ if(r?.saved!==true)throw Error('Wallet save not confirmed');
+ if(!current())return;ng('delta').value='';clearGameplayState();try{await loadGameplayState(s.character.id,current);}catch{return 'Wallet saved; reload character to refresh.';}
+ return 'Wallet saved to Neon staging.';
+});});
 
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
