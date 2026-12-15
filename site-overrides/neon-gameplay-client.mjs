@@ -206,6 +206,14 @@ const RPC=Object.freeze({
     "grant_feat",
     "reason"
   ],
+  "terravale_dm_decide_initial_spells": [
+    "p_proposal",
+    "p_approve"
+  ],
+  "terravale_dm_decide_spell_advancement": [
+    "p_request",
+    "p_approve"
+  ],
   "terravale_dm_edit_inventory_item": [
     "target_character",
     "item_id",
@@ -255,6 +263,9 @@ const RPC=Object.freeze({
     "p_hp",
     "p_temp_hp"
   ],
+  "terravale_neon_spellbook_workflow_read": [
+    "p_character"
+  ],
   "terravale_neon_staging_account_bootstrap": [],
   "terravale_neon_staging_character_preview": [],
   "terravale_neon_staging_probe": [],
@@ -263,6 +274,10 @@ const RPC=Object.freeze({
   ],
   "terravale_neon_staging_sheet_read": [
     "p_character_id"
+  ],
+  "terravale_pin_initial_spell_rules": [
+    "p_character",
+    "p_editions"
   ],
   "terravale_register_ad_dismissal": [],
   "terravale_save_starting_proficiencies": [
@@ -292,6 +307,16 @@ const RPC=Object.freeze({
   "terravale_set_user_appearance": [
     "new_theme",
     "new_variant"
+  ],
+  "terravale_submit_initial_spells": [
+    "p_character",
+    "p_ids"
+  ],
+  "terravale_submit_spell_advancement": [
+    "p_character",
+    "p_revision",
+    "p_add",
+    "p_remove"
   ],
   "terravale_unlock_verdant_growth": [],
   "terravale_vault_issue_item": [
