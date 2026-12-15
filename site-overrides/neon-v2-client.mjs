@@ -1,3 +1,4 @@
+import {createNeonV2QueryClient} from './neon-v2-query-client.mjs';
 import {createNeonReadOnlyBridge} from './neon-readonly-bridge.mjs';
 import {createNeonGameplayClient} from './neon-gameplay-client.mjs';
 import {buildV2ReadOnlyAccountContext,loadVerifiedV2AccountProfile} from './neon-v2-account-context.mjs';
@@ -23,6 +24,7 @@ export function createV2NeonClient({authClient,request=globalThis.fetch}={}){
  }
  const read=createNeonReadOnlyBridge({dataApiUrl:DATA,getAccessToken:token,request});
  const write=createNeonGameplayClient({getAccessToken:token,request});
+ const query=createNeonV2QueryClient({getAccessToken:token,request});
  async function profile(){
   const generation=epoch;
   const direct=await read.rpc('terravale_neon_staging_account_bootstrap');
@@ -38,7 +40,7 @@ export function createV2NeonClient({authClient,request=globalThis.fetch}={}){
   async signOut(){epoch++;blocked=true;try{const r=await authClient.signOut();return r?.error?fail('Neon sign-out failed'):{data:null,error:null};}catch{return fail('Neon sign-out failed');}}
  });
  const blockedStorage=()=>({getPublicUrl:()=>({data:{publicUrl:''}}),upload:async()=>fail('Neon storage migration incomplete'),remove:async()=>fail('Neon storage migration incomplete'),createSignedUrl:async()=>fail('Neon storage migration incomplete')});
- return Object.freeze({auth,from:read.from,async rpc(name,args={}){
+ return Object.freeze({auth,from:query.from,async rpc(name,args={}){
   if(name==='terravale_sync_discord_profile'){if(Object.keys(args).length)return fail('Unexpected profile parameters');try{return {data:(await profile()).profile,error:null};}catch{return fail('Profile verification failed');}}
   return write.rpc(name,args);
  },storage:Object.freeze({from:blockedStorage}),migrationSource:'neon-staging',isProductionReady:false});
