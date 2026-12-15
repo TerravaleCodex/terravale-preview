@@ -39,6 +39,10 @@
 .tv-account-modal .tv-directory .tv-player{display:flex;align-items:center;gap:11px;padding:10px 0;border-bottom:1px solid var(--edge)}
 .tv-account-modal .tv-directory .tv-player img,.tv-account-modal .tv-directory .tv-player .tv-avatar{width:30px;height:30px;min-width:30px;max-width:30px;min-height:30px;max-height:30px;box-sizing:border-box;border-radius:50%;object-fit:cover;flex:0 0 30px}
 .tv-account-modal .tv-directory .tv-player span.tv-avatar{display:inline-flex;align-items:center;justify-content:center;font-size:12px;line-height:1}
+/* Directory initials and images share one footprint; prevent oversized profile-modal fallback. */
+.tv-account-modal #tv-acc-players .tv-player > :is(img,.tv-avatar){inline-size:30px;block-size:30px;flex:0 0 30px;overflow:hidden}
+.tv-dm-player > :is(img,.tv-avatar){inline-size:42px;block-size:42px;min-inline-size:42px;max-inline-size:42px;min-block-size:42px;max-block-size:42px;flex:0 0 42px;box-sizing:border-box;overflow:hidden}
+.tv-dm-player > span.tv-avatar{display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
 .tv-account-modal .tv-directory .tv-player small{color:var(--dim);display:block;margin-top:3px}
 .tv-ad-controls{color:var(--ink);background:var(--surface);border:1px solid var(--edge);border-radius:16px;padding:20px;margin-top:18px;font-family:var(--font,system-ui,sans-serif)}
 .tv-ad-controls header{display:flex;justify-content:space-between;gap:15px;align-items:flex-start}
