@@ -129,7 +129,10 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <form id="ng-language"><label>Pending language <select id="ng-language-id"></select></label><button type="submit">Approve language (DM)</button></form>
 <form id="ng-training-form"><label>Kind <select id="ng-training-kind"><option>tool</option><option>language</option></select></label><label>Proficiency ID <input id="ng-proficiency-id" pattern="[a-z0-9][a-z0-9-]{1,79}" required></label><label>Operation <select id="ng-training-op"><option>grant</option><option>hide</option><option>restore</option><option>set_modes</option></select></label><label><input id="ng-speak" type="checkbox">Speak</label><label><input id="ng-read" type="checkbox">Read</label><label><input id="ng-write" type="checkbox">Write</label><button type="submit">Save training (DM)</button></form>
 <form id="ng-choice"><label>Kind <select id="ng-choice-kind"><option>tool</option><option>language</option></select></label><label>Pool <select id="ng-choice-pool"><option>any</option><option>artisan</option><option>instrument</option><option>game</option><option>artisan-instrument</option></select></label><label>Count <input id="ng-choice-count" type="number" min="1" max="5" value="1" required></label><label>Purpose <input id="ng-choice-purpose" maxlength="240"></label><button type="submit">Grant choice (DM)</button></form>
-<form id="ng-feat"><label>Custom feat ID <input id="ng-feat-id" required></label><label>Action <select id="ng-feat-op"><option>grant</option><option>revoke</option></select></label><button type="submit">Save assignment (DM)</button></form></div></section><output id="ng-result" aria-live="polite"></output></section>
+<form id="ng-feat"><label>Custom feat ID <input id="ng-feat-id" required></label><label>Action <select id="ng-feat-op"><option>grant</option><option>revoke</option></select></label><button type="submit">Save assignment (DM)</button></form></div></section><section id="ng-spellbook" hidden class="sheet-read"><h3>Spellbook and advancement</h3><p class="hint">Base known casters only: Bard, Ranger, Sorcerer, Warlock. Prepared spells, subclass grants and full level-up features are not supported in this staging workflow.</p><button type="button" id="ng-spell-load">Load spellbook</button><div id="ng-spell-controls" hidden><output id="ng-spell-summary"></output>
+<form id="ng-spell-pin" hidden><label><input id="ng-pin-2014" type="checkbox">2014</label><label><input id="ng-pin-2024" type="checkbox">2024</label><button type="submit">Pin initial rules (DM)</button></form>
+<form id="ng-spell-submit" hidden><label id="ng-spell-add-label" for="ng-spell-add">Select spells</label><select id="ng-spell-add" multiple size="12"></select><label id="ng-spell-remove-label" for="ng-spell-remove">Replace a learned spell (optional)</label><select id="ng-spell-remove" multiple size="5"></select><button type="submit" id="ng-spell-submit-btn">Submit choices</button></form>
+<section id="ng-spell-decisions" hidden><h4>Pending proposals (DM)</h4><div id="ng-spell-requests"></div></section></div></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -402,6 +405,14 @@ const RPC=Object.freeze({
     "grant_feat",
     "reason"
   ],
+  "terravale_dm_decide_initial_spells": [
+    "p_proposal",
+    "p_approve"
+  ],
+  "terravale_dm_decide_spell_advancement": [
+    "p_request",
+    "p_approve"
+  ],
   "terravale_dm_edit_inventory_item": [
     "target_character",
     "item_id",
@@ -451,6 +462,9 @@ const RPC=Object.freeze({
     "p_hp",
     "p_temp_hp"
   ],
+  "terravale_neon_spellbook_workflow_read": [
+    "p_character"
+  ],
   "terravale_neon_staging_account_bootstrap": [],
   "terravale_neon_staging_character_preview": [],
   "terravale_neon_staging_probe": [],
@@ -459,6 +473,10 @@ const RPC=Object.freeze({
   ],
   "terravale_neon_staging_sheet_read": [
     "p_character_id"
+  ],
+  "terravale_pin_initial_spell_rules": [
+    "p_character",
+    "p_editions"
   ],
   "terravale_register_ad_dismissal": [],
   "terravale_save_starting_proficiencies": [
@@ -488,6 +506,16 @@ const RPC=Object.freeze({
   "terravale_set_user_appearance": [
     "new_theme",
     "new_variant"
+  ],
+  "terravale_submit_initial_spells": [
+    "p_character",
+    "p_ids"
+  ],
+  "terravale_submit_spell_advancement": [
+    "p_character",
+    "p_revision",
+    "p_add",
+    "p_remove"
   ],
   "terravale_unlock_verdant_growth": [],
   "terravale_vault_issue_item": [
@@ -536,7 +564,7 @@ function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
  }});
 }
 
-let ngPolicy=null;
+let ngPolicy=null,ngSpell=null;
 let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null,ngTraining=null;
 const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
@@ -1117,7 +1145,7 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-function clearGameplayState(){clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
+function clearGameplayState(){clearSpell();ng('spellbook').hidden=true;clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
 function clearPartyControls(){clearPolicy();clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
@@ -1175,7 +1203,7 @@ async function loadGameplayState(id,current){
  ng('coin').replaceChildren();
  for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
  ng('wallet').hidden=!ng('coin').options.length;
- renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;ng('training').hidden=false;
+ renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;ng('training').hidden=false;ng('spellbook').hidden=false;
  return 'Authorised character state loaded.';
 }
 ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
@@ -1361,6 +1389,49 @@ ng('policy').addEventListener('submit',e=>{e.preventDefault();gameplayAction(asy
  const saved=result.data;if(saved?.campaign_id!==id||saved.revision!==p.revision+1||!Array.isArray(saved.editions)){clearPolicy();throw Error('Unexpected policy response. Reload before retrying.');}
  renderPolicy(saved);return 'Campaign spell policy saved to Neon staging.';
 });});
+
+function clearSpell(){ngSpell=null;ng('spell-controls').hidden=true;ng('spell-summary').textContent='';ng('spell-requests').replaceChildren();ng('spell-add').replaceChildren();ng('spell-remove').replaceChildren();}
+function spellOption(c){return new Option(c.identity.replaceAll('-',' ')+' · '+(c.level===0?'Cantrip':'Level '+c.level)+' · '+c.edition,c.id);}
+async function loadSpell(s,current){
+ const p=await gameplayRPC('terravale_neon_spellbook_workflow_read',{p_character:s.character.id});
+ if(p?.character_id!==s.character.id||!Array.isArray(p.catalogue)||!Array.isArray(p.rules))throw Error('Invalid spellbook response');
+ if(!current())return;clearSpell();ngSpell=p;
+ const book=p.book,cur=p.rules.find(x=>x.character_level===p.level),next=p.rules.find(x=>x.character_level===p.level+1);
+ const known=Array.isArray(book?.learned)?book.learned:[];
+ const pending=[...(p.initial_proposals||[]).map(x=>({...x,kind:'initial'})),...(p.advancement_requests||[]).map(x=>({...x,kind:'advancement'}))];
+ ng('spell-summary').textContent=(p.class||'Unsupported class')+' · level '+(p.level??'—')+' · '+(book?'Revision '+book.revision+' · '+known.length+' selected spells':'No approved spellbook')+(pending.length?' · '+pending.length+' pending':'');
+ ng('spell-pin').hidden=!(p.dm&&!p.pin&&!book&&p.level===1&&p.status==='approved'&&cur);
+ ng('pin-2014').checked=false;ng('pin-2024').checked=false;
+ const rule=book?next:cur;
+ const supported=p.owner&&p.pin&&p.status==='approved'&&rule&&!pending.length&&(!book?p.level===1:book.approved_level===p.level&&book.grants?.length===0&&book.prepared?.length===0);
+ ng('spell-submit').hidden=!supported;
+ ng('spell-remove').hidden=!book;ng('spell-remove-label').hidden=!book;
+ ng('spell-add-label').textContent=book?'Add spells for next level (known limit '+rule?.known_limit+', cantrips '+rule?.cantrip_limit+')':'Initial selection (known '+cur?.known_limit+', cantrips '+cur?.cantrip_limit+')';
+ ng('spell-submit-btn').textContent=book?'Submit advancement':'Submit initial spells';
+ const oldIdentities=new Set(p.catalogue.filter(c=>known.includes(c.id)).map(c=>c.identity));
+ for(const c of p.catalogue)if(c.level<=(rule?.max_spell_level??0)&&!known.includes(c.id)&&!oldIdentities.has(c.identity))ng('spell-add').append(spellOption(c));
+ for(const id of known){const c=p.catalogue.find(x=>x.id===id);if(c&&c.level>0)ng('spell-remove').append(spellOption(c));}
+ ng('spell-decisions').hidden=!(p.dm&&pending.length);
+ for(const q of pending){const div=document.createElement('div');const info=document.createElement('pre');info.style.whiteSpace='pre-wrap';info.textContent=q.kind+' · '+JSON.stringify(q.choices,null,2);div.append(info);
+ for(const yes of [true,false]){const b=document.createElement('button');b.type='button';b.textContent=yes?'Approve':'Reject';b.addEventListener('click',()=>gameplayAction(async active=>{
+ if(ngSpell?.character_id!==s.character.id||selectedGameplayCharacter().character.id!==s.character.id)throw Error('Reload spellbook first');
+ const name=q.kind==='initial'?'terravale_dm_decide_initial_spells':'terravale_dm_decide_spell_advancement',args=q.kind==='initial'?{p_proposal:q.id,p_approve:yes}:{p_request:q.id,p_approve:yes};
+ const r=await gameplayRPC(name,args);if(r?.id!==q.id||!['approved','rejected'].includes(r.status))throw Error('Decision not confirmed');
+ return refreshSpell(s,active,'Proposal '+r.status+'.');}));div.append(b);}ng('spell-requests').append(div);}
+ ng('spell-controls').hidden=false;return 'Spellbook loaded from Neon.';
+}
+async function refreshSpell(s,current,message){if(!current())return;clearSpell();try{await loadSpell(s,current);}catch{return message+' Reload spellbook to refresh.';}return message;}
+ng('spell-load').addEventListener('click',()=>gameplayAction(async current=>{clearSpell();return loadSpell(selectedGameplayCharacter(),current);}));
+ng('spell-pin').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),p=ngSpell,editions=['2014','2024'].filter(x=>ng('pin-'+x).checked);
+ if(p?.character_id!==s.character.id||!p.dm||p.pin||!editions.length)throw Error('Select editions for an unpinned spellbook');
+ const r=await gameplayRPC('terravale_pin_initial_spell_rules',{p_character:s.character.id,p_editions:editions});if(r?.pinned!==true)throw Error('Rules pin not confirmed');
+ return refreshSpell(s,current,'Initial rules pinned.');});});
+ng('spell-submit').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),p=ngSpell;if(p?.character_id!==s.character.id||!p.owner||!p.pin)throw Error('Load your spellbook first');
+ const add=Array.from(ng('spell-add').selectedOptions,o=>o.value),remove=Array.from(ng('spell-remove').selectedOptions,o=>o.value);
+ const r=p.book?await gameplayRPC('terravale_submit_spell_advancement',{p_character:s.character.id,p_revision:p.book.revision,p_add:add,p_remove:remove}):await gameplayRPC('terravale_submit_initial_spells',{p_character:s.character.id,p_ids:add});
+ if(r?.status!=='pending'||!r.id)throw Error('Submission not confirmed');return refreshSpell(s,current,'Spell proposal submitted for DM approval.');});});
 
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
