@@ -132,7 +132,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
 <form id="ng-feat"><label>Custom feat ID <input id="ng-feat-id" required></label><label>Action <select id="ng-feat-op"><option>grant</option><option>revoke</option></select></label><button type="submit">Save assignment (DM)</button></form></div></section><section id="ng-spellbook" hidden class="sheet-read"><h3>Spellbook and advancement</h3><p class="hint">Base known casters only: Bard, Ranger, Sorcerer, Warlock. Prepared spells, subclass grants and full level-up features are not supported in this staging workflow.</p><button type="button" id="ng-spell-load">Load spellbook</button><div id="ng-spell-controls" hidden><output id="ng-spell-summary"></output>
 <form id="ng-spell-pin" hidden><label><input id="ng-pin-2014" type="checkbox">2014</label><label><input id="ng-pin-2024" type="checkbox">2024</label><button type="submit">Pin initial rules (DM)</button></form>
 <form id="ng-spell-submit" hidden><label id="ng-spell-add-label" for="ng-spell-add">Select spells</label><select id="ng-spell-add" multiple size="12"></select><label id="ng-spell-remove-label" for="ng-spell-remove">Replace a learned spell (optional)</label><select id="ng-spell-remove" multiple size="5"></select><button type="submit" id="ng-spell-submit-btn">Submit choices</button></form>
-<section id="ng-spell-decisions" hidden><h4>Pending proposals (DM)</h4><div id="ng-spell-requests"></div></section></div></section><output id="ng-result" aria-live="polite"></output></section>
+<section id="ng-spell-decisions" hidden><h4>Pending proposals (DM)</h4><div id="ng-spell-requests"></div></section></div></section><section class="sheet-read"><h3>Character lifecycle</h3><p class="hint">Create a private incomplete draft in a non-demo campaign. Full character build completion is not yet supported here.</p><form id="ng-draft"><label>Name <input id="ng-draft-name" required maxlength="100"></label><label>Ancestry <input id="ng-draft-ancestry" required minlength="2" maxlength="80"></label><label>Class <select id="ng-draft-class"><option>Barbarian</option><option>Bard</option><option>Cleric</option><option>Druid</option><option>Fighter</option><option>Monk</option><option>Paladin</option><option>Ranger</option><option>Rogue</option><option>Sorcerer</option><option>Warlock</option><option>Wizard</option></select></label><label>Backstory <textarea id="ng-draft-story" maxlength="12000"></textarea></label><button type="submit">Create private staging draft</button></form><div id="ng-lifecycle" hidden><button type="button" id="ng-life-load">Load lifecycle state</button><output id="ng-life-summary"></output><div class="controls"><button type="button" id="ng-life-approve" hidden>Approve initial character (DM)</button><button type="button" id="ng-life-request" hidden>Request basic advancement</button></div><div id="ng-life-decisions"></div></div></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -395,6 +395,9 @@ const RPC=Object.freeze({
   "terravale_divine_use_boon": [
     "target_grant"
   ],
+  "terravale_dm_approve_initial_character": [
+    "target_character"
+  ],
   "terravale_dm_approve_language": [
     "target_character",
     "language_id"
@@ -404,6 +407,10 @@ const RPC=Object.freeze({
     "target_character",
     "grant_feat",
     "reason"
+  ],
+  "terravale_dm_decide_character_level_up": [
+    "target_request",
+    "approve_level"
   ],
   "terravale_dm_decide_initial_spells": [
     "p_proposal",
@@ -456,11 +463,21 @@ const RPC=Object.freeze({
   "terravale_neon_campaign_spell_policy_read": [
     "p_campaign"
   ],
+  "terravale_neon_create_character_draft": [
+    "p_campaign",
+    "p_name",
+    "p_ancestry",
+    "p_class",
+    "p_backstory"
+  ],
   "terravale_neon_health_v1": [
     "p_character",
     "p_expected_updated_at",
     "p_hp",
     "p_temp_hp"
+  ],
+  "terravale_neon_lifecycle_read": [
+    "p_character"
   ],
   "terravale_neon_spellbook_workflow_read": [
     "p_character"
@@ -479,6 +496,9 @@ const RPC=Object.freeze({
     "p_editions"
   ],
   "terravale_register_ad_dismissal": [],
+  "terravale_request_character_level_up": [
+    "target_character"
+  ],
   "terravale_save_starting_proficiencies": [
     "target_character",
     "chosen_tools",
@@ -564,7 +584,7 @@ function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
  }});
 }
 
-let ngPolicy=null,ngSpell=null;
+let ngPolicy=null,ngSpell=null,ngLife=null;
 let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null,ngTraining=null;
 const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
@@ -1145,7 +1165,7 @@ ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
  for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
  return r.data.length+' campaigns loaded from Neon.';
 }));
-function clearGameplayState(){clearSpell();ng('spellbook').hidden=true;clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
+function clearGameplayState(){clearLifecycle();ng('lifecycle').hidden=true;clearSpell();ng('spellbook').hidden=true;clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
 function clearPartyControls(){clearPolicy();clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
 ng('campaign').addEventListener('change',clearPartyControls);
 async function refreshParties(id,current){
@@ -1203,7 +1223,7 @@ async function loadGameplayState(id,current){
  ng('coin').replaceChildren();
  for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
  ng('wallet').hidden=!ng('coin').options.length;
- renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;ng('training').hidden=false;ng('spellbook').hidden=false;
+ renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;ng('training').hidden=false;ng('spellbook').hidden=false;ng('lifecycle').hidden=false;
  return 'Authorised character state loaded.';
 }
 ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
@@ -1432,6 +1452,30 @@ ng('spell-submit').addEventListener('submit',e=>{e.preventDefault();gameplayActi
  const add=Array.from(ng('spell-add').selectedOptions,o=>o.value),remove=Array.from(ng('spell-remove').selectedOptions,o=>o.value);
  const r=p.book?await gameplayRPC('terravale_submit_spell_advancement',{p_character:s.character.id,p_revision:p.book.revision,p_add:add,p_remove:remove}):await gameplayRPC('terravale_submit_initial_spells',{p_character:s.character.id,p_ids:add});
  if(r?.status!=='pending'||!r.id)throw Error('Submission not confirmed');return refreshSpell(s,current,'Spell proposal submitted for DM approval.');});});
+
+function clearLifecycle(){ngLife=null;ng('life-summary').textContent='';ng('life-approve').hidden=true;ng('life-request').hidden=true;ng('life-decisions').replaceChildren();}
+async function loadLifecycle(s,current){
+ const p=await gameplayRPC('terravale_neon_lifecycle_read',{p_character:s.character.id});
+ if(p?.character_id!==s.character.id||!Array.isArray(p.requests))throw Error('Invalid lifecycle response');
+ if(!current())return;clearLifecycle();ngLife=p;
+ ng('life-summary').textContent=p.status+' · '+(p.class||'Unknown class')+' · level '+p.level+(p.incomplete?' · incomplete build; approval locked':'');
+ ng('life-approve').hidden=!(p.dm&&p.status==='draft'&&!p.incomplete&&String(p.level)==='1');
+ ng('life-request').hidden=!(p.owner&&p.status==='approved'&&!p.incomplete&&['Barbarian','Fighter','Monk','Rogue'].includes(p.class)&&Number(p.level)<20&&!p.requests.length);
+ if(p.dm)for(const q of p.requests){const div=document.createElement('div');const info=document.createElement('span');info.textContent='Level '+q.changes.from_level+' → '+q.changes.to_level;div.append(info);for(const approve of [true,false]){const b=document.createElement('button');b.type='button';b.textContent=approve?'Approve':'Reject';b.addEventListener('click',()=>gameplayAction(async active=>{
+ if(ngLife?.character_id!==s.character.id||selectedGameplayCharacter().character.id!==s.character.id)throw Error('Reload lifecycle state');
+ const r=await gameplayRPC('terravale_dm_decide_character_level_up',{target_request:q.id,approve_level:approve});if(r?.id!==q.id||!['approved','rejected'].includes(r.status))throw Error('Decision not confirmed');return refreshLifecycle(s,active,'Request '+r.status+'.');}));div.append(b);}ng('life-decisions').append(div);}
+ return 'Lifecycle state loaded.';
+}
+async function refreshLifecycle(s,current,message){if(!current())return;clearGameplayState();try{await loadGameplayState(s.character.id,current);await loadLifecycle(selectedGameplayCharacter(),current);}catch{return message+' Reload character to refresh.';}return message;}
+ng('life-load').addEventListener('click',()=>gameplayAction(async current=>{clearLifecycle();return loadLifecycle(selectedGameplayCharacter(),current);}));
+ng('life-approve').addEventListener('click',()=>gameplayAction(async current=>{const s=selectedGameplayCharacter();if(ngLife?.character_id!==s.character.id||!ngLife.dm||ngLife.incomplete)throw Error('Load eligible DM state');const r=await gameplayRPC('terravale_dm_approve_initial_character',{target_character:s.character.id});if(r?.approved!==true)throw Error('Approval not confirmed');return refreshLifecycle(s,current,'Initial approval recorded.');}));
+ng('life-request').addEventListener('click',()=>gameplayAction(async current=>{const s=selectedGameplayCharacter();if(ngLife?.character_id!==s.character.id||!ngLife.owner)throw Error('Load owner state');const r=await gameplayRPC('terravale_request_character_level_up',{target_character:s.character.id});if(r?.pending!==true||!r.id)throw Error('Request not confirmed');return refreshLifecycle(s,current,'Level request submitted.');}));
+ng('draft').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const camp=ng('campaign').value,name=ng('draft-name').value.trim(),ancestry=ng('draft-ancestry').value.trim(),cl=ng('draft-class').value,story=ng('draft-story').value;if(!camp||!name||ancestry.length<2)throw Error('Select campaign and enter draft details');
+ const r=await gameplayRPC('terravale_neon_create_character_draft',{p_campaign:camp,p_name:name,p_ancestry:ancestry,p_class:cl,p_backstory:story});
+ if(r?.status!=='draft'||!r.id)throw Error('Draft creation not confirmed');if(!current())return;ng('draft').reset();clearGameplayState();
+ try{const roster=await readBridge.from('characters').select('id,name,status,campaign_id').eq('campaign_id',camp).order('name');if(roster.error)throw Error('Roster unavailable');if(!current())return;ng('character').replaceChildren();for(const c of roster.data)ng('character').append(new Option(c.name,c.id));ng('character').value=r.id;await loadGameplayState(r.id,current);}catch{return 'Draft created; reload roster to refresh.';}
+ return 'Private draft created. Full build completion remains required.';});});
 
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
