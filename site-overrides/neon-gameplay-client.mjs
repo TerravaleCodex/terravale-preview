@@ -15,8 +15,54 @@ const RPC=Object.freeze({
     "p_name"
   ],
   "terravale_crimson_variant_entitlement": [],
+  "terravale_current_achievement_revision": [],
+  "terravale_demo_campaign_id": [],
+  "terravale_demo_curator_labels": [],
+  "terravale_demo_party": [],
+  "terravale_divine_canon_dm_adjust_burden": [
+    "target_character",
+    "patron",
+    "delta",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_offer": [
+    "target_character",
+    "target_entry",
+    "terms"
+  ],
+  "terravale_divine_canon_dm_record_bargain": [
+    "target_award",
+    "consequence"
+  ],
+  "terravale_divine_canon_dm_resolve_offer": [
+    "target_offer",
+    "outcome"
+  ],
+  "terravale_divine_canon_dm_set_effect": [
+    "target_character",
+    "target_effect",
+    "new_stacks",
+    "note"
+  ],
+  "terravale_divine_canon_dm_set_relation": [
+    "target_character",
+    "new_entanglement",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_set_status": [
+    "target_award",
+    "new_status",
+    "reason"
+  ],
   "terravale_divine_canon_dm_state": [
     "target_character"
+  ],
+  "terravale_divine_canon_grant": [
+    "target_character",
+    "target_entry",
+    "target_slot",
+    "target_ability",
+    "reason"
   ],
   "terravale_divine_canon_offers_player_state": [
     "target_character"
@@ -24,9 +70,17 @@ const RPC=Object.freeze({
   "terravale_divine_canon_player_state": [
     "target_character"
   ],
+  "terravale_divine_canon_respond_offer": [
+    "target_offer",
+    "accepted"
+  ],
   "terravale_divine_canon_rest": [
     "target_character",
     "rest_kind"
+  ],
+  "terravale_divine_canon_revoke": [
+    "target_award",
+    "reason"
   ],
   "terravale_divine_dm_archive_list": [
     "target_campaign",
@@ -191,6 +245,7 @@ const RPC=Object.freeze({
   "terravale_neon_staging_sheet_read": [
     "p_character_id"
   ],
+  "terravale_register_ad_dismissal": [],
   "terravale_send_item_to_dm_vault": [
     "source_character",
     "source_item_id",
@@ -203,6 +258,9 @@ const RPC=Object.freeze({
     "p_editions",
     "p_expected_revision"
   ],
+  "terravale_set_personal_adblocker": [
+    "desired_enabled"
+  ],
   "terravale_set_tutorial_progress": [
     "new_step",
     "finish"
@@ -211,6 +269,7 @@ const RPC=Object.freeze({
     "new_theme",
     "new_variant"
   ],
+  "terravale_unlock_verdant_growth": [],
   "terravale_vault_issue_item": [
     "vault_item_id",
     "recipient_character",
