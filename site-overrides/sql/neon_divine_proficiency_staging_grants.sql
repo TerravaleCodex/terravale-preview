@@ -1,0 +1,30 @@
+DO $t$ declare actor uuid; cid uuid; campaign uuid; req uuid; chosen text; r jsonb; denied boolean; begin
+select a."userId",c.id,c.campaign_id into actor,cid,campaign from neon_auth.account a join auth.identities i on i.provider='discord' and i.provider_id=a."accountId" join public.characters c on c.owner_id=i.user_id join public.campaigns ca on ca.id=c.campaign_id and ca.owner_id=i.user_id where a."providerId"='discord' limit 1;
+if actor is null then raise exception 'fixture missing'; end if;
+select p.id into chosen from public.terravale_proficiency_catalog p where p.kind='language' and p.enabled and not p.restricted and not exists(select 1 from public.terravale_character_proficiencies cp cross join lateral jsonb_array_elements(cp.languages||cp.dm_bonus) x where cp.character_id=cid and x->>'id'=p.id) limit 1;
+if chosen is null then raise exception 'language fixture missing'; end if;
+begin
+execute 'grant execute on function public.terravale_divine_player_state(uuid),public.terravale_divine_canon_player_state(uuid),public.terravale_divine_canon_offers_player_state(uuid),public.terravale_divine_dm_state(uuid),public.terravale_divine_canon_dm_state(uuid),public.terravale_divine_dm_relationship_state(uuid),public.terravale_character_owner_labels(),public.terravale_crimson_variant_entitlement(),public.terravale_save_starting_proficiencies(uuid,text[],text[]),public.terravale_dm_grant_proficiency_choice(uuid,text,text,integer,text),public.terravale_dm_approve_language(uuid,text),public.terravale_claim_proficiency_choice(uuid,text[]) to authenticated';
+perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
+execute 'set local role authenticated';
+perform public.terravale_divine_player_state(cid);
+perform public.terravale_divine_canon_player_state(cid);
+perform public.terravale_divine_canon_offers_player_state(cid);
+perform public.terravale_divine_dm_state(cid);
+perform public.terravale_divine_canon_dm_state(cid);
+perform public.terravale_divine_dm_relationship_state(campaign);
+perform public.terravale_character_owner_labels();
+perform public.terravale_crimson_variant_entitlement();
+r:=public.terravale_dm_grant_proficiency_choice(cid,'language','any',1,'Migration regression');
+req:=(r->>'id')::uuid;
+r:=public.terravale_claim_proficiency_choice(req,array[chosen]);
+if (r->>'complete')::boolean is distinct from true then raise exception 'claim failed'; end if;
+perform set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000001"}',true);
+denied:=false; begin perform public.terravale_divine_dm_state(cid); exception when insufficient_privilege or invalid_authorization_specification then denied:=true; end;
+if not denied then raise exception 'unlinked DM read accepted'; end if;
+denied:=false; begin perform public.terravale_dm_grant_proficiency_choice(cid,'language','any',1,'Denied'); exception when insufficient_privilege or invalid_authorization_specification then denied:=true; end;
+if not denied then raise exception 'unlinked grant accepted'; end if;
+raise exception 'rollback fixture' using errcode='P1234';
+exception when sqlstate 'P1234' then null; end;
+execute 'reset role'; end $t$;
+grant execute on function public.terravale_divine_player_state(uuid),public.terravale_divine_canon_player_state(uuid),public.terravale_divine_canon_offers_player_state(uuid),public.terravale_divine_dm_state(uuid),public.terravale_divine_canon_dm_state(uuid),public.terravale_divine_dm_relationship_state(uuid),public.terravale_character_owner_labels(),public.terravale_crimson_variant_entitlement(),public.terravale_dm_grant_proficiency_choice(uuid,text,text,integer,text),public.terravale_claim_proficiency_choice(uuid,text[]) to authenticated;

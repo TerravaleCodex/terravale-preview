@@ -17,7 +17,9 @@ assert.ok(wallet.includes("db.role==='dm'&&window.TerravaleVerifiedAccount"),'Pl
 assert.ok(wallet.includes('c.sheetVisibleToParty===true'));
 assert.ok(wallet.includes('if(!canRead(c))'));
 assert.ok(wallet.includes("const renderConverted=(delta)=>"),'The currency carousel remains interactive for read-only viewers');
-assert.ok(wallet.includes('viewWallet(host,c,result,refresh,isDm)'),'Converter redraws only display');
+assert.ok(wallet.includes('viewWallet(host,c,original,refresh,isDm,playerPreview)'),'Converter preserves full holdings and redraws only display');
+const converter=wallet.slice(wallet.indexOf('const renderConverted=(delta)=>'),wallet.indexOf('const shown=systems[displayIndex]'));
+assert.ok(converter.includes('p.display=')&&!/\.rpc\(|\.update\(|\.insert\(|\.delete\(/.test(converter),'Conversion must not mutate remote holdings');
 assert.ok(wallet.includes('else if(validRole(c))breakdown.append(manager)'),'Mutating money controls are permission gated');
 assert.ok(!inventory.includes('Items with recorded mechanics'));
 assert.ok(!inventory.includes('marker.append(stats)'), 'No duplicated mechanics surface');

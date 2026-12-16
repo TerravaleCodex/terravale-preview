@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {createNeonV2QueryClient} from '../site-overrides/neon-v2-query-client.mjs';
+let calls=[],rows=[{id:'test',character_state:[{hp:10}]}],status=200,token='test.signed.jwt';
+const c=createNeonV2QueryClient({getAccessToken:async()=>token,request:async(url,opts)=>{calls.push({url:new URL(url),opts});return new Response(opts.method==='HEAD'?null:JSON.stringify(rows),{status,headers:{'content-range':'0-0/1'}});}});
+let r=await c.from('characters').select('id,character_state(hp),character_item_properties(item_id,properties)').eq('campaign_id','fixture').order('created_at',{ascending:true}).limit(300);
+assert.equal(r.error,null);assert.equal(r.data[0].character_state[0].hp,10);
+assert.equal(calls[0].url.searchParams.get('select'),'id,character_state(hp),character_item_properties(item_id,properties)');
+assert.equal(calls[0].url.searchParams.get('limit'),'300');assert.equal(calls[0].opts.credentials,'omit');assert.equal(calls[0].opts.headers.Authorization,'Bearer test.signed.jwt');
+r=await c.from('campaigns').select('id').single();assert.equal(r.data.id,'test');
+rows=[];assert.equal((await c.from('campaigns').select('id').maybeSingle()).data,null);assert.ok((await c.from('campaigns').select('id').single()).error);
+rows=[{id:'a'},{id:'b'}];assert.ok((await c.from('campaigns').select('id').maybeSingle()).error);
+r=await c.from('characters').select('id',{head:true,count:'exact'}).range(10,19);assert.equal(r.count,1);assert.equal(calls.at(-1).opts.method,'HEAD');assert.equal(calls.at(-1).url.searchParams.get('offset'),'10');
+const n=calls.length;
+for(const query of [c.from('auth.users').select('*'),c.from('characters').select('secret'),c.from('characters').select('campaign_members(user_id)'),c.from('characters').select('id').update({name:'x'}),c.from('characters').select('id').in('id',['x),or(y']),c.from('characters').select('id').limit(501)])assert.ok((await query).error);
+assert.equal(calls.length,n);token='opaque';assert.ok((await c.from('characters').select('id')).error);assert.equal(calls.length,n);
+token='test.signed.jwt';status=403;assert.equal((await c.from('characters').select('id')).error.status,403);
+console.log('PASS: native roster, nesting, filters, cardinality, pagination, count, write blocks and denied access');

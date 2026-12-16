@@ -83,7 +83,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
     <div class="logo" aria-hidden="true">✧</div>
     <div class="eyebrow">The Living Codex · Staging</div>
     <h1>Discord and character access test</h1>
-    <p class="lead">This isolated page checks your new <strong>Neon staging</strong> login. It checks your Discord session and reads permission counts from Neon. It cannot change your characters, campaigns, or live Terravale account.</p>
+    <p class="lead">This isolated page checks your new <strong>Neon staging</strong> login. It checks your Discord session and reads permission counts from Neon. The isolated gameplay panel can save staging preferences, tutorial progress and party assignments. It cannot modify your live Terravale account.</p>
   </header>
   <section class="panel" aria-label="Neon staging authentication">
     <div class="info"><strong>Neon · Better Auth</strong><span class="pill">STAGING ONLY</span></div>
@@ -102,6 +102,37 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
       <button type="button" id="signout" class="secondary" hidden>Sign out of staging</button>
     </div>
     <output id="permissions-result" class="hint" hidden aria-live="polite"></output>
+    <section id="ng-panel" hidden class="sheet-read" aria-label="Neon staging gameplay">
+<h2>Neon staging account and campaigns</h2><p class="hint">Changes here affect staging only. The production Codex is unaffected.</p>
+<div class="controls"><button type="button" id="ng-load">Load account preferences</button></div>
+<form id="ng-preferences" hidden><label for="ng-theme">Theme</label> <select id="ng-theme"><option value="classic">classic</option><option value="shady">shady</option><option value="zero">zero</option><option value="night">night</option><option value="guildie">guildie</option><option value="verdant">verdant</option><option value="crimson">crimson</option><option value="nullmeridian">nullmeridian</option><option value="gloamglass">gloamglass</option></select>
+<label for="ng-variant">Crimson variant</label> <select id="ng-variant"><option value="velvet">Velvet</option><option value="obsidian">Obsidian</option></select><button type="submit">Save staging appearance</button></form>
+<div class="controls"><button type="button" id="ng-campaigns">Load campaigns</button><select id="ng-campaign" aria-label="Campaign"></select><button type="button" id="ng-parties">Load parties (DM)</button></div>
+<ul id="ng-party-list"></ul><section class="sheet-read"><h3>Campaign spell policy (DM)</h3><button type="button" id="ng-policy-load">Load spell policy</button><form id="ng-policy" hidden><label>Ruleset <select id="ng-ruleset"><option value="" disabled>Select ruleset</option><option value="2014">SRD 2014</option><option value="2024">SRD 2024</option><option value="tv5e">Tv5e</option><option value="custom">Custom</option></select></label><label><input id="ng-override" type="checkbox">Override catalogue defaults</label><label><input id="ng-ed2014" type="checkbox">2014</label><label><input id="ng-ed2024" type="checkbox">2024</label><output id="ng-policy-revision"></output><button type="submit">Save staging spell policy</button></form></section>
+<form id="ng-party-create"><label for="ng-party-name">New party name</label><input id="ng-party-name" required maxlength="80"><button type="submit">Create staging party</button></form>
+<div class="controls"><button type="button" id="ng-roster">Load campaign roster</button><select id="ng-character" aria-label="Character"></select><select id="ng-party" aria-label="Party"><option value="">Unassigned</option></select><button type="button" id="ng-assign">Save party assignment</button></div>
+<form id="ng-tutorial" hidden><label for="ng-step">Tutorial step</label><input id="ng-step" type="number" min="0" max="20" required><label><input id="ng-finish" type="checkbox">Complete tutorial</label><button type="submit">Save tutorial progress</button></form><section class="sheet-read"><h3>Character health and wallet</h3><p class="hint">Select a campaign and load its roster above. Load a character before editing. Death and revival are not supported here.</p><button id="ng-load-state" type="button">Load selected character</button>
+<form id="ng-health" hidden><label>HP <input id="ng-hp" type="number" min="1" required></label><label>Temporary HP <input id="ng-temp" type="number" min="0" max="9999" required></label><button type="submit">Save health</button></form>
+<form id="ng-wallet" hidden><label>Denomination <select id="ng-coin"></select></label><label>Change <input id="ng-delta" type="number" min="-1000000" max="1000000" required></label><button type="submit">Adjust wallet</button></form></section><section id="ng-inventory" hidden class="sheet-read"><h3>Inventory and recovery</h3><p class="hint">Staging only. Item recovery does not perform a full character rest.</p>
+<label>Item <select id="ng-item"></select></label><output id="ng-item-detail"></output>
+<div class="controls"><button type="button" id="ng-use">Use charges</button><button type="button" id="ng-attune">Attune</button><button type="button" id="ng-unattune">Unattune</button><button type="button" id="ng-dawn">Dawn recharge (DM)</button></div>
+<form id="ng-return" hidden><label>Quantity <input id="ng-return-qty" type="number" min="1" max="999" value="1" required></label><button type="submit">Return item to DM vault</button></form>
+<div class="controls"><button type="button" id="ng-short">Recover item charges (short rest)</button><button type="button" id="ng-long">Recover item charges (long rest)</button></div>
+<form id="ng-transfer" hidden><label>Recipient <select id="ng-recipient"></select></label><label>Denomination <select id="ng-transfer-coin"></select></label><label>Amount <input id="ng-transfer-qty" type="number" min="1" max="1000000" required></label><button type="submit">Transfer currency</button></form></section><section id="ng-divine" hidden class="sheet-read"><h3>Divine gifts and bargains</h3><button type="button" id="ng-divine-load">Load divine state</button><ul id="ng-divine-list"></ul><label>Custom boon <select id="ng-boon"></select></label><div class="controls"><button type="button" id="ng-boon-use">Use boon charge</button><button type="button" id="ng-boon-refill">Refill boon (DM)</button><button type="button" id="ng-divine-short">Divine short-rest recovery</button><button type="button" id="ng-divine-long">Divine long-rest recovery</button></div><label>Formal offer <select id="ng-offer"></select></label><pre id="ng-offer-details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><div class="controls"><button type="button" id="ng-accept">Accept offer</button><button type="button" id="ng-decline">Decline offer</button></div></section><section id="ng-dm-divine" hidden class="sheet-read"><h3>Divine administration</h3><p class="hint">Campaign DM only. All changes affect staging.</p><button type="button" id="ng-dm-divine-load">Load DM divine state</button><div id="ng-dm-divine-controls" hidden>
+<form id="ng-favour"><label>Patron <select id="ng-patron"></select></label><label>Favour <input id="ng-score" type="number" min="-10" max="10" required></label><label><input id="ng-links" type="checkbox" checked> Apply relationships</label><button type="submit">Save favour</button></form>
+<form id="ng-grant"><label>Boon <select id="ng-grant-boon"></select></label><label>Operation <select id="ng-grant-op"><option value="grant">Grant</option><option value="revoke">Revoke</option></select></label><button type="submit">Save grant</button></form>
+<form id="ng-relation"><label>Entanglement <input id="ng-entanglement" type="number" min="0" max="5" required></label><button type="submit">Save entanglement</button></form>
+<form id="ng-effect"><label>Effect <select id="ng-effect-key"><option>Drunk</option><option>Blackout</option><option>Rapture</option><option>Scorched</option><option>Blackout Sign</option></select></label><label>Stacks <input id="ng-effect-stacks" type="number" min="0" max="99" required></label><button type="submit">Save effect</button></form>
+<form id="ng-burden"><label>Patron <select id="ng-burden-key"><option>amora</option><option>coeus</option><option>errigan</option><option>eshael</option><option>fjoras</option><option>ixi</option><option>kalma</option><option>kwaeth</option><option>luna</option><option>pae</option><option>rao</option><option>torridae</option><option>tyrius</option><option>vaelniv</option></select></label><label>Change <input id="ng-burden-delta" type="number" min="-3" max="3" required></label><button type="submit">Adjust burden</button></form>
+<label>Reason / note <input id="ng-dm-reason" maxlength="500"></label><ul id="ng-dm-divine-summary"></ul></div></section><section id="ng-training" hidden class="sheet-read"><h3>Training and proficiency choices</h3><button type="button" id="ng-training-load">Load training</button><div id="ng-training-controls" hidden><ul id="ng-training-summary"></ul>
+<form id="ng-claim"><label>Bonus request <select id="ng-request"></select></label><label>Selected proficiency IDs (comma-separated) <input id="ng-chosen" required></label><button type="submit">Claim choices (owner)</button></form>
+<form id="ng-language"><label>Pending language <select id="ng-language-id"></select></label><button type="submit">Approve language (DM)</button></form>
+<form id="ng-training-form"><label>Kind <select id="ng-training-kind"><option>tool</option><option>language</option></select></label><label>Proficiency ID <input id="ng-proficiency-id" pattern="[a-z0-9][a-z0-9-]{1,79}" required></label><label>Operation <select id="ng-training-op"><option>grant</option><option>hide</option><option>restore</option><option>set_modes</option></select></label><label><input id="ng-speak" type="checkbox">Speak</label><label><input id="ng-read" type="checkbox">Read</label><label><input id="ng-write" type="checkbox">Write</label><button type="submit">Save training (DM)</button></form>
+<form id="ng-choice"><label>Kind <select id="ng-choice-kind"><option>tool</option><option>language</option></select></label><label>Pool <select id="ng-choice-pool"><option>any</option><option>artisan</option><option>instrument</option><option>game</option><option>artisan-instrument</option></select></label><label>Count <input id="ng-choice-count" type="number" min="1" max="5" value="1" required></label><label>Purpose <input id="ng-choice-purpose" maxlength="240"></label><button type="submit">Grant choice (DM)</button></form>
+<form id="ng-feat"><label>Custom feat ID <input id="ng-feat-id" required></label><label>Action <select id="ng-feat-op"><option>grant</option><option>revoke</option></select></label><button type="submit">Save assignment (DM)</button></form></div></section><section id="ng-spellbook" hidden class="sheet-read"><h3>Spellbook and advancement</h3><p class="hint">Base known casters only: Bard, Ranger, Sorcerer, Warlock. Prepared spells, subclass grants and full level-up features are not supported in this staging workflow.</p><button type="button" id="ng-spell-load">Load spellbook</button><div id="ng-spell-controls" hidden><output id="ng-spell-summary"></output>
+<form id="ng-spell-pin" hidden><label><input id="ng-pin-2014" type="checkbox">2014</label><label><input id="ng-pin-2024" type="checkbox">2024</label><button type="submit">Pin initial rules (DM)</button></form>
+<form id="ng-spell-submit" hidden><label id="ng-spell-add-label" for="ng-spell-add">Select spells</label><select id="ng-spell-add" multiple size="12"></select><label id="ng-spell-remove-label" for="ng-spell-remove">Replace a learned spell (optional)</label><select id="ng-spell-remove" multiple size="5"></select><button type="submit" id="ng-spell-submit-btn">Submit choices</button></form>
+<section id="ng-spell-decisions" hidden><h4>Pending proposals (DM)</h4><div id="ng-spell-requests"></div></section></div></section><section class="sheet-read"><h3>Character lifecycle</h3><p class="hint">Create a private incomplete draft in a non-demo campaign. Full character build completion is not yet supported here.</p><form id="ng-draft"><label>Name <input id="ng-draft-name" required maxlength="100"></label><label>Ancestry <input id="ng-draft-ancestry" required minlength="2" maxlength="80"></label><label>Class <select id="ng-draft-class"><option>Barbarian</option><option>Bard</option><option>Cleric</option><option>Druid</option><option>Fighter</option><option>Monk</option><option>Paladin</option><option>Ranger</option><option>Rogue</option><option>Sorcerer</option><option>Warlock</option><option>Wizard</option></select></label><label>Backstory <textarea id="ng-draft-story" maxlength="12000"></textarea></label><button type="submit">Create private staging draft</button></form><div id="ng-lifecycle" hidden><button type="button" id="ng-life-load">Load lifecycle state</button><output id="ng-life-summary"></output><div class="controls"><button type="button" id="ng-life-approve" hidden>Approve initial character (DM)</button><button type="button" id="ng-life-request" hidden>Request basic advancement</button></div><div id="ng-life-decisions"></div></div></section><output id="ng-result" aria-live="polite"></output></section>
     <output id="v2reads-result" class="hint" hidden aria-live="polite"></output>
     <section id="character-preview" class="character-preview" hidden aria-label="Migrated character summaries">
       <h2>Migrated characters</h2>
@@ -138,7 +169,7 @@ main:has(#sheet-frame-panel:not([hidden])),main:has(#native-v287-panel:not([hidd
         </section>
       </section>
     </section>
-    <p class="hint" style="margin-bottom:0">This test uses Neon's official authentication client. No passwords, OAuth secrets, session tokens or database credentials appear in this page. Only authorised owner/DM sheet reads are available; the saved sheet stays in memory for your session preview and is never modified.</p>
+    <p class="hint" style="margin-bottom:0">This test uses Neon's official authentication client. No passwords, OAuth secrets, session tokens or database credentials appear in this page. The sheet preview remains read-only; the separate gameplay panel uses authenticated staging RPCs.</p>
   </section>
   <p class="footer"><span class="marker">Separate test environment</span><br>
   <a href="/terravale-preview/veiled-codex/">Return to the live Codex</a> ·
@@ -166,6 +197,414 @@ const els={connect:document.getElementById("connect"),check:document.getElementB
   status:document.getElementById("status"),title:document.getElementById("status-title"),
   detail:document.getElementById("status-detail")};
 let client=null,busy=false,signedIn=false,readBridge=null,makeLegacyContext=null,loadOriginalProfile=null,toV2ReadOnlySheet=null,makeV287NeonReadOnlySnapshot=null,makeV287ResourceReview=null;
+// Staging-only Neon transport. Database grants enforce authorization.
+const RPC=Object.freeze({
+  "create_campaign_join_code": [
+    "target_campaign",
+    "days_valid",
+    "allowed_uses"
+  ],
+  "join_campaign_by_code": [
+    "given_code"
+  ],
+  "terravale_assign_campaign_party": [
+    "p_campaign",
+    "p_character",
+    "p_party"
+  ],
+  "terravale_character_owner_labels": [],
+  "terravale_claim_proficiency_choice": [
+    "request_id",
+    "chosen_ids"
+  ],
+  "terravale_create_campaign_party": [
+    "p_campaign",
+    "p_name"
+  ],
+  "terravale_crimson_variant_entitlement": [],
+  "terravale_current_achievement_revision": [],
+  "terravale_demo_campaign_id": [],
+  "terravale_demo_curator_labels": [],
+  "terravale_demo_party": [],
+  "terravale_divine_canon_dm_adjust_burden": [
+    "target_character",
+    "patron",
+    "delta",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_offer": [
+    "target_character",
+    "target_entry",
+    "terms"
+  ],
+  "terravale_divine_canon_dm_record_bargain": [
+    "target_award",
+    "consequence"
+  ],
+  "terravale_divine_canon_dm_resolve_offer": [
+    "target_offer",
+    "outcome"
+  ],
+  "terravale_divine_canon_dm_set_effect": [
+    "target_character",
+    "target_effect",
+    "new_stacks",
+    "note"
+  ],
+  "terravale_divine_canon_dm_set_relation": [
+    "target_character",
+    "new_entanglement",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_set_status": [
+    "target_award",
+    "new_status",
+    "reason"
+  ],
+  "terravale_divine_canon_dm_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_grant": [
+    "target_character",
+    "target_entry",
+    "target_slot",
+    "target_ability",
+    "reason"
+  ],
+  "terravale_divine_canon_offers_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_canon_respond_offer": [
+    "target_offer",
+    "accepted"
+  ],
+  "terravale_divine_canon_rest": [
+    "target_character",
+    "rest_kind"
+  ],
+  "terravale_divine_canon_revoke": [
+    "target_award",
+    "reason"
+  ],
+  "terravale_divine_dm_archive_list": [
+    "target_campaign",
+    "target_set",
+    "family",
+    "needle",
+    "page_size",
+    "page_offset"
+  ],
+  "terravale_divine_dm_archive_read": [
+    "target_campaign",
+    "target_entry"
+  ],
+  "terravale_divine_dm_archive_search_v282": [
+    "target_campaign",
+    "target_character",
+    "filter_family",
+    "filter_patron",
+    "filter_tier",
+    "filter_slot",
+    "filter_availability",
+    "filter_uses",
+    "needle",
+    "sort_by",
+    "page_size",
+    "page_offset"
+  ],
+  "terravale_divine_dm_archive_search_v285": [
+    "target_campaign",
+    "target_character",
+    "filter_family",
+    "filter_patron",
+    "filter_tier",
+    "filter_slot",
+    "filter_availability",
+    "filter_uses",
+    "needle",
+    "sort_by",
+    "page_size",
+    "page_offset",
+    "filter_divinity"
+  ],
+  "terravale_divine_dm_grant_boon": [
+    "target_character",
+    "target_boon",
+    "give_boon",
+    "reason"
+  ],
+  "terravale_divine_dm_index_source_entries": [
+    "target_campaign",
+    "target_set",
+    "entries"
+  ],
+  "terravale_divine_dm_relationship_config": [
+    "target_campaign",
+    "enable_all",
+    "source_key",
+    "target_key",
+    "link_enabled",
+    "link_impact",
+    "link_every"
+  ],
+  "terravale_divine_dm_relationship_state": [
+    "target_campaign"
+  ],
+  "terravale_divine_dm_save_boon": [
+    "target_campaign",
+    "boon_spec",
+    "existing_boon",
+    "archive_boon"
+  ],
+  "terravale_divine_dm_save_patron": [
+    "target_campaign",
+    "patron_spec",
+    "existing_patron"
+  ],
+  "terravale_divine_dm_set_favour": [
+    "target_character",
+    "target_patron",
+    "new_score",
+    "reason"
+  ],
+  "terravale_divine_dm_set_favour_v282": [
+    "target_character",
+    "target_patron",
+    "new_score",
+    "reason",
+    "apply_links"
+  ],
+  "terravale_divine_dm_source_add": [
+    "target_campaign",
+    "target_set",
+    "source_path",
+    "source_kind",
+    "source_markdown"
+  ],
+  "terravale_divine_dm_source_manifest": [
+    "target_campaign"
+  ],
+  "terravale_divine_dm_source_read": [
+    "target_campaign",
+    "target_source"
+  ],
+  "terravale_divine_dm_state": [
+    "target_character"
+  ],
+  "terravale_divine_player_state": [
+    "target_character"
+  ],
+  "terravale_divine_refill_boon": [
+    "target_grant"
+  ],
+  "terravale_divine_use_boon": [
+    "target_grant"
+  ],
+  "terravale_dm_approve_initial_character": [
+    "target_character"
+  ],
+  "terravale_dm_approve_language": [
+    "target_character",
+    "language_id"
+  ],
+  "terravale_dm_assign_custom_feat": [
+    "target_feat",
+    "target_character",
+    "grant_feat",
+    "reason"
+  ],
+  "terravale_dm_decide_character_level_up": [
+    "target_request",
+    "approve_level"
+  ],
+  "terravale_dm_decide_initial_spells": [
+    "p_proposal",
+    "p_approve"
+  ],
+  "terravale_dm_decide_spell_advancement": [
+    "p_request",
+    "p_approve"
+  ],
+  "terravale_dm_edit_inventory_item": [
+    "target_character",
+    "item_id",
+    "item_payload",
+    "mechanics",
+    "delete_item"
+  ],
+  "terravale_dm_grant_proficiency_choice": [
+    "target_character",
+    "proficiency_kind",
+    "choice_pool",
+    "number_of_choices",
+    "purpose"
+  ],
+  "terravale_dm_save_custom_feat": [
+    "target_campaign",
+    "existing_feat",
+    "feat_spec",
+    "delete_feat"
+  ],
+  "terravale_dm_set_character_training": [
+    "target_character",
+    "training_kind",
+    "proficiency_id",
+    "operation",
+    "selected_modes"
+  ],
+  "terravale_get_user_preferences": [],
+  "terravale_item_action": [
+    "target_character",
+    "target_item",
+    "operation"
+  ],
+  "terravale_item_rest": [
+    "target_character",
+    "rest_kind"
+  ],
+  "terravale_leave_campaign": [
+    "target_campaign"
+  ],
+  "terravale_list_campaign_parties": [
+    "p_campaign"
+  ],
+  "terravale_neon_campaign_create": [
+    "p_name"
+  ],
+  "terravale_neon_campaign_spell_policy_read": [
+    "p_campaign"
+  ],
+  "terravale_neon_campaign_update": [
+    "p_campaign",
+    "p_patch"
+  ],
+  "terravale_neon_create_character_draft": [
+    "p_campaign",
+    "p_name",
+    "p_ancestry",
+    "p_class",
+    "p_backstory"
+  ],
+  "terravale_neon_health_v1": [
+    "p_character",
+    "p_expected_updated_at",
+    "p_hp",
+    "p_temp_hp"
+  ],
+  "terravale_neon_lifecycle_read": [
+    "p_character"
+  ],
+  "terravale_neon_spellbook_workflow_read": [
+    "p_character"
+  ],
+  "terravale_neon_staging_account_bootstrap": [],
+  "terravale_neon_staging_character_preview": [],
+  "terravale_neon_staging_probe": [],
+  "terravale_neon_staging_sheet_extras_read": [
+    "p_character_id"
+  ],
+  "terravale_neon_staging_sheet_read": [
+    "p_character_id"
+  ],
+  "terravale_pin_initial_spell_rules": [
+    "p_character",
+    "p_editions"
+  ],
+  "terravale_register_ad_dismissal": [],
+  "terravale_request_character_level_up": [
+    "target_character"
+  ],
+  "terravale_save_starting_proficiencies": [
+    "target_character",
+    "chosen_tools",
+    "chosen_languages"
+  ],
+  "terravale_send_item_to_dm_vault": [
+    "source_character",
+    "source_item_id",
+    "send_quantity"
+  ],
+  "terravale_set_campaign_spell_policy": [
+    "p_campaign",
+    "p_ruleset",
+    "p_override",
+    "p_editions",
+    "p_expected_revision"
+  ],
+  "terravale_set_personal_adblocker": [
+    "desired_enabled"
+  ],
+  "terravale_set_tutorial_progress": [
+    "new_step",
+    "finish"
+  ],
+  "terravale_set_user_appearance": [
+    "new_theme",
+    "new_variant"
+  ],
+  "terravale_submit_initial_spells": [
+    "p_character",
+    "p_ids"
+  ],
+  "terravale_submit_spell_advancement": [
+    "p_character",
+    "p_revision",
+    "p_add",
+    "p_remove"
+  ],
+  "terravale_unlock_verdant_growth": [],
+  "terravale_vault_issue_item": [
+    "vault_item_id",
+    "recipient_character",
+    "send_quantity"
+  ],
+  "terravale_vault_save_item": [
+    "target_campaign",
+    "existing_item",
+    "item_payload",
+    "mechanics_payload",
+    "delete_item"
+  ],
+  "terravale_wallet_adjust": [
+    "target_character",
+    "target_denomination",
+    "delta_quantity",
+    "purpose"
+  ],
+  "terravale_wallet_self_adjust": [
+    "target_character",
+    "target_denomination",
+    "delta_quantity",
+    "purpose"
+  ],
+  "terravale_wallet_transfer": [
+    "source_character",
+    "recipient_character",
+    "target_denomination",
+    "transfer_quantity"
+  ]
+});
+const ENDPOINT="https://ep-young-mode-bg86754w.apirest.c-9.eu-central-1.aws.neon.tech/terravale/rest/v1";
+function createNeonGameplayClient({getAccessToken,request=globalThis.fetch}={}){
+ if(typeof getAccessToken!=="function"||typeof request!=="function")throw new TypeError("Neon session required");
+ return Object.freeze({async rpc(name,args={}){
+ if(!Object.hasOwn(RPC,name)||!args||typeof args!=="object"||Array.isArray(args)||Object.keys(args).some(k=>!RPC[name].includes(k)))return {data:null,error:{message:"Unsupported Neon RPC"}};
+ try{
+ const token=await getAccessToken();
+ if(typeof token!=="string"||!/^[-\w]+\.[-\w]+\.[-\w]+$/.test(token))return {data:null,error:{message:"Neon sign-in required"}};
+ const response=await request(ENDPOINT+"/rpc/"+name,{method:"POST",cache:"no-store",credentials:"omit",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(args)});
+ if(!response.ok)return {data:null,error:{message:"Neon request failed",status:response.status}};
+ const raw=await response.text();return {data:raw?JSON.parse(raw):null,error:null};
+ }catch{return {data:null,error:{message:"Neon request could not complete"}};}
+ }});
+}
+
+let ngPolicy=null,ngSpell=null,ngLife=null;
+let gameplay=null,gameplayEpoch=0,ngState=null,ngDivine=null,ngDmDivine=null,ngTraining=null;
+const ng=id=>document.getElementById('ng-'+id);
 let ruleManifestsPromise=null;
 const V2_SHEET_URL="/terravale-preview/neon-staging-auth/sheet/?live=1";
 const V287_NATIVE_URL="/terravale-preview/neon-staging-auth/native-v287/";
@@ -200,6 +639,12 @@ function status(kind,heading,body){
 function setBusy(value){busy=value;els.connect.disabled=value||!client;els.check.disabled=value||!client;els.permissions.disabled=value||!client||!signedIn;els.characters.disabled=value||!client||!signedIn;els.v2reads.disabled=value||!client||!signedIn||!readBridge;els.signout.disabled=value;}
 function showSession(user){
   signedIn=Boolean(user);
+  gameplayEpoch++;clearPolicy();clearGameplayState();
+  ng('panel').hidden=!signedIn;
+  ng('preferences').hidden=true;ng('tutorial').hidden=true;ng('party-name').value='';ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));
+  ng('campaign').replaceChildren();
+  ng('party-list').replaceChildren();
+  ng('result').textContent="";
   els.permissions.disabled=busy||!client||!signedIn;
   els.characters.disabled=busy||!client||!signedIn;
   els.v2reads.disabled=busy||!client||!signedIn||!readBridge;
@@ -695,6 +1140,361 @@ els.signout.addEventListener("click",async()=>{
   catch(err){status("error","Unable to sign out of staging",safeError(err))}
   finally{setBusy(false)}
 });
+async function gameplayAction(action){
+ if(!signedIn||!gameplay||busy)return;
+ const epoch=gameplayEpoch;
+ setBusy(true);
+ const controls=Array.from(ng('panel').querySelectorAll('button,select,input'));
+ controls.forEach(x=>x.disabled=true);
+ ng('result').textContent='Working…';
+ try{
+  const result=await action(()=>epoch===gameplayEpoch&&signedIn);
+  if(epoch===gameplayEpoch&&signedIn)ng('result').textContent=result||'Done';
+ }catch(e){if(epoch===gameplayEpoch&&signedIn)ng('result').textContent=String(e.message||'Request failed').slice(0,180);}
+ finally{controls.forEach(x=>x.disabled=false);setBusy(false);}
+}
+async function gameplayRPC(name,args={}){
+ const reply=await gameplay.rpc(name,args);
+ if(reply.error)throw Error(reply.error.message);
+ return reply.data;
+}
+ng('load').addEventListener('click',()=>gameplayAction(async current=>{
+ const p=await gameplayRPC('terravale_get_user_preferences');
+ if(!current())return;
+ ng('theme').value=p.theme;ng('variant').value=p.crimson_variant;ng('preferences').hidden=false;ng('step').value=p.tutorial_last_step??0;ng('finish').checked=Boolean(p.tutorial_completed);ng('tutorial').hidden=false;
+ return 'Preferences loaded from Neon.';
+}));
+ng('preferences').addEventListener('submit',e=>{
+ e.preventDefault();
+ const theme=ng('theme').value,variant=ng('variant').value;
+ gameplayAction(async current=>{
+ const p=await gameplayRPC('terravale_set_user_appearance',{new_theme:theme,new_variant:variant});
+ if(p.saved!==true)throw Error('Save not confirmed');
+ if(!current())return;
+ ng('theme').value=p.theme;ng('variant').value=p.crimson_variant;
+ return 'Appearance saved to Neon staging.';
+ });
+});
+ng('campaigns').addEventListener('click',()=>gameplayAction(async current=>{
+ const r=await readBridge.from('campaigns').select('id,name').order('name');
+ if(r.error)throw Error(r.error.message);
+ if(!current())return;
+ ng('campaign').replaceChildren();clearPartyControls();
+ for(const c of r.data){const o=document.createElement('option');o.value=c.id;o.textContent=c.name;ng('campaign').append(o);}
+ return r.data.length+' campaigns loaded from Neon.';
+}));
+function clearGameplayState(){clearLifecycle();ng('lifecycle').hidden=true;clearSpell();ng('spellbook').hidden=true;clearTraining();ng('training').hidden=true;clearDmDivine();ng('dm-divine').hidden=true;clearDivine();ng('divine').hidden=true;ngState=null;ng('health').hidden=true;ng('wallet').hidden=true;ng('coin').replaceChildren();ng('inventory').hidden=true;ng('item').replaceChildren();ng('item-detail').textContent='';ng('transfer').hidden=true;ng('recipient').replaceChildren();ng('transfer-coin').replaceChildren();}
+function clearPartyControls(){clearPolicy();clearGameplayState();ng('party-list').replaceChildren();ng('character').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));}
+ng('campaign').addEventListener('change',clearPartyControls);
+async function refreshParties(id,current){
+ const p=await gameplayRPC('terravale_list_campaign_parties',{p_campaign:id});
+ if(!current())return;
+ ng('party-list').replaceChildren();ng('party').replaceChildren(new Option('Unassigned',''));
+ for(const party of p){const li=document.createElement('li');li.textContent=party.name+' · '+party.character_ids.length+' characters';ng('party-list').append(li);ng('party').append(new Option(party.name,party.id));}
+ return p.length+' parties loaded from Neon.';
+}
+ng('party-create').addEventListener('submit',e=>{e.preventDefault();const id=ng('campaign').value,name=ng('party-name').value.trim();gameplayAction(async current=>{
+ if(!id||!name)throw Error('Select a campaign and enter a party name');
+ const created=await gameplayRPC('terravale_create_campaign_party',{p_campaign:id,p_name:name});
+ if(typeof created!=='string'||!created)throw Error('Party creation not confirmed');
+ if(!current())return;
+ ng('party-name').value='';
+ try{await refreshParties(id,current);}catch{return 'Party created; reload parties to refresh.';}
+ return 'Party created in Neon staging.';
+});});
+ng('roster').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value;if(!id)throw Error('Select a campaign');
+ const r=await readBridge.from('characters').select('id,name,status,campaign_id').eq('campaign_id',id).order('name');
+ if(r.error)throw Error(r.error.message);if(!current())return;
+ clearGameplayState();ng('character').replaceChildren();for(const c of r.data)ng('character').append(new Option(c.name,c.id));
+ return r.data.length+' visible characters loaded.';
+}));
+ng('assign').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value,c=ng('character').value,p=ng('party').value||null;
+ if(!id||!c)throw Error('Select a campaign and character');
+ await gameplayRPC('terravale_assign_campaign_party',{p_campaign:id,p_character:c,p_party:p});
+ if(!current())return;
+ try{await refreshParties(id,current);}catch{return 'Assignment saved; reload parties to refresh.';}
+ return 'Party assignment saved in Neon staging.';
+}));
+ng('tutorial').addEventListener('submit',e=>{e.preventDefault();const step=Number(ng('step').value),finish=ng('finish').checked;gameplayAction(async current=>{
+ if(!Number.isInteger(step)||step<0||step>20)throw Error('Invalid tutorial step');
+ const r=await gameplayRPC('terravale_set_tutorial_progress',{new_step:step,finish});
+ if(!current())return;ng('step').value=r.tutorial_last_step;ng('finish').checked=r.tutorial_completed;
+ return 'Tutorial progress saved to Neon staging.';
+});});
+ng('parties').addEventListener('click',()=>gameplayAction(async current=>{
+ const id=ng('campaign').value;if(!id)throw Error('Load and select a campaign first');
+ return refreshParties(id,current);
+}));
+
+ng('character').addEventListener('change',clearGameplayState);
+async function loadGameplayState(id,current){
+ const raw=await gameplayRPC('terravale_neon_staging_sheet_read',{p_character_id:id});
+ const s=Array.isArray(raw)?raw[0]:raw;
+ if(!s||s.character?.id!==id||!['owned','dm'].includes(s.character.access)||!s.state)throw Error('No authorised character state');
+ if(!current())return;
+ ngState=s;
+ const max=Number(s.character.approved_build?.character?.maxHp);
+ ng('hp').value=s.state.hp;ng('hp').max=max;ng('temp').value=s.state.temp_hp??0;
+ ng('health').hidden=!(s.character.status==='approved'&&Number.isInteger(max)&&max>0&&s.state.hp>0&&s.state.updated_at&&!s.state.death_saves?.dead);
+ ng('coin').replaceChildren();
+ for(const w of s.wallet||[])ng('coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
+ ng('wallet').hidden=!ng('coin').options.length;
+ renderGameplayInventory(s);ng('divine').hidden=false;ng('dm-divine').hidden=false;ng('training').hidden=false;ng('spellbook').hidden=false;ng('lifecycle').hidden=false;
+ return 'Authorised character state loaded.';
+}
+ng('load-state').addEventListener('click',()=>gameplayAction(async current=>{
+ clearGameplayState();const id=ng('character').value;if(!id)throw Error('Select a character first');return loadGameplayState(id,current);
+}));
+ng('health').addEventListener('submit',e=>{e.preventDefault();const s=ngState,hp=Number(ng('hp').value),temp=Number(ng('temp').value);gameplayAction(async current=>{
+ if(!s||s.character.id!==ng('character').value||!s.state.updated_at||!Number.isInteger(hp)||hp<1||hp>Number(s.character.approved_build?.character?.maxHp)||!Number.isInteger(temp)||temp<0||temp>9999)throw Error('Reload character or correct health values');
+ const r=await gameplayRPC('terravale_neon_health_v1',{p_character:s.character.id,p_expected_updated_at:s.state.updated_at,p_hp:hp,p_temp_hp:temp});
+ if(r?.id!==s.character.id||!r.updated_at)throw Error('Health save not confirmed');
+ if(!current())return;ngState.state={...s.state,hp:r.hp,temp_hp:r.temp_hp,updated_at:r.updated_at};ng('hp').value=r.hp;ng('temp').value=r.temp_hp;
+ return 'Health saved to Neon staging.';
+});});
+ng('wallet').addEventListener('submit',e=>{e.preventDefault();const s=ngState,coin=ng('coin').value,delta=Number(ng('delta').value);gameplayAction(async current=>{
+ if(!s||s.character.id!==ng('character').value||!coin||!Number.isInteger(delta)||!delta||Math.abs(delta)>1000000)throw Error('Invalid wallet adjustment');
+ const name=s.character.access==='owned'?'terravale_wallet_self_adjust':'terravale_wallet_adjust';
+ const r=await gameplayRPC(name,{target_character:s.character.id,target_denomination:coin,delta_quantity:delta,purpose:'Staging wallet adjustment'});
+ if(r?.saved!==true)throw Error('Wallet save not confirmed');
+ if(!current())return;ng('delta').value='';clearGameplayState();try{await loadGameplayState(s.character.id,current);}catch{return 'Wallet saved; reload character to refresh.';}
+ return 'Wallet saved to Neon staging.';
+});});
+
+function renderGameplayInventory(s){
+ ng('inventory').hidden=false;ng('item').replaceChildren();
+ for(const item of Array.isArray(s.state.inventory)?s.state.inventory:[]){if(typeof item.id==='string')ng('item').append(new Option((item.name||'Item')+' × '+(item.qty??item.quantity??1),item.id));}
+ ng('recipient').replaceChildren();for(const o of ng('character').options){if(o.value!==s.character.id)ng('recipient').append(new Option(o.textContent,o.value));}
+ ng('transfer-coin').replaceChildren();for(const w of s.wallet||[])if(w.quantity>0)ng('transfer-coin').append(new Option(w.denomination_id+' ('+w.quantity+')',w.denomination_id));
+ ng('transfer').hidden=!ng('recipient').options.length||!ng('transfer-coin').options.length;
+ renderItemDetail();
+}
+function renderItemDetail(){
+ const s=ngState,id=ng('item').value;
+ const item=Array.isArray(s?.state?.inventory)?s.state.inventory.find(i=>i.id===id):null;
+ const props=s?.item_properties?.find(i=>i.item_id===id)?.properties;
+ ng('item-detail').textContent=props?'Charges: '+(props.charges??0)+' / '+(props.max_charges??0)+' · '+(props.attuned?'Attuned':'Not attuned'):'No tracked item mechanics';
+ ng('return').hidden=!(item&&s.character.access==='owned'&&!item.slot&&item.location!=='equipped');
+ ng('return-qty').max=Math.min(999,Number(item?.qty??item?.quantity??1));ng('return-qty').value=props?ng('return-qty').max:'1';
+}
+ng('item').addEventListener('change',renderItemDetail);
+async function refreshAfterMutation(s,current,message){
+ if(!current())return;
+ clearGameplayState();try{await loadGameplayState(s.character.id,current);}catch{return message+' Reload character to refresh.';}return message;
+}
+function selectedGameplayCharacter(){const s=ngState;if(!s||s.character.id!==ng('character').value)throw Error('Load selected character first');return s;}
+for(const op of ['use','attune','unattune','dawn'])ng(op).addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('item').value;if(!id)throw Error('Select an item');
+ const r=await gameplayRPC('terravale_item_action',{target_character:s.character.id,target_item:id,operation:op});
+ if(r?.item_id!==id)throw Error('Item action not confirmed');
+ return refreshAfterMutation(s,current,'Item action saved to Neon staging.');
+}));
+for(const rest of ['short','long'])ng(rest).addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),r=await gameplayRPC('terravale_item_rest',{target_character:s.character.id,rest_kind:rest});
+ if(!Array.isArray(r?.recharged))throw Error('Recovery not confirmed');
+ return refreshAfterMutation(s,current,r.recharged.length+' item charge pools recovered.');
+}));
+ng('return').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('item').value,qty=Number(ng('return-qty').value);
+ if(!id||!Number.isInteger(qty)||qty<1||qty>999||s.character.access!=='owned')throw Error('Invalid return request');
+ const r=await gameplayRPC('terravale_send_item_to_dm_vault',{source_character:s.character.id,source_item_id:id,send_quantity:qty});
+ if(r?.sent!==true)throw Error('Return not confirmed');
+ return refreshAfterMutation(s,current,'Item returned to staging DM vault.');
+});});
+ng('transfer').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('recipient').value,coin=ng('transfer-coin').value,qty=Number(ng('transfer-qty').value);
+ if(!id||id===s.character.id||!coin||!Number.isInteger(qty)||qty<1||qty>1000000)throw Error('Invalid transfer request');
+ const r=await gameplayRPC('terravale_wallet_transfer',{source_character:s.character.id,recipient_character:id,target_denomination:coin,transfer_quantity:qty});
+ if(r?.success!==true)throw Error('Transfer not confirmed');if(current())ng('transfer-qty').value='';
+ return refreshAfterMutation(s,current,'Currency transferred in Neon staging.');
+});});
+
+function clearDivine(){ngDivine=null;ng('divine-list').replaceChildren();ng('boon').replaceChildren();ng('offer').replaceChildren();ng('offer-details').textContent='';}
+function offerDetails(){const o=ngDivine?.offers.find(x=>x.id===ng('offer').value);ng('offer-details').textContent=o?['title','patron','status','source_mechanics','source_exact','clarifications','benefit','certain_price','affected_parties','duration','reversibility','uncertainty_boundary','fracture_chain'].map(k=>k.replaceAll('_',' ')+': '+(typeof o[k]==='object'?JSON.stringify(o[k]):String(o[k]??'—'))).join('\n\n'):'';}
+ng('offer').addEventListener('change',offerDetails);
+async function loadDivine(s,current){
+ const [custom,canon,offers]=await Promise.all(['terravale_divine_player_state','terravale_divine_canon_player_state','terravale_divine_canon_offers_player_state'].map(name=>gameplayRPC(name,{target_character:s.character.id})));
+ if(!current())return;
+ clearDivine();ngDivine={character:s.character.id,custom:custom.granted||[],offers:offers.offers||[]};
+ const rows=[...ngDivine.custom.map(b=>b.name+' · '+(b.charges_remaining??'—')+'/'+(b.max_charges??'—')),...(canon.granted||[]).map(b=>b.name+' (canonical) · '+(b.charges_remaining??'—')+'/'+(b.max_charges??'—')),...(canon.burdens||[]).map(b=>b.name+' · '+b.stacks+' stacks'),...(custom.dispositions||[]).map(b=>b.key+' · '+b.disposition)];
+ for(const str of rows){const li=document.createElement('li');li.textContent=str;ng('divine-list').append(li);}
+ for(const b of ngDivine.custom)if(b.max_charges>0)ng('boon').append(new Option(b.name,b.id));
+ for(const o of ngDivine.offers)ng('offer').append(new Option(o.title+' · '+o.status,o.id));
+ offerDetails();return 'Divine state loaded from Neon.';
+}
+ng('divine-load').addEventListener('click',()=>gameplayAction(current=>loadDivine(selectedGameplayCharacter(),current)));
+async function refreshDivine(s,current,message){if(!current())return;clearDivine();try{await loadDivine(s,current);}catch{return message+' Reload divine state to refresh.';}return message;}
+for(const op of ['use','refill'])ng('boon-'+op).addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('boon').value;if(ngDivine?.character!==s.character.id||!ngDivine.custom.some(b=>b.id===id))throw Error('Load and select a custom boon');
+ const r=await gameplayRPC('terravale_divine_'+op+'_boon',{target_grant:id});
+ if(!Number.isInteger(r?.remaining))throw Error('Boon action not confirmed');
+ return refreshDivine(s,current,'Boon charge updated.');
+}));
+for(const rest of ['short','long'])ng('divine-'+rest).addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),r=await gameplayRPC('terravale_divine_canon_rest',{target_character:s.character.id,rest_kind:rest});
+ if(r?.rest!==rest)throw Error('Recovery not confirmed');
+ return refreshDivine(s,current,'Divine recovery recorded.');
+}));
+for(const accept of [true,false])ng(accept?'accept':'decline').addEventListener('click',()=>gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),id=ng('offer').value,o=ngDivine?.offers.find(x=>x.id===id);
+ if(ngDivine?.character!==s.character.id||!o||o.status!=='offered'||s.character.access!=='owned')throw Error('Select a pending offer on your own character');
+ if(!window.confirm((accept?'Accept ':'Decline ')+o.title+'? Review the displayed terms first.'))return 'Cancelled.';
+ const r=await gameplayRPC('terravale_divine_canon_respond_offer',{target_offer:id,accepted:accept});
+ if(r?.id!==id)throw Error('Response not confirmed');
+ return refreshDivine(s,current,'Offer status: '+r.status);
+}));
+
+function clearDmDivine(){ngDmDivine=null;ng('dm-divine-controls').hidden=true;ng('dm-divine-summary').replaceChildren();ng('patron').replaceChildren();ng('grant-boon').replaceChildren();ng('dm-reason').value='';}
+function dmFavour(){const f=ngDmDivine?.custom.favour.find(x=>x.patron_id===ng('patron').value);ng('score').value=f?.score??0;}
+ng('patron').addEventListener('change',dmFavour);
+async function loadDmDivine(s,current){
+ const [custom,canon]=await Promise.all(['terravale_divine_dm_state','terravale_divine_canon_player_state'].map(name=>gameplayRPC(name,{target_character:s.character.id})));
+ if(!current())return;
+ clearDmDivine();ngDmDivine={character:s.character.id,custom,canon};
+ for(const p of custom.patrons||[])if(p.key_name!=='nyrha')ng('patron').append(new Option(p.name,p.id));
+ for(const b of custom.catalog||[])ng('grant-boon').append(new Option(b.name+' · '+b.state,b.id));
+ dmFavour();ng('entanglement').value=canon.divine_state?.entanglement??0;ng('effect-stacks').value=0;ng('burden-delta').value=1;
+ for(const v of [...(canon.statuses||[]).map(x=>x.key+' · '+x.stacks),...(canon.burdens||[]).map(x=>x.name+' · '+x.stacks),...(custom.grants||[]).map(x=>(custom.catalog||[]).find(b=>b.id===x.boon_id)?.name+' · '+x.status)]){const li=document.createElement('li');li.textContent=v;ng('dm-divine-summary').append(li);}
+ ng('dm-divine-controls').hidden=false;return 'DM divine state loaded.';
+}
+ng('dm-divine-load').addEventListener('click',()=>gameplayAction(async current=>{clearDmDivine();return loadDmDivine(selectedGameplayCharacter(),current);}));
+async function dmDivineMutation(name,args,validate,current){
+ const s=selectedGameplayCharacter();if(ngDmDivine?.character!==s.character.id)throw Error('Load authorised DM state first');
+ const r=await gameplayRPC(name,{target_character:s.character.id,...args});
+ if(!validate(r))throw Error('DM operation not confirmed');
+ if(!current())return;clearDmDivine();clearDivine();try{await loadDmDivine(s,current);}catch{return 'Saved; reload DM state to refresh.';}
+ return 'DM divine change saved to Neon staging.';
+}
+function dmInt(id,min,max){const n=Number(ng(id).value);if(ng(id).value===''||!Number.isInteger(n)||n<min||n>max)throw Error('Invalid numeric value');return n;}
+const dmReason=()=>ng('dm-reason').value;
+ng('favour').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_dm_set_favour_v282',{target_patron:ng('patron').value,new_score:dmInt('score',-10,10),reason:dmReason(),apply_links:ng('links').checked},r=>r?.saved===true,current));});
+ng('grant').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_dm_grant_boon',{target_boon:ng('grant-boon').value,give_boon:ng('grant-op').value==='grant',reason:dmReason()},r=>Boolean(r?.id),current));});
+ng('relation').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_canon_dm_set_relation',{new_entanglement:dmInt('entanglement',0,5),reason:dmReason()},r=>Number.isInteger(r?.entanglement),current));});
+ng('effect').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>dmDivineMutation('terravale_divine_canon_dm_set_effect',{target_effect:ng('effect-key').value,new_stacks:dmInt('effect-stacks',0,99),note:dmReason()},r=>Number.isInteger(r?.stacks),current));});
+ng('burden').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>{const delta=dmInt('burden-delta',-3,3);if(!delta)throw Error('Choose a nonzero change');return dmDivineMutation('terravale_divine_canon_dm_adjust_burden',{patron:ng('burden-key').value,delta,reason:dmReason()},r=>Number.isInteger(r?.stacks),current);});});
+
+function clearTraining(){ngTraining=null;ng('training-controls').hidden=true;ng('training-summary').replaceChildren();ng('request').replaceChildren();ng('language-id').replaceChildren();ng('chosen').value='';ng('feat-id').value='';}
+async function loadTraining(s,current){
+ const r=await gameplayRPC('terravale_neon_staging_sheet_extras_read',{p_character_id:s.character.id});
+ if(r?.character_id!==s.character.id)throw Error('Authorised training data unavailable');
+ if(!current())return;clearTraining();ngTraining=r;
+ for(const k of ['tools','languages','dm_bonus','pending_languages'])for(const p of r.proficiencies?.[k]||[]){const li=document.createElement('li');li.textContent=k+': '+(p.id||p.name||String(p));ng('training-summary').append(li);}
+ for(const q of r.bonus_requests||[])ng('request').append(new Option(q.kind+' · '+q.choice_pool+' · '+q.choice_count+' choices',q.id));
+ for(const p of r.proficiencies?.pending_languages||[])if(p.id)ng('language-id').append(new Option(p.id,p.id));
+ for(const f of r.custom_feats||[]){const li=document.createElement('li');li.textContent='Feat: '+f.name+' · ID '+f.feat_id;ng('training-summary').append(li);}
+ ng('claim').hidden=r.access!=='owned'||!ng('request').options.length;
+ ng('language').hidden=!ng('language-id').options.length;
+ ng('training-controls').hidden=false;return 'Training data loaded from Neon.';
+}
+ng('training-load').addEventListener('click',()=>gameplayAction(async current=>{clearTraining();return loadTraining(selectedGameplayCharacter(),current);}));
+async function trainingMutation(name,args,validate,current){
+ const s=selectedGameplayCharacter();if(ngTraining?.character_id!==s.character.id)throw Error('Load training first');
+ const r=await gameplayRPC(name,args(s));if(!validate(r))throw Error('Training change not confirmed');
+ if(!current())return;clearTraining();try{await loadTraining(s,current);}catch{return 'Saved; reload training to refresh.';}
+ return 'Training change saved to Neon staging.';
+}
+ng('claim').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_claim_proficiency_choice',s=>{
+ const q=ngTraining.bonus_requests.find(x=>x.id===ng('request').value),ids=ng('chosen').value.split(',').map(x=>x.trim()).filter(Boolean);
+ if(!q||s.character.access!=='owned'||ids.length!==q.choice_count||new Set(ids).size!==ids.length)throw Error('Choose exactly the requested number of distinct proficiencies');
+ return {request_id:q.id,chosen_ids:ids};},r=>r?.complete===true,current));});
+ng('language').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_approve_language',s=>({target_character:s.character.id,language_id:ng('language-id').value}),r=>r?.approved===true,current));});
+ng('training-form').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_set_character_training',s=>{
+ const operation=ng('training-op').value,kind=ng('training-kind').value,selected_modes=operation==='set_modes'?['speak','read','write'].filter(x=>ng(x).checked):[];
+ if(operation==='set_modes'&&(kind!=='language'||!selected_modes.length))throw Error('Select language abilities');
+ return {target_character:s.character.id,training_kind:kind,proficiency_id:ng('proficiency-id').value,operation,selected_modes};},r=>r?.updated===true,current));});
+ng('choice').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_grant_proficiency_choice',s=>({target_character:s.character.id,proficiency_kind:ng('choice-kind').value,choice_pool:ng('choice-kind').value==='language'?'any':ng('choice-pool').value,number_of_choices:dmInt('choice-count',1,5),purpose:ng('choice-purpose').value}),r=>r?.created===true,current));});
+ng('feat').addEventListener('submit',e=>{e.preventDefault();gameplayAction(current=>trainingMutation('terravale_dm_assign_custom_feat',s=>{
+ const id=ng('feat-id').value.trim();if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))throw Error('Enter a valid feat ID');
+ return {target_character:s.character.id,target_feat:id,grant_feat:ng('feat-op').value==='grant',reason:'Staging assignment'};},r=>r?.granted===true||r?.revoked===true,current));});
+
+function clearPolicy(){ngPolicy=null;ng('policy').hidden=true;ng('policy-revision').textContent='';}
+function renderPolicy(p){ngPolicy=p;ng('ruleset').value=p.ruleset??'';ng('override').checked=Boolean(p.override_catalogues);ng('ed2014').checked=p.editions.includes('2014');ng('ed2024').checked=p.editions.includes('2024');ng('policy-revision').textContent='Revision '+p.revision+(p.revision===0?' · not yet configured':'');ng('policy').hidden=false;}
+ng('policy-load').addEventListener('click',()=>gameplayAction(async current=>{
+ clearPolicy();const id=ng('campaign').value;if(!id)throw Error('Select a campaign first');
+ const p=await gameplayRPC('terravale_neon_campaign_spell_policy_read',{p_campaign:id});
+ if(p?.campaign_id!==id||!Number.isInteger(p.revision)||!Array.isArray(p.editions))throw Error('Invalid policy response');
+ if(!current())return;renderPolicy(p);return 'Campaign policy loaded from Neon.';
+}));
+ng('policy').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const p=ngPolicy,id=ng('campaign').value,ruleset=ng('ruleset').value,override=ng('override').checked;
+ if(!p||p.campaign_id!==id||!['2014','2024','tv5e','custom'].includes(ruleset)||ruleset==='custom'&&!override)throw Error('Load policy and choose a valid ruleset (custom requires override)');
+ const editions=['2014','2024'].filter(y=>ng('ed'+y).checked);
+ const result=await gameplay.rpc('terravale_set_campaign_spell_policy',{p_campaign:id,p_ruleset:ruleset,p_override:override,p_editions:editions,p_expected_revision:p.revision});
+ if(!current())return;
+ if(result.error){clearPolicy();throw Error('Policy save not confirmed. Reload before retrying.');}
+ const saved=result.data;if(saved?.campaign_id!==id||saved.revision!==p.revision+1||!Array.isArray(saved.editions)){clearPolicy();throw Error('Unexpected policy response. Reload before retrying.');}
+ renderPolicy(saved);return 'Campaign spell policy saved to Neon staging.';
+});});
+
+function clearSpell(){ngSpell=null;ng('spell-controls').hidden=true;ng('spell-summary').textContent='';ng('spell-requests').replaceChildren();ng('spell-add').replaceChildren();ng('spell-remove').replaceChildren();}
+function spellOption(c){return new Option(c.identity.replaceAll('-',' ')+' · '+(c.level===0?'Cantrip':'Level '+c.level)+' · '+c.edition,c.id);}
+async function loadSpell(s,current){
+ const p=await gameplayRPC('terravale_neon_spellbook_workflow_read',{p_character:s.character.id});
+ if(p?.character_id!==s.character.id||!Array.isArray(p.catalogue)||!Array.isArray(p.rules))throw Error('Invalid spellbook response');
+ if(!current())return;clearSpell();ngSpell=p;
+ const book=p.book,cur=p.rules.find(x=>x.character_level===p.level),next=p.rules.find(x=>x.character_level===p.level+1);
+ const known=Array.isArray(book?.learned)?book.learned:[];
+ const pending=[...(p.initial_proposals||[]).map(x=>({...x,kind:'initial'})),...(p.advancement_requests||[]).map(x=>({...x,kind:'advancement'}))];
+ ng('spell-summary').textContent=(p.class||'Unsupported class')+' · level '+(p.level??'—')+' · '+(book?'Revision '+book.revision+' · '+known.length+' selected spells':'No approved spellbook')+(pending.length?' · '+pending.length+' pending':'');
+ ng('spell-pin').hidden=!(p.dm&&!p.pin&&!book&&p.level===1&&p.status==='approved'&&cur);
+ ng('pin-2014').checked=false;ng('pin-2024').checked=false;
+ const rule=book?next:cur;
+ const supported=p.owner&&p.pin&&p.status==='approved'&&rule&&!pending.length&&(!book?p.level===1:book.approved_level===p.level&&book.grants?.length===0&&book.prepared?.length===0);
+ ng('spell-submit').hidden=!supported;
+ ng('spell-remove').hidden=!book;ng('spell-remove-label').hidden=!book;
+ ng('spell-add-label').textContent=book?'Add spells for next level (known limit '+rule?.known_limit+', cantrips '+rule?.cantrip_limit+')':'Initial selection (known '+cur?.known_limit+', cantrips '+cur?.cantrip_limit+')';
+ ng('spell-submit-btn').textContent=book?'Submit advancement':'Submit initial spells';
+ const oldIdentities=new Set(p.catalogue.filter(c=>known.includes(c.id)).map(c=>c.identity));
+ for(const c of p.catalogue)if(c.level<=(rule?.max_spell_level??0)&&!known.includes(c.id)&&!oldIdentities.has(c.identity))ng('spell-add').append(spellOption(c));
+ for(const id of known){const c=p.catalogue.find(x=>x.id===id);if(c&&c.level>0)ng('spell-remove').append(spellOption(c));}
+ ng('spell-decisions').hidden=!(p.dm&&pending.length);
+ for(const q of pending){const div=document.createElement('div');const info=document.createElement('pre');info.style.whiteSpace='pre-wrap';info.textContent=q.kind+' · '+JSON.stringify(q.choices,null,2);div.append(info);
+ for(const yes of [true,false]){const b=document.createElement('button');b.type='button';b.textContent=yes?'Approve':'Reject';b.addEventListener('click',()=>gameplayAction(async active=>{
+ if(ngSpell?.character_id!==s.character.id||selectedGameplayCharacter().character.id!==s.character.id)throw Error('Reload spellbook first');
+ const name=q.kind==='initial'?'terravale_dm_decide_initial_spells':'terravale_dm_decide_spell_advancement',args=q.kind==='initial'?{p_proposal:q.id,p_approve:yes}:{p_request:q.id,p_approve:yes};
+ const r=await gameplayRPC(name,args);if(r?.id!==q.id||!['approved','rejected'].includes(r.status))throw Error('Decision not confirmed');
+ return refreshSpell(s,active,'Proposal '+r.status+'.');}));div.append(b);}ng('spell-requests').append(div);}
+ ng('spell-controls').hidden=false;return 'Spellbook loaded from Neon.';
+}
+async function refreshSpell(s,current,message){if(!current())return;clearSpell();try{await loadSpell(s,current);}catch{return message+' Reload spellbook to refresh.';}return message;}
+ng('spell-load').addEventListener('click',()=>gameplayAction(async current=>{clearSpell();return loadSpell(selectedGameplayCharacter(),current);}));
+ng('spell-pin').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),p=ngSpell,editions=['2014','2024'].filter(x=>ng('pin-'+x).checked);
+ if(p?.character_id!==s.character.id||!p.dm||p.pin||!editions.length)throw Error('Select editions for an unpinned spellbook');
+ const r=await gameplayRPC('terravale_pin_initial_spell_rules',{p_character:s.character.id,p_editions:editions});if(r?.pinned!==true)throw Error('Rules pin not confirmed');
+ return refreshSpell(s,current,'Initial rules pinned.');});});
+ng('spell-submit').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const s=selectedGameplayCharacter(),p=ngSpell;if(p?.character_id!==s.character.id||!p.owner||!p.pin)throw Error('Load your spellbook first');
+ const add=Array.from(ng('spell-add').selectedOptions,o=>o.value),remove=Array.from(ng('spell-remove').selectedOptions,o=>o.value);
+ const r=p.book?await gameplayRPC('terravale_submit_spell_advancement',{p_character:s.character.id,p_revision:p.book.revision,p_add:add,p_remove:remove}):await gameplayRPC('terravale_submit_initial_spells',{p_character:s.character.id,p_ids:add});
+ if(r?.status!=='pending'||!r.id)throw Error('Submission not confirmed');return refreshSpell(s,current,'Spell proposal submitted for DM approval.');});});
+
+function clearLifecycle(){ngLife=null;ng('life-summary').textContent='';ng('life-approve').hidden=true;ng('life-request').hidden=true;ng('life-decisions').replaceChildren();}
+async function loadLifecycle(s,current){
+ const p=await gameplayRPC('terravale_neon_lifecycle_read',{p_character:s.character.id});
+ if(p?.character_id!==s.character.id||!Array.isArray(p.requests))throw Error('Invalid lifecycle response');
+ if(!current())return;clearLifecycle();ngLife=p;
+ ng('life-summary').textContent=p.status+' · '+(p.class||'Unknown class')+' · level '+p.level+(p.incomplete?' · incomplete build; approval locked':'');
+ ng('life-approve').hidden=!(p.dm&&p.status==='draft'&&!p.incomplete&&String(p.level)==='1');
+ ng('life-request').hidden=!(p.owner&&p.status==='approved'&&!p.incomplete&&['Barbarian','Fighter','Monk','Rogue'].includes(p.class)&&Number(p.level)<20&&!p.requests.length);
+ if(p.dm)for(const q of p.requests){const div=document.createElement('div');const info=document.createElement('span');info.textContent='Level '+q.changes.from_level+' → '+q.changes.to_level;div.append(info);for(const approve of [true,false]){const b=document.createElement('button');b.type='button';b.textContent=approve?'Approve':'Reject';b.addEventListener('click',()=>gameplayAction(async active=>{
+ if(ngLife?.character_id!==s.character.id||selectedGameplayCharacter().character.id!==s.character.id)throw Error('Reload lifecycle state');
+ const r=await gameplayRPC('terravale_dm_decide_character_level_up',{target_request:q.id,approve_level:approve});if(r?.id!==q.id||!['approved','rejected'].includes(r.status))throw Error('Decision not confirmed');return refreshLifecycle(s,active,'Request '+r.status+'.');}));div.append(b);}ng('life-decisions').append(div);}
+ return 'Lifecycle state loaded.';
+}
+async function refreshLifecycle(s,current,message){if(!current())return;clearGameplayState();try{await loadGameplayState(s.character.id,current);await loadLifecycle(selectedGameplayCharacter(),current);}catch{return message+' Reload character to refresh.';}return message;}
+ng('life-load').addEventListener('click',()=>gameplayAction(async current=>{clearLifecycle();return loadLifecycle(selectedGameplayCharacter(),current);}));
+ng('life-approve').addEventListener('click',()=>gameplayAction(async current=>{const s=selectedGameplayCharacter();if(ngLife?.character_id!==s.character.id||!ngLife.dm||ngLife.incomplete)throw Error('Load eligible DM state');const r=await gameplayRPC('terravale_dm_approve_initial_character',{target_character:s.character.id});if(r?.approved!==true)throw Error('Approval not confirmed');return refreshLifecycle(s,current,'Initial approval recorded.');}));
+ng('life-request').addEventListener('click',()=>gameplayAction(async current=>{const s=selectedGameplayCharacter();if(ngLife?.character_id!==s.character.id||!ngLife.owner)throw Error('Load owner state');const r=await gameplayRPC('terravale_request_character_level_up',{target_character:s.character.id});if(r?.pending!==true||!r.id)throw Error('Request not confirmed');return refreshLifecycle(s,current,'Level request submitted.');}));
+ng('draft').addEventListener('submit',e=>{e.preventDefault();gameplayAction(async current=>{
+ const camp=ng('campaign').value,name=ng('draft-name').value.trim(),ancestry=ng('draft-ancestry').value.trim(),cl=ng('draft-class').value,story=ng('draft-story').value;if(!camp||!name||ancestry.length<2)throw Error('Select campaign and enter draft details');
+ const r=await gameplayRPC('terravale_neon_create_character_draft',{p_campaign:camp,p_name:name,p_ancestry:ancestry,p_class:cl,p_backstory:story});
+ if(r?.status!=='draft'||!r.id)throw Error('Draft creation not confirmed');if(!current())return;ng('draft').reset();clearGameplayState();
+ try{const roster=await readBridge.from('characters').select('id,name,status,campaign_id').eq('campaign_id',camp).order('name');if(roster.error)throw Error('Roster unavailable');if(!current())return;ng('character').replaceChildren();for(const c of roster.data)ng('character').append(new Option(c.name,c.id));ng('character').value=r.id;await loadGameplayState(r.id,current);}catch{return 'Draft created; reload roster to refresh.';}
+ return 'Private draft created. Full build completion remains required.';});});
+
 const query=new URLSearchParams(location.search);
 const callbackError=query.get("error");
 if(callbackError){
@@ -718,6 +1518,7 @@ try{
     dataApiUrl:DATA_API_URL,
     getAccessToken:()=>getSignedStagingJwt()
   });
+  gameplay=createNeonGameplayClient({getAccessToken:()=>getSignedStagingJwt()});
   if(callbackError){els.connect.disabled=false;els.check.disabled=false}
   else await checkSession();
 }catch(err){

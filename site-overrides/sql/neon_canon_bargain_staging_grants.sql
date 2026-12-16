@@ -1,0 +1,30 @@
+DO $t$ declare actor uuid; cid uuid; campaign uuid; entry uuid; second_entry uuid; offer uuid; award uuid; r jsonb; denied boolean; begin
+select a."userId",c.id,c.campaign_id into actor,cid,campaign from neon_auth.account a join auth.identities i on i.provider='discord' and i.provider_id=a."accountId" join public.characters c on c.owner_id=i.user_id join public.campaigns ca on ca.id=c.campaign_id and ca.owner_id=i.user_id where a."providerId"='discord' limit 1;
+if actor is null then raise exception 'fixture missing';end if;
+select e.id into entry from public.terravale_divine_archive_entries e where e.campaign_id=campaign and e.kind='tier_zero' and char_length(e.source_excerpt)>=12 and not exists(select 1 from public.terravale_divine_canon_awards x where x.character_id=cid and x.entry_id=e.id and x.status in('active','dormant')) and not exists(select 1 from public.terravale_divine_canon_offers o where o.character_id=cid and o.entry_id=e.id and o.status='offered') limit 1;
+if entry is null then raise exception 'bargain fixture missing';end if;
+begin
+execute 'grant execute on function public.terravale_divine_canon_dm_offer(uuid,uuid,jsonb),public.terravale_divine_canon_respond_offer(uuid,boolean),public.terravale_divine_canon_dm_resolve_offer(uuid,text),public.terravale_divine_canon_grant(uuid,uuid,text,text,text),public.terravale_divine_canon_revoke(uuid,text),public.terravale_divine_canon_dm_record_bargain(uuid,text),public.terravale_divine_canon_dm_set_status(uuid,text,text),public.terravale_divine_canon_dm_refill(uuid,text),public.terravale_divine_canon_use(uuid,boolean) to authenticated';
+perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',actor)::text,true);
+execute 'set local role authenticated';
+r:=public.terravale_divine_canon_dm_offer(cid,entry,'{"source_exact":true}');
+offer:=(r->>'offer_id')::uuid;
+r:=public.terravale_divine_canon_respond_offer(offer,true);
+if r->>'status' is distinct from 'accepted' then raise exception 'accept failed';end if;
+r:=public.terravale_divine_canon_dm_resolve_offer(offer,'Migration test outcome');
+if r->>'status' is distinct from 'fulfilled' then raise exception 'resolve failed';end if;
+r:=public.terravale_divine_canon_grant(cid,entry,null,null,'Migration regression');award:=(r->>'id')::uuid;
+r:=public.terravale_divine_canon_dm_record_bargain(award,'Migration regression outcome');
+if (r->>'recorded')::boolean is distinct from true then raise exception 'record failed';end if;
+r:=public.terravale_divine_canon_dm_set_status(award,'dormant','Migration regression');
+if r->>'status' is distinct from 'dormant' then raise exception 'status failed';end if;
+perform public.terravale_divine_canon_dm_set_status(award,'active','Migration regression');
+r:=public.terravale_divine_canon_revoke(award,'Migration regression');
+if (r->>'revoked')::boolean is distinct from true then raise exception 'revoke failed';end if;
+perform set_config('request.jwt.claims','{"role":"authenticated","sub":"00000000-0000-4000-8000-000000000001"}',true);
+denied:=false;begin perform public.terravale_divine_canon_respond_offer(offer,true);exception when insufficient_privilege or invalid_authorization_specification then denied:=true;end;
+if not denied then raise exception 'unauthorized consent';end if;
+raise exception 'rollback fixture' using errcode='P1234';
+exception when sqlstate 'P1234' then null;end;
+execute 'reset role';end $t$;
+grant execute on function public.terravale_divine_canon_dm_offer(uuid,uuid,jsonb),public.terravale_divine_canon_respond_offer(uuid,boolean),public.terravale_divine_canon_dm_resolve_offer(uuid,text),public.terravale_divine_canon_grant(uuid,uuid,text,text,text),public.terravale_divine_canon_revoke(uuid,text),public.terravale_divine_canon_dm_record_bargain(uuid,text),public.terravale_divine_canon_dm_set_status(uuid,text,text) to authenticated;
