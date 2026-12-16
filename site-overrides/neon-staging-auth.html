@@ -199,6 +199,14 @@ const els={connect:document.getElementById("connect"),check:document.getElementB
 let client=null,busy=false,signedIn=false,readBridge=null,makeLegacyContext=null,loadOriginalProfile=null,toV2ReadOnlySheet=null,makeV287NeonReadOnlySnapshot=null,makeV287ResourceReview=null;
 // Staging-only Neon transport. Database grants enforce authorization.
 const RPC=Object.freeze({
+  "create_campaign_join_code": [
+    "target_campaign",
+    "days_valid",
+    "allowed_uses"
+  ],
+  "join_campaign_by_code": [
+    "given_code"
+  ],
   "terravale_assign_campaign_party": [
     "p_campaign",
     "p_character",
@@ -457,11 +465,21 @@ const RPC=Object.freeze({
     "target_character",
     "rest_kind"
   ],
+  "terravale_leave_campaign": [
+    "target_campaign"
+  ],
   "terravale_list_campaign_parties": [
     "p_campaign"
   ],
+  "terravale_neon_campaign_create": [
+    "p_name"
+  ],
   "terravale_neon_campaign_spell_policy_read": [
     "p_campaign"
+  ],
+  "terravale_neon_campaign_update": [
+    "p_campaign",
+    "p_patch"
   ],
   "terravale_neon_create_character_draft": [
     "p_campaign",
