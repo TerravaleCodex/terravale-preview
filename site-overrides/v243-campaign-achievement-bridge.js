@@ -106,9 +106,9 @@
     if(!identity()?.profile?.is_dm){toastText('Only the verified DM can create campaigns.');return}
     // Only the name is requested when creating the campaign. All other fields
     // retain their empty defaults and are edited later in Campaign Settings.
-    const {data,error}=await client().from('campaigns')
-      .insert({name,description:'',owner_id:identity().user.id})
-      .select('id,name,description,owner_id').single();
+    const {data,error}=client().migrationSource==='neon-staging'
+      ? await client().rpc('terravale_neon_campaign_create',{p_name:name})
+      : await client().from('campaigns').insert({name,description:'',owner_id:identity().user.id}).select('id,name,description,owner_id').single();
     if(error){toastText('Campaign not created: '+error.message);return}
     await syncCampaigns();
     if(members.has(data.id)){
@@ -479,8 +479,9 @@
       }
       save.disabled=true;save.textContent='Saving…';message.textContent='Saving to your campaign…';
       try{
-        const {data,error}=await client().from('campaigns').update(values)
-          .eq('id',campaign.id).select('id,description,long_description,theme,genre').single();
+        const {data,error}=client().migrationSource==='neon-staging'
+          ? await client().rpc('terravale_neon_campaign_update',{p_campaign:campaign.id,p_patch:values})
+          : await client().from('campaigns').update(values).eq('id',campaign.id).select('id,description,long_description,theme,genre').single();
         if(error||!data)throw error||new Error('Campaign details were not returned by the server.');
         message.textContent='Saved. Everyone in your campaign can now read the updated Overview.';
         await syncCampaigns();
