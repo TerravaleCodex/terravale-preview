@@ -1,0 +1,24 @@
+# Terravale Living Codex — project context
+
+Baseline: 2026-12-18, V2.87 release label with current overlay head `96eda7ae`.
+
+The live Codex is a campaign and character platform, public lore library and Tv5e rules reference. This repository is the public preview/deployment repository. The original editable source and private canon/administration are separate; do not assume they are accessible here.
+
+- Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
+- Live entrance: https://terravalecodex.github.io/terravale-preview/
+- Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
+- `.preview-v239-approved/`: approved source baseline and manifest used by the build.
+- `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
+- `tools/overlay-v239-with-discord.py`: builds the hosted V2 overlay on the approved source; preserve original source and checksums.
+- `.github/workflows/deploy.yml`: CI validation, build and Pages publish to `published/` (generated output).
+- `tests/`: focused JS/Python regression tests used in CI.
+- `site-overrides/sql/`: reviewed/proposed migrations and database-side rules. Source presence alone does not establish production application.
+- `neon-staging-auth/` (published route): isolated Neon migration/staging; not the live V2 client.
+
+## Authority and data
+- Live V2 Discord account context and native Supabase operations remain active in current source (e.g. `v255-native-wallet.js`). Neon migration remains staged; do not treat staging, SQL proposals or audit endpoints as a production cutover.
+- Preserve verified account identity, stable TVUID allocation, owner/DM permissions, approval lifecycle, and private-sheet/session snapshot separation.
+- Public and restricted lore must remain separated. Public compiled output may include restricted placeholders but not private source content. No private campaign records, account metadata or credentials in documentation/build output.
+- Tv5e combines approved 2014 rules with selected 2024 rules and bespoke systems. Use the approved registry, source-backed rules and DM-approved build. Do not infer unspecified mechanics, invent recovery or alter canon without approval. Current public client is not the full canon vault.
+
+The existing README includes historical release notes and older preview-state descriptions. Use current workflow, overlay code and explicit latest decisions to resolve any conflict.
