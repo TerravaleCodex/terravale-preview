@@ -1,0 +1,54 @@
+"""Build the independent local preview from the reviewed HTML-first release."""
+from pathlib import Path
+import hashlib, tarfile, re, json
+root=Path(__file__).resolve().parents[1]
+src=root/'site-overrides/babylon/5.77.3.tar.gz'
+assert hashlib.sha256(src.read_bytes()).hexdigest()=='d3cb9775a338880726c40610f7c84c1ca9d0e4f603df41e7adaf65502432a9b7'
+dest=root/'published/babylon'
+dest.mkdir(parents=True,exist_ok=True)
+with tarfile.open(src) as archive:
+    entries=archive.getmembers()
+    assert len(entries)==157
+    for item in entries:
+        assert item.isfile() and re.fullmatch(r'(?:index.html|LICENSES_SRD.md|art/(?:archive|campaign)\.webp|(?:js|css)/(?:core|legacy)/[\w.-]+\.(?:js|css))',item.name),item.name
+        path=dest/item.name
+        path.parent.mkdir(exist_ok=True,parents=True)
+        data=archive.extractfile(item).read()
+        if path.suffix in ('.js','.html'):
+            # V2 and Babylon live on the same origin. Namespace even legacy draft keys.
+            data=data.replace(b'localStorage.',b'babylonStorage.').replace(b'living-codex-v4-local',b'terravale-babylon-preview-v1')
+            assert not re.search(rb'sb_secret_|sb_publishable_|supabase\.co|postgres(?:ql)?://|eyJhbGci|github_pat_',data)
+        path.write_bytes(data)
+entry=dest/'index.html'
+html=entry.read_text()
+for key in ['tv238-v14-content','v236-eight-character-data']:
+    payload=json.loads(re.search(r'id="'+key+r'">(.+?)</script>',html)[1])
+    assert not any(payload.values())
+boot=re.search(r'<script>(.*?)</script>',html,re.S)
+(dest/'preview.js').write_text("""const babylonStorage=(()=>{
+  const prefix='babylon.preview.';
+  const keys=()=>Object.keys(localStorage).filter(k=>k.startsWith(prefix));
+  return Object.freeze({
+    get length(){return keys().length},
+    key:i=>keys()[i]?.slice(prefix.length)??null,
+    getItem:k=>localStorage.getItem(prefix+k),
+    setItem:(k,v)=>localStorage.setItem(prefix+k,v),
+    removeItem:k=>localStorage.removeItem(prefix+k)
+  });
+})();
+"""+boot[1])
+html=html.replace(boot[0],'''<script src="./preview.js"></script>''')
+html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src blob: data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<style>
+#tv-preview{background:#15131a;color:#ece6da;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 18px;padding:8px 3%;font:13px/1.4 system-ui}
+#tv-preview a{color:#ffda98;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
+</style>''')
+html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
+assert html.count('id="tv-preview"')==1 and 'V5.77.3' in html
+for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).is_file(),asset
+entry.write_text(html)
+print('Babylon V5.77.3 · local-only preview assembled')

@@ -6,6 +6,9 @@ on:
     paths:
       - ".github/workflows/deploy.yml"
       - "site-overrides/launch-home.html"
+      - "site-overrides/legacy-entry.html"
+      - "site-overrides/babylon/**"
+      - "tools/build-babylon.py"
       - "site-overrides/neon-staging-auth.html"
       - "site-overrides/neon-readonly-bridge.mjs"
       - "site-overrides/neon-v2-sheet-preview.mjs"
@@ -402,7 +405,8 @@ jobs:
         run: |
           set -euo pipefail
           cp site-overrides/launch-home.html published/index.html
-          cp site-overrides/launch-home.html published/404.html
+          cp site-overrides/legacy-entry.html published/404.html
+          python3 tools/build-babylon.py
           mkdir -p published/neon-staging-auth
           cp site-overrides/neon-staging-auth.html published/neon-staging-auth/index.html
           cp site-overrides/neon-readonly-bridge.mjs published/neon-staging-auth/bridge.mjs
@@ -421,7 +425,10 @@ jobs:
           from pathlib import Path
           entry=Path("published/index.html").read_text(encoding="utf-8")
           fallback=Path("published/404.html").read_text(encoding="utf-8")
-          assert fallback==entry, "Retired routes should enter the same V2 dashboard"
+          assert 'href="/terravale-preview/babylon/"' in entry
+          assert 'href="/terravale-preview/veiled-codex/"' in entry
+          assert 'http-equiv="refresh"' not in entry
+          assert "connect-src 'none'" in Path("published/babylon/index.html").read_text()
           for marker in (
               "Terravale — The Living Codex",
               '<meta http-equiv="refresh"',
@@ -429,14 +436,14 @@ jobs:
               'window.location.replace(destination+window.location.search+(window.location.hash||"#/"))',
               '<a href="/terravale-preview/veiled-codex/">Enter Terravale</a>',
           ):
-              assert marker in entry, f"Missing dashboard entry marker: {marker}"
+              assert marker in fallback, f"Missing dashboard entry marker: {marker}"
           assert "SOME TECHNICAL DIFFICULTIES" not in entry
           assert "WE ARE EXPERIENCING" not in entry
           assert "supabase.co" not in entry.lower(), "OAuth secrets must not reside in root entrance"
           public=Path("published/veiled-codex/index.html")
           assert public.stat().st_size > 7000000
           assert sorted(x.name for x in Path("published").iterdir()) == [
-              "404.html","index.html","neon-staging-auth","veiled-codex"
+              "404.html","babylon","index.html","neon-staging-auth","veiled-codex"
           ], "Unexpected root files in published site"
           staging=Path("published/neon-staging-auth/index.html")
           assert staging.read_text(encoding="utf-8")==Path("site-overrides/neon-staging-auth.html").read_text(encoding="utf-8")
@@ -474,7 +481,7 @@ jobs:
           assert 'data-source="v273-boon-archive-import.js"' in html, "Divine workspace missing"
           assert "Terravale Codex V2.87" in html, "Latest V2 implementation missing"
           assert "sb_secret_" not in html
-          print("PASS: public root enters the complete V2 Dashboard without the holding page")
+          print("PASS: public root offers the complete V2 Dashboard and Babylon")
           print("PASS: OAuth callback query and native SPA route are both preserved")
           print("PASS: signed-in site and 283+36 lore access structure remain unchanged")
           PY
@@ -519,11 +526,11 @@ jobs:
               --output /tmp/terravale-home.html --write-out '%{http_code}' \
               "$base/?launch=$GITHUB_SHA-$attempt" || true)"
             if [ "$status" = "200" ] &&
-               grep -q 'Terravale — The Living Codex' /tmp/terravale-home.html &&
-               grep -Fq 'window.location.replace(destination+window.location.search+(window.location.hash||"#/"))' /tmp/terravale-home.html &&
+               grep -q 'Terravale — Choose your workspace' /tmp/terravale-home.html &&
+               grep -Fq '/terravale-preview/babylon/' /tmp/terravale-home.html &&
                grep -q '/terravale-preview/veiled-codex/' /tmp/terravale-home.html &&
                ! grep -q 'SOME TECHNICAL DIFFICULTIES' /tmp/terravale-home.html; then
-              echo "PASS: the public URL opens the V2 dashboard instead of maintenance."
+              echo "PASS: the public URL offers both workspaces."
               break
             fi
             if [ "$attempt" -eq 12 ]; then
@@ -581,6 +588,9 @@ jobs:
                      for a in data["heritageArticles"]), "Restricted lore leaked in public payload"
           print("PASS: lore access restrictions, achievements, DM Chronicle and item systems preserved.")
           PY
+          curl -fsSL --retry 4 --retry-all-errors --max-time 40 "$base/babylon/?release=$GITHUB_SHA" -o /tmp/babylon.html
+          grep -Fq 'id="tv-preview"' /tmp/babylon.html
+          grep -Fq "connect-src 'none'" /tmp/babylon.html
           for path in "/404.html" "/party/" "/session-room/" "/session-room-v2/" "/characters/sheet-live/" "/bloodforger-tree-v2/" "/rules-recovery-mobile/" "/codex.json"; do
             status="$(curl --silent --show-error --location --max-time 15 \
               --output /tmp/terravale-fallback.html --write-out '%{http_code}' \

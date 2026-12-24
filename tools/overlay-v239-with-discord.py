@@ -399,6 +399,11 @@ assert source.count('data-source="v2-ads-atelier.mjs"') == 1
 assert source.count('data-source="v290-spell-library.js"') == 1
 assert source.count('id="tv-live-srd-spells"') == 1
 assert "terravale-profile-avatars" in source
+# Keep every existing link and event binding in the Codex sidebar intact.
+switch = """<a href="/terravale-preview/" id="tv-switch-home" aria-label="Terravale workspace chooser" title="Switch workspace"><span aria-hidden="true">←</span> <span>Terravale</span></a>
+<style>#tv-switch-home{display:flex;align-items:center;justify-content:center;gap:7px;flex:none;min-height:32px;font:600 13px system-ui;text-decoration:none;color:var(--accent,#d8bcff);border:1px solid var(--edge,#51425d);border-radius:10px;margin:4px 0}#tv-switch-home:hover{text-decoration:underline}#tv-switch-home{container-type:inline-size}@container(max-width:130px){#tv-switch-home span:last-child{display:none}}</style>"""
+source, inserted = re.subn(r'(<aside\b[^>]*\bid="sidebar"[^>]*>)',lambda m:m[0]+switch,source,count=1)
+assert inserted==1, "Codex sidebar missing"
 target.write_text(source,encoding="utf-8")
 print("PASS: authentic V2.39 theme and lore unchanged, two safe integration modules installed")
 print(f"PASS: {len(catalog)} approved artwork files; automatic Discord verification, profiles and ad controls")

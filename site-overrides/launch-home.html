@@ -1,45 +1,50 @@
 <!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#07080c">
-  <title>Terravale — The Living Codex</title>
-  <meta name="description" content="Enter Terravale: your campaign dashboard, adventurers, Lore Codex and Session Room.">
-  <meta name="robots" content="index,follow">
-  <link rel="canonical" href="https://terravalecodex.github.io/terravale-preview/veiled-codex/">
-  <!-- No duplicate app or second login: go straight into the verified V2 client. -->
-  <!-- The refresh is a no-JavaScript fallback; the script forwards OAuth queries and SPA hashes. -->
-  <noscript><meta http-equiv="refresh" content="0;url=/terravale-preview/veiled-codex/"></noscript>
-  <style>
-    :root{color-scheme:dark}
-    *{box-sizing:border-box}
-    html,body{min-height:100%;margin:0}
-    body{display:grid;place-items:center;background:#07080c;color:#f4f1fc;font:14px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-    main{max-width:27rem;margin:24px;padding:34px 25px;text-align:center}
-    .mark{color:#bbabe3;font:36px/1 Georgia,serif;letter-spacing:.05em}
-    h1{font:500 26px/1.2 Georgia,serif;margin:14px 0}
-    p{color:#b6aebf;margin:0 0 22px}
-    a{color:#e8d8ff;border:1px solid #464052;border-radius:9px;padding:10px 16px;display:inline-block;text-decoration:none}
-    a:focus-visible{outline:2px solid #e8d8ff;outline-offset:4px}
-    @media(prefers-reduced-motion:reduce){*{animation:none!important}}
-  </style>
-  <script>
-    // Keep the established Supabase/Discord callback location and local auth storage.
-    // OAuth ?code/?error and native #/route fragments must survive the entry redirect.
-    (function openTheCodex(){
-      var destination="/terravale-preview/veiled-codex/";
-      window.location.replace(destination+window.location.search+(window.location.hash||"#/"));
-    })();
-  </script>
-</head>
-<body>
-  <main>
-    <div class="mark" aria-hidden="true">✧</div>
-    <h1>Terravale — The Living Codex</h1>
-    <p>The gates are open. Entering your campaign dashboard…</p>
-    <a href="/terravale-preview/veiled-codex/">Enter Terravale</a>
-  </main>
-</body>
-</html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f15">
+<meta name="referrer" content="no-referrer">
+<title>Terravale — Choose your workspace</title>
+<script>
+// Existing Codex bookmarks, invitations and OAuth responses belong only to V2.
+if(location.hash || /(?:^|[?&])(?:code|state|error|error_description|access_token|refresh_token|token_hash|invite|campaign|next|type|token)=/i.test(location.search))
+ location.replace('/terravale-preview/veiled-codex/'+location.search+(location.hash||'#/'));
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;color:#faf4e7;background:radial-gradient(ellipse at 16% 52%,#34213d73,transparent 57%),radial-gradient(ellipse at 90% 55%,#41271b68,transparent 56%),#0e0d12;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1060px,91vw);padding:clamp(32px,6vh,80px) 0;text-align:center}
+.crest{display:flex;align-items:center;gap:18px;justify-content:center;color:#d8b67d}
+.crest:before,.crest:after{content:"";width:105px;height:1px;background:linear-gradient(90deg,transparent,#c1975d)}
+.crest:after{transform:rotate(180deg)}
+h1,h2,p{margin:0}h1{font:400 clamp(41px,6.3vw,79px)/1.18 Georgia,serif;letter-spacing:.14em;padding-left:.14em;margin:9px 0 10px}
+header p{color:#cabfc0;font-size:17px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:left;margin-top:clamp(28px,5vh,60px)}
+a{--tone:#d8bcff;--bg:#201b29;--edge:#594666;display:flex;flex-direction:column;color:inherit;text-decoration:none;overflow:hidden;position:relative;background:var(--bg);border:1px solid var(--edge);border-radius:22px;transition:transform .2s,border-color .2s;box-shadow:0 20px 50px #0003}
+a+a{--tone:#ffcf89;--bg:#251d1c;--edge:#674b38}
+a:hover,a:focus-visible{border-color:var(--tone);transform:translateY(-4px)}a:focus-visible{outline:3px solid var(--tone);outline-offset:5px}
+img{display:block;width:100%;height:clamp(185px,26vh,290px);object-fit:cover;object-position:50% 48%;mask-image:linear-gradient(black 54%,transparent)}
+a:first-child img{filter:hue-rotate(20deg) saturate(.82)}
+.copy{padding:0 clamp(22px,2.6vw,35px) 28px;margin-top:-28px;position:relative;display:flex;flex:1;flex-direction:column;align-items:start}
+b{font-size:11px;letter-spacing:.15em;color:var(--tone);text-transform:uppercase;display:flex;align-items:center;gap:9px}
+b:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:currentColor}
+h2{font:400 clamp(33px,3.7vw,48px)/1.16 Georgia,serif;margin:10px 0}
+.copy p{color:#dfd6d5;margin-bottom:25px;max-width:39ch}
+.action{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 0 0;border-top:1px solid var(--edge);font-weight:600;color:var(--tone);margin-top:auto}
+.action svg{width:23px;height:23px}
+@media(max-width:700px){main{max-width:490px;padding:22px 0}nav{grid-template-columns:1fr;gap:15px;margin-top:20px}img{height:118px}h1{font-size:clamp(27px,8vw,40px)}header p{font-size:15px}.copy{padding:0 20px 17px;margin-top:-20px}.copy p{font-size:14px;margin-bottom:13px}h2{font-size:30px;margin:5px 0}.action{padding-top:10px;font-size:14px}.crest svg{height:28px}}
+@media(prefers-reduced-motion:reduce){a{transition:none}a:hover,a:focus-visible{transform:none}}
+</style></head>
+<body><main>
+<header><div class="crest"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" fill="none" stroke="currentColor"><path d="M22 1 26 17 42 22 26 26 22 43 18 26 2 22 18 17Z"/><circle cx="22" cy="22" r="14"/><path d="M22 14 25 22 22 30 19 22Z" fill="currentColor"/></svg></div>
+<h1>TERRAVALE</h1><p>Choose your workspace</p></header>
+<nav aria-label="Terravale workspaces">
+<a href="/terravale-preview/veiled-codex/">
+<img src="/terravale-preview/babylon/art/archive.webp" alt="">
+<div class="copy"><b>Live platform</b><h2>Living Codex</h2><p>Sign in with Discord to open your campaigns, characters and shared sessions.</p>
+<span class="action">Enter Living Codex <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></span></div></a>
+<a href="/terravale-preview/babylon/">
+<img src="/terravale-preview/babylon/art/campaign.webp" alt="">
+<div class="copy"><b>Development preview</b><h2>Babylon</h2><p>Try the new interface. Saves stay in this browser and don’t sync with the live Codex or other devices.</p>
+<span class="action">Explore Babylon <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></span></div></a>
+</nav></main></body></html>

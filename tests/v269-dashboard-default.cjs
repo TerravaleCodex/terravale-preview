@@ -19,7 +19,8 @@ assert.ok(html.includes('v236-eight-character-entry'),'Keep other native demo fu
 const match=launch.match(/<script>\s*([\s\S]*?)<\/script>/);
 assert.ok(match,'Entry redirect script available');
 for(const [query,hash,expectedHash] of [
- ['','','#/'],
+ ['','',null],
+ ['?utm_source=friend','',null],
  ['?code=oauth-123&state=a%2Fb','','#/'],
  ['?error=access_denied','#/characters','#/characters'],
  ['','#/party','#/party'],
@@ -28,8 +29,8 @@ for(const [query,hash,expectedHash] of [
  ['','#/','#/']
 ]){
  const urls=[],location={search:query,hash,replace:url=>urls.push(url)};
- vm.runInNewContext(match[1],{window:{location}});
- assert.deepEqual(urls,['/terravale-preview/veiled-codex/'+query+expectedHash],
+ vm.runInNewContext(match[1],{location,window:{location}});
+ assert.deepEqual(urls,expectedHash===null?[]:['/terravale-preview/veiled-codex/'+query+expectedHash],
   'Incorrect home path for '+query+hash);
 }
 assert.ok(!deployment.includes("cp site-overrides/awaiting-v2.html published/index.html"));
