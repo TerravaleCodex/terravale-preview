@@ -56,9 +56,10 @@ for(const marker of [
 assert.ok(html.includes('No passwords, OAuth secrets, session tokens or database credentials'));
 for(const marker of [
  'cp site-overrides/launch-home.html published/index.html',
- 'cp site-overrides/launch-home.html published/404.html',
+ 'cp site-overrides/legacy-entry.html published/404.html',
+ 'python3 tools/build-babylon.py',
  'cp site-overrides/neon-staging-auth.html published/neon-staging-auth/index.html',
- '"404.html","index.html","neon-staging-auth","veiled-codex"',
+ '"404.html","babylon","index.html","neon-staging-auth","veiled-codex"',
 ])assert.ok(wf.includes(marker),"Unexpected public-site build structure: "+marker);
 const built="published/neon-staging-auth/index.html";
 if(fs.existsSync(built))assert.equal(fs.readFileSync(built,"utf8"),html);
