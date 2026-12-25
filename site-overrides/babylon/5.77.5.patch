@@ -1,0 +1,837 @@
+--- a/index.html
++++ b/index.html
+@@ -4,7 +4,7 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.4</title>
++<title>Babylon · Living Codex V5.77.5</title>
+ <!--
+   Apply the chosen palette before the first CSS paint. The platform controller
+   subsequently synchronises this with native V2 body[data-theme]. Without
+@@ -200,6 +200,7 @@
+ <button type="button" data-path="/studio/classes" >Class Forge</button>
+ <button type="button" data-path="/studio/items" >Item Vault</button>
+ <button type="button" data-path="/studio/ancestries" >Ancestry Forge</button>
++<button type="button" data-path="/studio/spells" >Spell Forge</button>
+ <button type="button" data-path="/studio/feats" >Feat Forge</button>
+ <button type="button" data-path="/studio/divine" >Boon Forge</button>
+ <button type="button" data-path="/studio/gods" >God Forge</button></details><details data-v4-group="my-library" hidden open><summary><!-- @license lucide-static v1.94.0 - ISC -->
+@@ -362,6 +363,7 @@
+ <!-- Feat Forge and Favour of Divine: shared structured content authoring. -->
+ <script src="./js/core/creator-workshops.js"></script>
+ <script src="./js/core/ancestry-forge.js"></script>
++<script src="./js/core/spell-forge.js"></script>
+ <script src="./js/core/class-progression.js"></script>
+ <script src="./js/core/tool-groups.js"></script>
+ <script src="./js/core/class-forge.js"></script>
+--- a/js/core/class-forge.js
++++ b/js/core/class-forge.js
+@@ -74,7 +74,7 @@
+    const levels=engine().levels();
+    const data={schema:'living-codex.class.v1',hit_die:8,primary_abilities:[],saving_throws:['STR','CON'],
+      skills:{choose:2,from:[]},tool_choices:{choose:0,from:[],groups:[]},proficiencies:{armour:[],weapons:[],tools:[]},
+-     spellcasting:{progression:'none',ability:null},character_levels:engine().applyAsiPreset(levels,'standard'),
++     spellcasting:{progression:'none',ability:null,authored:false,spell_list:'',cantrips:0,known_limit:0,rituals:false},character_levels:engine().applyAsiPreset(levels,'standard'),
+      asi_preset:{enabled:true,mode:'standard',levels:levelsDefault.slice()},resources:[],paths:[],choice_groups:[],
+      rules_verified:false,feature_text_verified:false};
+    return {type:'class',edition:'custom',name:'',description:'',required_ancestries:[],
+@@ -241,7 +241,8 @@
+      </section>
+      <div class="v51-input-grid"><label>Spellcasting progression <select data-forge-field="spell_progression">${options([['none','None'],['full','Full'],['half','Half'],['pact','Pact'],['custom','Custom']],d.spellcasting?.progression)}</select></label>
+       <label>Spellcasting ability <select data-forge-field="spell_ability">${options([['','None'],...stats.map(s=>[s,s])],d.spellcasting?.ability||'')}</select></label></div>
+-     <p class="v51-hint">Spellcasting progression is stored as metadata; automatic spell slots are not implemented yet.</p>`;
++     ${authoredCastingControls(d.spellcasting||{},'data-forge-field','spell_')}
++     <p class="v51-hint">Enable authored casting to use the chosen Full, Half or Pact slot template (2024 SRD capacities). Existing pinned slot resources take precedence. Custom / None use explicit resources or cantrips only. Spell effects remain table-managed.</p>`;
+  }
+ 
+  /** Typed effect editor. The pool and activation still belong to the
+@@ -509,6 +510,17 @@
+    for(let n=1;n<=at;n++)if(Array.isArray(milestones[n]))last=milestones[n];
+    return last.slice();
+  }
++ function authoredCastingControls(c,attr,prefix=''){
++   const opts=(yes)=>options([['off','Off'],['on','On']],yes?'on':'off');
++   const field=k=>attr+'="'+prefix+k+'"';
++   return `<div class="v51-input-grid"><label>Authored spell selection<select ${field('authored')}>${opts(c.authored===true)}</select></label><label>Spell list name (blank = class name)<input ${field('spell_list')} maxlength="120" value="${esc(c.spell_list||'')}"></label><label>Cantrip limit<input type="number" min="0" max="30" ${field('cantrips')} value="${esc(c.cantrips??0)}"></label><label>Levelled spell limit<input type="number" min="0" max="200" ${field('known_limit')} value="${esc(c.known_limit??0)}"></label><label>Ritual casting<select ${field('rituals')}>${opts(c.rituals===true)}</select></label></div>`;
++ }
++ function updateAuthored(c,key,value){
++   if(key==='authored'){c.authored=value==='on';c.spell_list??='';c.cantrips??=0;c.known_limit??=0;c.rituals??=false;}
++   else if(key==='spell_list')c.spell_list=String(value).slice(0,120);
++   else if(key==='cantrips'||key==='known_limit')c[key]=Math.max(0,Math.min(key==='cantrips'?30:200,Math.floor(Number(value)||0)));
++   else if(key==='rituals')c.rituals=value==='on';
++ }
+  function subclassCasting(path){
+    const c=path.spellcasting||{},enabled=!!c.enabled;
+    const lv=Math.min(20,Math.max(Number(path.unlock_level||3),pathSpellLevel));
+@@ -519,7 +531,7 @@
+      ${modes([['off','No subclass spells'],['on','Subclass grants spell slots']],enabled?'on':'off','path-casting-enable')}
+      ${enabled?`<div class="v520-casting-inner"><label>Spellcasting ability
+          <select data-path-casting-ability>${options(stats.map(stat=>[stat,stat]),c.ability||'INT')}</select></label>
+-       <div class="v520-casting-presets"><span>Optional starter progression</span>
++       ${authoredCastingControls(c,'data-path-casting-field')}<div class="v520-casting-presets"><span>Optional starter progression</span>
+          <button class="btn ghost small" type="button" data-forge-action="path-casting-template" data-id="third">One-third · from L3</button>
+          <button class="btn ghost small" type="button" data-forge-action="path-casting-template" data-id="half">Half · from L3</button>
+          <button class="btn ghost small" type="button" data-forge-action="path-casting-template" data-id="clear">Clear slots</button></div>
+@@ -649,8 +661,9 @@
+    else if(key==='hit_die')d.hit_die=Number(value);
+    else if(key==='skill_count')d.skills.choose=Math.max(0,Math.min(18,Math.floor(Number(value)||0)));
+    else if(key==='tool_choice_count')d.tool_choices.choose=Math.max(0,Math.min(30,Math.floor(Number(value)||0)));
+-   else if(key==='spell_progression')d.spellcasting.progression=value;
++   else if(key==='spell_progression'){if(d.spellcasting.progression!==value)d.resources=d.resources.filter(r=>!String(r.id).startsWith('authored-casting:'));d.spellcasting.progression=value;}
+    else if(key==='spell_ability')d.spellcasting.ability=value||null;
++   else if(key.startsWith('spell_')){if(key==='spell_authored'&&value==='off')d.resources=d.resources.filter(r=>!String(r.id).startsWith('authored-casting:'));updateAuthored(d.spellcasting,key.slice(6),value);}
+  }
+  function updateResource(r,key,value){
+    if(['name','description','recovery'].includes(key))r[key]=value;
+@@ -713,6 +726,7 @@
+    const existing=editingId?(await db().from('content').select('*').eq('id',editingId).maybeSingle()).data:null;
+    if(editingId&&!existing)throw Error('The class document no longer exists.');
+    const data=clone(w);delete data.id;delete data.created_at;delete data.updated_at;
++   if(data.class_data.spellcasting?.authored)data.class_data.resources=engine().resourceSpecs(data.class_data,null);
+    data.type='class';data.source='creator-studio';data.rules_completeness='authored-features';
+    data.class_levels=data.class_data.character_levels;
+    data.visibility=typeof publish==='boolean'?(publish?'public':'private'):w.visibility;
+@@ -770,7 +784,7 @@
+  },true);
+  document.addEventListener('input',e=>{
+    if(location.hash.split('?')[0]!=='#/studio/classes')return;
+-   const f=e.target.closest('[data-forge-field],[data-feature-field],[data-resource-field],[data-asi-field],[data-effect-field],[data-path-field],[data-path-feature],[data-path-resource-field],[data-path-slot-tier],[data-path-casting-ability],[data-forge-group-field],[data-forge-group-count],[data-forge-option-field]');if(!f)return;
++   const f=e.target.closest('[data-forge-field],[data-feature-field],[data-resource-field],[data-asi-field],[data-effect-field],[data-path-field],[data-path-feature],[data-path-resource-field],[data-path-slot-tier],[data-path-casting-ability],[data-path-casting-field],[data-forge-group-field],[data-forge-group-count],[data-forge-option-field]');if(!f)return;
+    const chosen=(current().class_data.paths||[]).find(x=>x.id===pathId);
+    if(f.dataset.pathField&&chosen){const k=f.dataset.pathField;chosen[k]=k==='unlock_level'?Math.max(1,Math.min(20,Number(f.value)||1)):f.value;}
+    if(f.dataset.pathFeature&&chosen){const feature=(chosen.features||[]).find(x=>x.id===f.dataset.pathFeatureId);if(feature){const k=f.dataset.pathFeature;feature[k]=k==='unlock_level'?Math.max(1,Math.min(20,Number(f.value)||1)):f.value;}}
+@@ -795,6 +809,7 @@
+        casting.milestones||={};casting.milestones[lv]=values;
+      }
+    }
++   if(f.dataset.pathCastingField&&chosen){chosen.spellcasting||={enabled:true,ability:'INT',milestones:{}};updateAuthored(chosen.spellcasting,f.dataset.pathCastingField,f.value);}
+    if(f.dataset.pathCastingAbility!==undefined&&chosen){chosen.spellcasting||={enabled:true,milestones:{}};chosen.spellcasting.ability=f.value;}
+    if(f.dataset.pathResourceField&&chosen){const resource=(chosen.resources||[]).find(x=>x.id===f.dataset.pathResourceId);if(resource){const k=f.dataset.pathResourceField;if(k==='maximum_base')resource.maximum.base=Math.max(0,Number(f.value)||0);else if(k==='unlock_level')resource.unlock_level=Math.max(1,Math.min(20,Number(f.value)||1));else resource[k]=f.value;}}
+    if(f.dataset.forgeField){
+--- a/js/core/class-progression.js
++++ b/js/core/class-progression.js
+@@ -136,9 +136,20 @@
+        description:'Prepared or known spell eligibility is still resolved separately.'};
+    }).filter(Boolean);
+  }
++ function authoredSpellResources(classData){
++   const c=classData?.spellcasting;
++   if(c?.authored!==true||!['full','half','pact'].includes(c.progression)||(classData.resources||[]).some(r=>r.kind==='spell-slot'))return [];
++   const template={full:'Wizard',half:'Paladin',pact:'Warlock'}[c.progression];
++   const source=window.LivingCodexSRDClassMechanics?.classData('5e2024',template);
++   return (source?.resources||[]).filter(r=>r.kind==='spell-slot').map(r=>({...r,id:'authored-casting:'+r.id.split(':').slice(-2).join(':'),description:'Author-selected '+c.progression+' slot template (SRD 5.2.1 capacity). Resolve spell effects at the table.'}));
++ }
++ function validateAuthoredCasting(c){
++   if(c?.authored!==true)return;
++   if(!ABILITIES.includes(c.ability)||!Number.isInteger(c.cantrips)||c.cantrips<0||c.cantrips>30||!Number.isInteger(c.known_limit)||c.known_limit<0||c.known_limit>200||typeof c.rituals!=='boolean'||typeof c.spell_list!=='string'||c.spell_list.length>120)throw Error('Authored casting requires an ability, 0–30 cantrips, 0–200 levelled spells, and an optional spell-list name.');
++ }
+  function resourceSpecs(classData,selectedPathId=null){
+    const path=(classData?.paths||[]).find(p=>p.id===selectedPathId);
+-   return [...(classData?.resources||[]),...(path?.resources||[]),...subclassSpellResources(path)];
++   return [...(classData?.resources||[]),...authoredSpellResources(classData),...(path?.resources||[]),...subclassSpellResources(path)];
+  }
+  function reconcileResources(oldValues,classData,level,modifiers={},selectedPathId=null){
+    const previous=new Map((oldValues||[]).map(r=>[r.id,r]));
+@@ -240,6 +251,7 @@
+  }
+  function validate(data){
+    if(!data||typeof data!=='object')throw Error('Missing class data');
++   validateAuthoredCasting(data.spellcasting);
+    const lvl=normalizeLevels(data.character_levels);
+    const names=new Set();
+    for(const level of lvl)for(const f of level.features){
+@@ -275,6 +287,7 @@
+    for(const path of data.paths||[]){
+      const casting=path.spellcasting;
+      if(!casting?.enabled)continue;
++     validateAuthoredCasting(casting);
+      if(!ABILITIES.includes(casting.ability))throw Error('Subclass spellcasting needs a valid casting ability');
+      for(const [lv,row] of Object.entries(casting.milestones||{})){
+        if(!Number.isInteger(Number(lv))||Number(lv)<Number(path.unlock_level||1)||Number(lv)>20)
+--- a/js/core/content-details.js
++++ b/js/core/content-details.js
+@@ -15,7 +15,7 @@
+  'use strict';
+  if(window.LivingCodexContentDetails)return;
+  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+- const TYPES={class:'Class',ancestry:'Race / Ancestry',feat:'Feat',item:'Item',lore:'Lore',boon:'Divine Gift',god:'God / Ascendant'};
++ const TYPES={class:'Class',ancestry:'Race / Ancestry',feat:'Feat',item:'Item',lore:'Lore',boon:'Divine Gift',god:'God / Ascendant',spell:'Spell'};
+  function section(name,body){
+    if(!body)return '';
+    return `<section class="v49-reader-section"><h3>${esc(name)}</h3><p>${esc(body)}</p></section>`;
+@@ -57,6 +57,9 @@
+      // the immutable revision already attached to a running character.
+      output+=window.LivingCodexClassReader?.render(row)||
+        section('Class progression','Class reader unavailable; the saved rules remain intact.');
++   }else if(row.type==='spell'&&row.spell_data){
++     const s=window.LivingCodexAuthoredSpells.asSpell(row);
++     if(s)output+=`<dl class="v49-reader-metadata">${metadata('Level',s.level===0?'Cantrip':s.level)}${metadata('School',s.school)}${metadata('Casting time',s.castingTime)}${metadata('Range',s.range)}${metadata('Duration',s.duration)}${metadata('Components',s.components.join(', '))}${metadata('Materials',s.materials)}${metadata('Ritual',s.ritual?'Yes':'No')}${metadata('Concentration',s.concentration?'Yes':'No')}${metadata('Available to',s.classes.join(', '))}</dl>`+section('Spell effects',s.description);
+    }else if(row.type==='ancestry'){
+      output+=`<dl class="v49-reader-metadata">${metadata('Size',row.size)}${metadata('Walking speed',row.speed==null?null:row.speed+' ft')}${metadata('Ability increases',window.LivingCodexAncestryRules?.MODES.find(m=>m[0]===row.ancestry_data?.asi_mode)?.[1])}${metadata('Fixed increases',Object.entries(row.ancestry_data?.fixed||{}).map(([k,v])=>k+' +'+v).join(', '))}</dl>`;
+      for(const trait of row.traits||[])output+=typeof trait==='string'?section('Trait',trait):section(trait.name,trait.description);
+@@ -68,7 +71,7 @@
+  function render(row,category,dm,options={}){
+    const edition=window.LivingCodexEditionLabels?.edition(row.edition)||row.edition||'Community / Custom',isReference=row.catalogue_status==='reference';
+    const campaignView=options.context==='campaign';
+-   const back=campaignView?(options.back||'#/classes'):`#/public-codex/${encodeURIComponent(category)}`;
++   const back=campaignView?(options.back||'#/classes'):`#/public-codex/${category==='spell'?'spells':encodeURIComponent(category)}`;
+    const importAction=!campaignView&&dm&&!row.reference_only?`<button class="btn primary" type="button" data-v4-action="enable" data-id="${esc(row.id)}">Enable in active campaign</button>`:'';
+    // Stock a published item in the real DM Item Vault with its structured
+    // mechanics. This is DIFFERENT from importing the item as library content.
+--- a/js/core/content-library.js
++++ b/js/core/content-library.js
+@@ -15,8 +15,8 @@
+  */
+ (function(){
+  'use strict';
+- const TYPE={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods',ancestry:'Ancestries'};
+- const CREATOR={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries'};
++ const TYPE={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods',ancestry:'Ancestries',spell:'Spells'};
++ const CREATOR={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries',spell:'/studio/spells'};
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const id=()=>window.TerravaleOfflineDatabase?.identity?.()?.id;
+  const collection=()=>Object.keys(TYPE);
+@@ -118,6 +118,7 @@
+        if(type==='class')window.LivingCodexClassForge.begin?.(window.LivingCodexV4.getRecords().find(x=>x.id===key));
+        else if(type==='item')window.LivingCodexItemVault.openDraft(key);
+        else if(type==='feat'||type==='boon')window.LivingCodexWorkshops.openDraft(type==='feat'?'feats':'divine',key);
++       else if(type==='spell')window.LivingCodexSpellForge.openDraft(key);
+        else if(type==='ancestry')window.LivingCodexAncestryForge.openDraft(key);
+        else if(type==='god')window.LivingCodexGodForge.openDraft(key);
+        location.hash='#'+CREATOR[type];
+--- a/js/core/offline-database.js
++++ b/js/core/offline-database.js
+@@ -249,10 +249,16 @@
+    * When the item belongs to a starter pack, its pack may stay enabled while
+    * this particular row is deliberately excluded by the DM.
+    */
++  async function assertAuthoredSpellUnused(entry){
++    if(entry?.type!=='spell'||!entry.spell_data)return;
++    const key='authored:'+entry.id,ids=new Set((await list('characters')).filter(c=>c.campaign_id===entry.campaign_id).map(c=>c.id));
++    if((await list('character_state')).some(st=>ids.has(st.character_id)&&((st.spellbook||[]).includes(key)||st.spell_concentration===key||Object.values(st.spell_arcanum||{}).includes(key))))throw Error('A character still knows or concentrates on '+entry.name+'. Remove the spell from that sheet and end concentration before disabling it.');
++  }
+   async function setCampaignContentEnabled(id, enabled) {
+     const entry=await get('campaign_content',id);
+     if (!entry) throw Error('Campaign content not found');
+     await assertDm(entry.campaign_id);
++    if(!enabled)await assertAuthoredSpellUnused(entry);
+     if (!enabled && (entry.type==='class'||entry.type==='ancestry')) {
+       const chars=(await list('characters')).filter(ch=>ch.campaign_id===entry.campaign_id);
+       const using=chars.find(ch=>{
+@@ -542,6 +548,8 @@
+               if (row.owner_id && row.owner_id !== current.id)
+                 throw Error('Cannot create entries for a different profile');
+               row.owner_id = current.id;
++              if(row.type==='class'&&(row.class_data?.spellcasting?.authored||(row.class_data?.paths||[]).some(p=>p.spellcasting?.authored)))window.LivingCodexClassProgression.validate(row.class_data);
++              if(row.type==='spell')Object.assign(row,window.LivingCodexAuthoredSpells.normalize(row));
+               if(row.type==='ancestry'&&row.ancestry_data)Object.assign(row,window.LivingCodexAncestryRules.normalize(row));
+               // Fork permissions must be validated at the persistence boundary,
+               // not only by hiding the Public Codex fork button. A published
+@@ -564,6 +572,7 @@
+                 }
+               }
+               const existing = await get(this.table, row.id);
++              if(existing?.type==='spell'&&existing.visibility==='public')throw Error('Published spell rules are immutable. Create a new revision or branch.');
+               if (existing && existing.owner_id !== current.id)
+                 throw Error('Cannot replace another creator’s entry');
+             }
+@@ -603,6 +612,12 @@
+                 throw Error('This personal character belongs to a different local profile');
+             }
+             if (row.campaign_id) await assertDm(row.campaign_id);
++            if(this.table==='campaign_content'&&(row.type==='spell'||(await get('campaign_content',row.id))?.type==='spell')){
++              const src=await get('content',row.source_id),camp=await get('campaigns',row.campaign_id);
++              const existing=await get('campaign_content',row.id);
++              if(existing?.type==='spell'&&existing.spell_data){if(row.enabled===false)await assertAuthoredSpellUnused(existing);if(existing.campaign_id!==row.campaign_id)throw Error('Spell belongs to another campaign.');Object.assign(row,existing,{enabled:row.enabled!==false});}
++              else if(row.spell_data||src?.spell_data){if(!src||src.type!=='spell'||src.visibility!=='public')throw Error('Choose a published authored spell.');const fields=window.LivingCodexAuthoredSpells.normalize(src);if(camp.ruleset!=='custom'&&fields.edition!=='custom'&&fields.edition!==camp.ruleset)throw Error('Spell ruleset mismatch.');Object.assign(row,fields,{source_id:src.id,version_number:src.version_number||1});}
++            }
+             if(this.table==='campaign_content' && (row.reference_only || (row.source_id && (await get('content',row.source_id))?.reference_only)))throw Error('Reference-only entries cannot be enabled without complete rules');
+             changed.push(await save(this.table, row));
+           }
+@@ -619,6 +634,12 @@
+             // Content collaborators can edit shared PRIVATE drafts. They cannot
+             // change authorship, access grants or publication; those remain
+             // owner-only decisions. This only simulates local identities.
++            if(this.table==='campaign_content'&&real.type==='spell'&&real.spell_data&&(this.operation==='delete'||this.payload?.enabled===false))await assertAuthoredSpellUnused(real);
++            if(this.table==='campaign_content'&&real.type==='spell'&&real.spell_data&&this.operation==='update'&&Object.keys(this.payload||{}).some(k=>k!=='enabled'))throw Error('Enabled authored spell revisions are immutable.');
++            if(this.table==='content'&&real.type==='spell'&&this.operation==='update'){
++              if(real.visibility==='public'&&Object.keys(this.payload||{}).some(k=>!['visibility','allow_derivatives'].includes(k)))throw Error('Published spell rules are immutable. Create a new revision or branch.');
++              Object.assign(this.payload,window.LivingCodexAuthoredSpells.normalize({...real,...this.payload}));
++            }
+             if(this.table==='content'&&real.type==='ancestry'&&real.ancestry_data&&this.operation==='update'){
+               if(real.visibility==='public'&&Object.keys(this.payload||{}).some(k=>!['visibility','allow_derivatives'].includes(k)))throw Error('Published ancestry rules are immutable. Create a new revision or branch.');
+               window.LivingCodexAncestryRules.normalize({...real,...this.payload});
+@@ -691,11 +712,12 @@
+   function checkTarget(from,to,r){
+     if(!Number.isInteger(to)||to<=from||to>r.cap||to-from>r.batch)throw Error('Target level outside campaign limits');
+   }
++  async function spellCampaign(id){const c=await get('campaigns',id);return c?{...c,spell_records:(await list('campaign_content')).filter(r=>r.campaign_id===id&&r.type==='spell')}:c;}
+   function targetContext(c,camp,state,level){
+     return window.LivingCodexSpellcasting.context({...c,approved_build:{...c.approved_build,level}},camp,state);
+   }
+   async function advance(c,proposal){
+-    const camp=await get('campaigns',c.campaign_id),rules=characterRules(camp);
++    const camp=await spellCampaign(c.campaign_id),rules=characterRules(camp);
+     const build=c.approved_build,lv=proposal.to_level,from=Number(build.level||1);
+     if(from!==proposal.from_level)throw Error('Advancement request is stale');
+     checkTarget(from,lv,rules);
+@@ -729,7 +751,7 @@
+       c.approved_build.unlocked_class_features=projector.unlockedFeatures(definition,lv);
+       c.approved_build.unlocked_subclass_features=projector.unlockedPathFeatures(definition,lv,c.approved_build.selected_class_path?.id);
+       if(record||approvedSpells)await save('character_state',{...record,hp:currentHp,id:record?.id||uuid(),character_id:c.id,...(approvedSpells?{spellbook:approvedSpells}:{}),
+-        class_resources:window.LivingCodexSpellcasting?window.LivingCodexSpellcasting.context(c,await get('campaigns',c.campaign_id),record||{}).pools:projector.reconcileResources(record?.class_resources,definition,lv,projector.abilityModifiers(c),c.approved_build?.selected_class_path?.id)});
++        class_resources:window.LivingCodexSpellcasting?window.LivingCodexSpellcasting.context(c,await spellCampaign(c.campaign_id),record||{}).pools:projector.reconcileResources(record?.class_resources,definition,lv,projector.abilityModifiers(c),c.approved_build?.selected_class_path?.id)});
+     }
+     await save('characters', c);
+   }
+@@ -1394,7 +1416,9 @@
+           if(path&&Number(path.unlock_level||1)>level)throw Error('Choose this specialisation when its level is unlocked.');
+           const choice=path?{id:path.id,name:path.name,unlock_level:Number(path.unlock_level||1)}:null;
+           const selected=choice&&choice.unlock_level<=level?choice:null;
+-          const prepared=projector?.preview(classSource.class_data,level,projector.abilityModifiers(c),selected?.id)||{features:[],resources:[]};
++          const pinnedDefinition=clone(classSource.class_data||{});
++          if(pinnedDefinition.spellcasting?.authored&&projector)pinnedDefinition.resources=projector.resourceSpecs(pinnedDefinition,null);
++          const prepared=projector?.preview(pinnedDefinition,level,projector.abilityModifiers(c),selected?.id)||{features:[],resources:[]};
+           const id = uuid();
+           await save('characters', {            
+ id, name: String(c.name).trim(), owner_id: uid,
+@@ -1404,7 +1428,7 @@
+               // Snapshot is immutable for this character until explicit DM
+               // migration; neither unpublishing nor an upstream version bump
+               // can change level-up progression mid-campaign.
+-              class_snapshot:clone(classSource.class_data||{}),
++              class_snapshot:pinnedDefinition,
+               class_snapshot_edition:classSource.edition||null,
+               class_snapshot_name:classSource.name,
+               class_snapshot_version:classSource.version_number||classSource.version||1,
+@@ -1533,7 +1557,7 @@
+             const projector=window.LivingCodexClassProgression;
+             const definition=row.approved_build?.class_snapshot;
+             const classResources=definition&&projector?
+-              (window.LivingCodexSpellcasting?window.LivingCodexSpellcasting.context(row,await get('campaigns',row.campaign_id),st).pools:projector.reconcileResources(st.class_resources||[],definition,
++              (window.LivingCodexSpellcasting?window.LivingCodexSpellcasting.context(row,await spellCampaign(row.campaign_id),st).pools:projector.reconcileResources(st.class_resources||[],definition,
+                 Number(row.approved_build?.level||1),projector.abilityModifiers(row),row.approved_build?.selected_class_path?.id)):
+               st.class_resources;
+             await save('character_state', {...st, hp:sheet.hp??st.hp,
+@@ -1563,7 +1587,7 @@
+           if (requests.length) return ok({pending: true, id: requests[0].id});
+           const from = Number(c.approved_build?.level || 1);
+           if (from >= 20) throw Error('Already level 20');
+-          const camp=await get('campaigns',c.campaign_id),rules=characterRules(camp),to=args.to_level??from+1;
++          const camp=await spellCampaign(c.campaign_id),rules=characterRules(camp),to=args.to_level??from+1;
+           checkTarget(from,to,rules);
+           const chosen=args.spell_ids??[];
+           if(!Array.isArray(chosen))throw Error('Invalid advancement spell list');
+@@ -1726,7 +1750,7 @@
+           const c=await get('characters',args.target_character);
+           if(!c)throw Error('Character not found');
+           if(c.owner_id!==uid&&(await membership(c.campaign_id))?.role!=='dm')throw Error('Only the character owner or campaign DM may change spellcasting');
+-          const campaign=await get('campaigns',c.campaign_id);
++          const campaign=await spellCampaign(c.campaign_id);
+           const state=(await list('character_state')).find(x=>x.character_id===c.id)||{};
+           const engine=window.LivingCodexSpellcasting;
+           if(!engine)throw Error('Spellcasting engine unavailable');
+@@ -1788,7 +1812,7 @@
+             const spell=x.atWill.find(o=>o.key===args.choice_key)?.spell;
+             await save('session_events',{id:uuid(),campaign_id:c.campaign_id,character_id:c.id,actor_id:uid,type:spell?'spell-cast':'concentration-check',spell_id:spell?.id||x.concentration,spell_level:spell?.level,invocation:spell?args.choice_key:null,free:!!spell,check:changes.focus_result});
+           }
+-          if(name==='living_codex_ritual')await save('session_events',{id:uuid(),campaign_id:c.campaign_id,character_id:c.id,actor_id:uid,type:'spell-cast',ritual:true,free:true,spell_id:args.spell_id,spell_level:window.LivingCodexSpellCatalogue.get(args.spell_id).level});
++          if(name==='living_codex_ritual')await save('session_events',{id:uuid(),campaign_id:c.campaign_id,character_id:c.id,actor_id:uid,type:'spell-cast',ritual:true,free:true,spell_id:args.spell_id,spell_level:x.spellById(args.spell_id)?.level});
+           if(name==='living_codex_spell_cast')await save('session_events',{id:uuid(),campaign_id:c.campaign_id,character_id:c.id,actor_id:uid,type:'spell-cast',spell_id:args.spell_id,spell_level:Number(args.cast_level),free:args.free===true,overcast_result:changes.spell_overcast_result||null,metamagic:changes.spell_metamagic||null});
+           if(name==='living_codex_arcanum_cast')await save('session_events',{id:uuid(),campaign_id:c.campaign_id,character_id:c.id,actor_id:uid,type:'spell-cast',spell_id:x.arcanum.find(a=>a.level===Number(args.cast_level))?.selected,spell_level:Number(args.cast_level),arcanum:true});
+           return ok(changes);
+@@ -1799,7 +1823,7 @@
+           if(c.owner_id!==uid&&(await membership(c.campaign_id))?.role!=='dm')throw Error('Owner or campaign DM required');
+           const b=c.approved_build||{},d=b.class_snapshot,lv=Number(b.level||1),ed=d?.paladin_reference_edition;
+           if(b.class!=='Paladin'||!ed)throw Error('A source-backed pinned Paladin is required');
+-          const st=(await list('character_state')).find(x=>x.character_id===c.id)||{},x=window.LivingCodexSpellcasting.context(c,await get('campaigns',c.campaign_id),st);
++          const st=(await list('character_state')).find(x=>x.character_id===c.id)||{},x=window.LivingCodexSpellcasting.context(c,await spellCampaign(c.campaign_id),st);
+           let changes,detail;
+           if(name==='living_codex_paladin_smite'){const r=window.LivingCodexSpellcasting.classSmite(x,Number(args.cast_level),args.profane===true);changes=r.changes;detail={name:'Divine Smite',damage:r.dice+'d8 radiant',level:r.level};}
+           else{const selected=(d.paladin_channel_options||[]).find(o=>o.id===args.option_id&&lv>=o.level&&(!o.path||o.path===b.selected_class_path?.id));if(!selected)throw Error('Channel Divinity option not unlocked');const p=x.pools.find(p=>p.id.endsWith(':channel_divinity'));if(!p||p.current<1)throw Error('No Channel Divinity uses remaining');p.current--;changes={class_resources:x.pools};detail={name:selected.name,remaining:p.current};}
+@@ -2083,7 +2107,7 @@
+             const summary=trigger.replace('-',' ')+' · '+(full?'HP and resources'+(dice?' · spend '+dice+' Hit Dice':''):'resources only');
+             return requestReview(c,{kind:'rest',summary,input:{trigger,full_rest:full,dice},before:Number(state?.rest_version||0)});
+           }
+-          const restContext=window.LivingCodexSpellcasting?.context(c,camp,state||{});
++          const restContext=window.LivingCodexSpellcasting?.context(c,await spellCampaign(c.campaign_id),state||{});
+           const oracleRecovery=restContext?.oracle?window.LivingCodexSpellcasting.oracleRest(restContext,trigger):{};
+           const pools=restContext?restContext.pools:projector.reconcileResources(state?.class_resources,def,
+             Number(c.approved_build?.level||1),projector.abilityModifiers(c),c.approved_build?.selected_class_path?.id);
+@@ -2311,7 +2335,7 @@
+     state.profile={...current,is_dm:grants.some(m=>m.role==='dm'),active_campaign_role:activeRole};
+     if(typeof db!=='undefined')db.role=activeRole==='dm'?'dm':'player';
+   }
+-  const BRANCH_TYPES=new Set(['class','item','feat','boon','god','ancestry']);
++  const BRANCH_TYPES=new Set(['class','item','feat','boon','god','ancestry','spell']);
+   async function createContentBranch(sourceId){
+     if(!current?.id)throw Error('Choose a profile first');
+     const actor=current.id,source=await get('content',sourceId);
+@@ -2640,7 +2664,7 @@
+         const states=await list('character_state');
+         for(const c of (await list('characters')).filter(c=>c.campaign_id===id)){
+           const st=states.find(s=>s.character_id===c.id)||{};
+-          const x=engine.context(c,row,st);
++          const x=engine.context(c,await spellCampaign(id),st);
+           if(!x.pact&&(x.spent>0||x.slots.some(p=>p.current<p.max)))throw Error('Restore spellcasting resources before changing modes: '+c.name);
+         }
+       }
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -30,8 +30,8 @@
+   const dm = () => !!campaign() && campaign().role === 'dm' && dmMode();
+   const player = () => !!identity()?.id;
+   const creatorEnabled=()=>!!identity()?.id && identity().creator_tools_enabled!==false;
+-  const creatorRoute=p=>/^\/studio(?:\/(?:character|classes|class-library|items|feats|divine|gods|ancestries)(?:\/.*)?)?$/.test(p);
+-  const branchTypes=new Set(['class','item','feat','boon','god','ancestry']);
++  const creatorRoute=p=>/^\/studio(?:\/(?:character|classes|class-library|items|feats|divine|gods|ancestries|spells)(?:\/.*)?)?$/.test(p);
++  const branchTypes=new Set(['class','item','feat','boon','god','ancestry','spell']);
+   const mayBranch=r=>creatorEnabled()&&r?.visibility==='public'&&branchTypes.has(r.type)&&(r.owner_id==='system:living-codex'||r.owner_id===identity()?.id||r.allow_derivatives!==false);
+   window.LivingCodexCreatorAccess=Object.freeze({enabled:creatorEnabled,isToolRoute:creatorRoute,mayBranch});
+   // These arrays are read-only view caches. Mutations MUST go through the DB;
+@@ -285,8 +285,8 @@
+       await window.LivingCodexCampaigns?.refresh?.(false);
+       nativeCatalog();
+       nav();
+-      // Refresh cached records without interrupting an active ancestry form.
+-      if (redraw && typeof renderPage === 'function' && !document.getElementById('byAncestryForge')) renderPage(false);
++      // Refresh cached records without interrupting active authoring forms.
++      if (redraw && typeof renderPage === 'function' && !document.querySelector('#byAncestryForge,#bySpellForge')) renderPage(false);
+     } catch (error) {
+       console.warn('[V4] campaign content sync failed:', error);
+     } finally {
+@@ -324,6 +324,7 @@
+     const toolGroups=[
+       {name:'Character Creator',url:'/studio/character',desc:'Build personal characters without attaching them to a campaign.',meta:`${personalCharacters.length} saved`},
+       {name:'Class Forge',url:'/studio/classes',desc:'Create classes, subclasses and their progression.',meta:`${authored.filter(r=>r.type==='class').length} class records`},
++      {name:'Spell Forge',url:'/studio/spells',desc:'Author campaign spells and casting requirements.',meta:`${authored.filter(r=>r.type==='spell').length} spells`},
+       {name:'Ancestry Forge',url:'/studio/ancestries',desc:'Write ancestry traits and starting mechanics.',meta:`${authored.filter(r=>r.type==='ancestry').length} ancestry records`},
+       {name:'Item Vault',url:'/studio/items',desc:'Build items, weapons and other equipment.',meta:`${authored.filter(r=>r.type==='item').length} item records`},
+       {name:'Feat Forge',url:'/studio/feats',desc:'Author feats and prerequisites.',meta:`${authored.filter(r=>r.type==='feat').length} feat records`},
+@@ -374,9 +375,9 @@
+   function renderPrivateCodex(detailId=''){
+     const owner=identity()?.id;
+     if(!owner)return empty('Private Codex','Choose a local profile first.');
+-    const own=publicEntries.filter(x=>x.owner_id===owner && ['class','item','feat','boon','god','ancestry','lore'].includes(x.type));
+-    const TYPES={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods',ancestry:'Ancestries',lore:'Lore'};
+-    const editRoutes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries'};
++    const own=publicEntries.filter(x=>x.owner_id===owner && ['class','item','feat','boon','god','ancestry','spell','lore'].includes(x.type));
++    const TYPES={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods',ancestry:'Ancestries',spell:'Spells',lore:'Lore'};
++    const editRoutes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries',spell:'/studio/spells'};
+     if(detailId){const selected=own.find(r=>r.id===decodeURIComponent(detailId));
+       if(!selected)return `<a href="#/studio/library">← Private Codex</a><p>Creation not found in this profile.</p>`;
+       return `<header class="page-intro"><div><div class="eyebrow">✦ MY COLLECTION</div><h1>${esc(selected.name)}</h1></div><a class="btn ghost" href="#/studio/library">← My Collection</a></header>
+@@ -454,6 +455,8 @@
+   };
+   renderPage = function (scroll = true) {
+     const p = route(); let out = null;
++    // The editor owns its live form. Never replace focused fields on an unrelated repaint.
++    if(p==='/studio/spells'&&creatorEnabled()&&window.LivingCodexSpellForge?.retainActiveForm()){nav();return;}
+     if (creatorRoute(p)&&!creatorEnabled()) out=H('YOUR WORKSPACE','Creator tools are off')+empty('Enable Creator Studio when you need it','Your Public Codex, campaigns, characters and saved references are still available.')+'<a class="btn primary" href="#/profile/settings">Open profile settings</a>';
+     else if (p === '/') out = window.LivingCodexDashboard.render();
+     // The existing Campaigns routes now have a single V4-owned presenter.
+@@ -494,6 +497,7 @@
+       out=identity()?.id?window.LivingCodexContentLibrary.render(parts[3],publicEntries,savedEntries,parts[4]):
+         empty('My library','Choose a local profile to access your saved versions.');
+     }
++    else if (p === '/studio/spells') out=player()?window.LivingCodexSpellForge.render():empty('Spell Forge','Select a profile.');
+     else if (p === '/studio/ancestries') out=player()?window.LivingCodexAncestryForge.render():empty('Ancestry Forge','Select a profile.');
+     else if (p === '/studio/gods') out=player() ?
+       window.LivingCodexGodForge.render(publicEntries):empty('God Forge','Select a profile.');
+@@ -634,6 +638,7 @@
+   async function enableSelected(item) {
+     if (!dm()) throw Error('Campaign DM permission required');
+     if (!item || item.visibility!=='public') throw Error('Published content not found');
++    if(item.type==='spell'&&item.spell_data&&campaign().ruleset!=='custom'&&item.edition!=='custom'&&item.edition!==campaign().ruleset)throw Error('This spell is authored for another ruleset. Create a compatible branch first.');
+     if(item.reference_only)throw Error('This example is reference-only until complete source mechanics are supplied.');
+     const prior=entries.find(x=>x.campaign_id===campaign().id&&x.source_id===item.id);
+     const copy={...item,campaign_id:campaign().id,source_id:item.id,
+@@ -662,10 +667,11 @@
+   }
+   function openBranchEditor(draft){
+     if(!creatorEnabled()||draft?.owner_id!==identity()?.id)throw Error('Enable creator tools and choose your own draft');
+-    const routes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries'};
++    const routes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries',spell:'/studio/spells'};
+     if(!routes[draft.type])throw Error('Editor unavailable for this content type');
+     if(draft.type==='class')window.LivingCodexClassForge.begin(draft);
+     else if(draft.type==='item')window.LivingCodexItemVault.openDraft(draft.id);
++    else if(draft.type==='spell')window.LivingCodexSpellForge.openDraft(draft.id);
+     else if(draft.type==='ancestry')window.LivingCodexAncestryForge.openDraft(draft.id);
+     else if(draft.type==='god')window.LivingCodexGodForge.openDraft(draft.id);
+     else window.LivingCodexWorkshops.openDraft(draft.type==='feat'?'feats':'divine',draft.id);
+@@ -676,7 +682,7 @@
+     const b = e.target.closest('[data-v4-action]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+     const action = b.dataset.v4Action, id = b.dataset.id;
+     if(action==='dm-edition'){dmEdition=b.dataset.type==='all'?'all':'campaign';renderPage(false);return;}
+-    if (action === 'dm-type') {viewType = ['class','ancestry'].includes(b.dataset.type)?b.dataset.type:'class'; renderPage(false); return;}
++    if (action === 'dm-type') {viewType = ['class','ancestry','spell'].includes(b.dataset.type)?b.dataset.type:'class'; renderPage(false); return;}
+     if (action === 'filter') {filter = b.dataset.type; renderPage(false); return;}
+     if (action === 'edition') {codexEdition = ['campaign','all','5e2014','5e2024','tv5e','custom'].includes(b.dataset.type)?b.dataset.type:'campaign'; renderPage(false); return;}
+     if (action === 'cancel-dependency') {pendingDependencyId=null;pendingCampaignId=null;renderPage(false);return;}
+@@ -788,7 +794,7 @@
+   // observer is needed here. These public hooks are intentionally tiny and
+   // read-only except for explicit setTheme().
+   window.LivingCodexV4 = {sync, canCreate, active: live, rulesets: NAMES, setTheme: applyTheme, setAccent, setCustomPalette, getCustomPalette:()=>({...customPalette}), getAccent:()=>document.documentElement.style.getPropertyValue('--user-accent')||'', themes:THEMES.slice(),
+-    getRecords:()=>publicEntries.slice(), getSaved:()=>savedEntries.slice(), getEnabledClasses:()=>by('class').slice()};
++    campaignSpells:id=>entries.filter(r=>r.campaign_id===id&&r.type==='spell').map(r=>({...r})),getRecords:()=>publicEntries.slice(), getSaved:()=>savedEntries.slice(), getEnabledClasses:()=>by('class').slice()};
+   setTimeout(() => sync(true), 200);
+   // Direct file:// installations may have unusually slow/blocked IndexedDB.
+   // Never leave the HTML page invisible forever if startup cannot finish.
+--- a/js/core/portable-creations.js
++++ b/js/core/portable-creations.js
+@@ -8,7 +8,7 @@
+  'use strict';
+  if(window.LivingCodexPortableCreations)return;
+  const FORMAT='living-codex-creation';
+- const TYPES=new Set(['class','ancestry','feat','item','boon','god','lore']);
++ const TYPES=new Set(['class','ancestry','feat','item','boon','god','lore','spell']);
+  const strip=new Set(['id','owner_id','visibility','created_at','updated_at','published_at','collaborator_ids',
+   'campaign_id','source_id','parent_id','lineage_id','source_version','snapshot','approved_build',
+   'member_ids','approval_status','owner_name','owner_tvuid','revision_history']);
+--- /dev/null
++++ b/js/core/spell-forge.js
+@@ -0,0 +1,55 @@
++/* Structured authored spell versions. Rendering a spell never executes its prose. */
++(function(){'use strict';
++ const EDITIONS=['custom','tv5e','5e2014','5e2024'],SCHOOLS=['Abjuration','Conjuration','Divination','Enchantment','Evocation','Illusion','Necromancy','Transmutation','Other'];
++ const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]));
++ const clean=(v,n)=>String(v??'').trim().slice(0,n);
++ function normalize(row){
++   const d=row.spell_data||{},name=clean(row.name,120),description=clean(row.description,16000),edition=row.edition,level=Number(d.level);
++   const school=clean(d.school,80),castingTime=clean(d.castingTime,120),range=clean(d.range,120),duration=clean(d.duration,120);
++   if(!name||!description||!EDITIONS.includes(edition)||d.level==null||d.level===''||!Number.isInteger(level)||level<0||level>9||!SCHOOLS.includes(school)||!castingTime||!range||!duration)throw Error('Enter spell name, rules, level (0–9), school, casting time, range and duration.');
++   if(!Array.isArray(d.classes)||d.classes.length>60)throw Error('Supply up to 60 eligible class or subclass list names.');
++   const classes=[...new Set(d.classes.map(v=>clean(v,120)).filter(Boolean))];
++   if(!classes.length)throw Error('Enter at least one eligible class or spell list.');
++   if(!Array.isArray(d.components)||d.components.some(v=>!['V','S','M'].includes(v)))throw Error('Choose valid verbal, somatic and material components.');
++   if(d.ritual===true&&level===0)throw Error('Ritual casting requires a levelled spell.');
++   const materials=clean(d.materials,2000);
++   return {type:'spell',name,description,edition,spell_data:{level,school,castingTime,range,duration,classes,components:[...new Set(d.components)],materials,ritual:d.ritual===true,concentration:d.concentration===true},catalogue_status:'authored',source:'creator-studio',allow_derivatives:row.allow_derivatives===true};
++ }
++ function asSpell(row,campaign=false){
++   if(!row?.spell_data||!row.id)return null;
++   try{const r=normalize(row),d=r.spell_data;return {...d,id:campaign?'authored:'+row.id:'public-spell:'+row.id,content_id:row.id,source_id:row.source_id||row.id,name:r.name,description:r.description,edition:r.edition,source:'Authored spell · v'+(row.version_number||row.version||1),authored:true};}catch{return null;}
++ }
++ function campaignSpells(rows,campaign){return (rows||[]).filter(r=>r.type==='spell'&&r.enabled!==false&&r.campaign_id===campaign?.id&&(campaign.ruleset==='custom'||r.edition==='custom'||r.edition===campaign.ruleset)).map(r=>asSpell(r,true)).filter(Boolean);}
++ window.LivingCodexAuthoredSpells=Object.freeze({normalize,asSpell,campaignSpells,schools:SCHOOLS});
++ const db=()=>window.TerravaleOfflineDatabase,records=()=>window.LivingCodexV4?.getRecords()||[];
++ let id=null,owner=null,reset=true,saving=false;
++ const current=()=>records().find(r=>r.id===id&&r.type==='spell'&&r.owner_id===db()?.identity()?.id);
++ const select=(arr,v)=>arr.map(k=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(k==='custom'?'Custom':k==='tv5e'?'Tv5e':k==='5e2014'?'5e 2014':k==='5e2024'?'5e 2024':k)}</option>`).join('');
++ function read(form){const f=new FormData(form);return {name:f.get('name'),description:f.get('description'),edition:f.get('edition'),spell_data:{level:f.get('level'),school:f.get('school'),castingTime:f.get('castingTime'),range:f.get('range'),duration:f.get('duration'),classes:String(f.get('classes')||'').split(/[,\n]/),components:f.getAll('components'),materials:f.get('materials'),ritual:f.has('ritual'),concentration:f.has('concentration')},allow_derivatives:f.has('allow_derivatives')};}
++ function render(){
++   if(owner!==db()?.identity()?.id){owner=db()?.identity()?.id;id=null;reset=true;}
++   const original=current()||{};let r=original,old=document.getElementById('bySpellForge');
++   if(old&&!reset)r={...original,...read(old)};reset=false;
++   const d=r.spell_data||{},field=(key,label,value,required=true)=>`<label>${label}<input name="${key}" maxlength="120" ${required?'required':''} value="${esc(value)}"></label>`;
++   return `<header class="page-intro"><div><h1>Spell Forge</h1><p>Create magic for your own setting.</p></div><a class="btn ghost" href="#/studio/library/spell">My spells</a></header>
++   <section class="v49-workshop-editor"><div class="v49-item-editor-head"><div><h2>${original.id?'Edit '+esc(original.name):'New spell'}</h2><p>${original.visibility==='public'?'Changes create a new private revision. Enabled campaign versions remain unchanged.':'Save a private draft, then publish and enable it in a campaign.'}</p></div>${original.id?'<button type="button" class="btn ghost small" data-spell-new>New spell</button>':''}</div>
++   <form id="bySpellForge"><div class="v49-item-form-main"><section class="v49-workshop-main-panel"><h3>Spell identity & effects</h3>${field('name','Name',r.name)}<label>Spell description<textarea name="description" required rows="10" maxlength="16000">${esc(r.description)}</textarea></label>
++   <label>Eligible class or spell list names<textarea name="classes" required rows="3" placeholder="e.g. Runeweaver, Wizard">${esc((d.classes||[]).join(', '))}</textarea></label><p>Use the exact class or configured subclass spell-list name. Separate multiple names with commas. Casting records resource use and concentration; resolve spell effects and components at the table.</p></section>
++   <aside class="v49-item-properties v49-workshop-properties"><h3>Casting mechanics</h3><label>Ruleset<select name="edition">${select(EDITIONS,r.edition||'custom')}</select></label><label>Spell level<select name="level">${select(Array.from({length:10},(_,i)=>String(i)),String(d.level??1))}</select></label><label>School<select name="school">${select(SCHOOLS,d.school||'Evocation')}</select></label>
++   ${field('castingTime','Casting time',d.castingTime||'1 action')}${field('range','Range',d.range||'60 ft')}${field('duration','Duration',d.duration||'Instantaneous')}
++   <fieldset><legend>Components</legend>${['V','S','M'].map(k=>`<label><input name="components" value="${k}" type="checkbox" ${(d.components||['V','S']).includes(k)?'checked':''}> ${k}</label>`).join('')}</fieldset>
++   <label>Material requirements<textarea name="materials" rows="2" maxlength="2000">${esc(d.materials)}</textarea></label><label><input type="checkbox" name="ritual" ${d.ritual?'checked':''}> Ritual</label><label><input type="checkbox" name="concentration" ${d.concentration?'checked':''}> Concentration</label><label><input type="checkbox" name="allow_derivatives" ${r.allow_derivatives?'checked':''}> Allow other creators to branch published versions</label></aside></div>
++   <p role="status" id="bySpellMessage"></p><div class="v49-item-actions"><button class="btn primary" type="submit" ${saving?'disabled':''}>Save private draft</button><button type="button" class="btn ghost" data-portable-import="spell">Import spell</button></div></form></section>`;
++ }
++ document.addEventListener('click',e=>{if(e.target.closest('[data-spell-new]')){id=null;reset=true;renderPage(false);}});
++ document.addEventListener('submit',async e=>{
++   if(e.target.id!=='bySpellForge')return;e.preventDefault();e.stopImmediatePropagation();if(saving)return;
++   saving=true;e.target.querySelector('[type=submit]').disabled=true;
++   try{if(!window.LivingCodexCreatorAccess?.enabled())throw Error('Enable creator tools first.');
++     const fields=normalize(read(e.target)),r=current();
++     const result=r?.visibility==='public'?await db().saveContentRevision(r.id,fields,'private'):r?await db().from('content').update(fields).eq('id',r.id).select().single():await db().from('content').insert({...fields,owner_id:owner,visibility:'private',version_number:1,version:'1'}).select().single();
++     if(result.error)throw Error(result.error.message);id=null;reset=true;saving=false;await window.LivingCodexV4.sync(false);location.hash='#/studio/library/spell';renderPage(false);
++   }catch(err){saving=false;const msg=document.getElementById('bySpellMessage'),btn=document.querySelector('#bySpellForge [type=submit]');if(msg)msg.textContent=err.message;if(btn)btn.disabled=false;}
++ },true);
++ window.LivingCodexSpellForge=Object.freeze({render,retainActiveForm:()=>!reset&&owner===db()?.identity()?.id&&!!document.getElementById('bySpellForge'),openDraft(key){owner=db()?.identity()?.id;id=key;reset=true;}});
++})();
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -4,14 +4,16 @@
+ const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ let filter={edition:'2014',q:'',level:'all',school:'',className:'',ritual:false,concentration:false,id:''},activeCharacter=null,activeTab=null,notice='',sheetQuery='',metaChoice='';
+ const pill=(label,action,value,on)=>`<button type="button" class="v542-pill" data-v542="${action}" data-value="${e(value)}" aria-pressed="${!!on}">${e(label)}</button>`;
++const lookup=(x,id)=>x.spellById?.(id)||cat().get(id);
++const authoredPublic=()=> (window.LivingCodexV4?.getRecords()||[]).filter(r=>r.type==='spell'&&r.visibility==='public').map(r=>window.LivingCodexAuthoredSpells.asSpell(r)).filter(Boolean);
+ const levelText=s=>s.level?'Level '+s.level:'Cantrip';
+-function detail(s){if(s?.manual)return `<h3>${e(s.name)} · ${levelText(s)}</h3><p>Primer reference only. Confirm casting time, components, effects and concentration with the DM. Casting here records the resource cost only.</p>`;return s?`<div class="v546-spell-heading"><div><div class="eyebrow">${e(s.source)} · ${e(s.edition)} RULES</div><h2>${e(s.name)}</h2><p>${levelText(s)} · ${e(s.school)}</p></div><span class="v546-level-mark">${s.level||'C'}</span></div><div class="v542-stat">${[['Casting time',s.castingTime],['Range',s.range],['Duration',s.duration],['Components',s.components?.join(', ')]].map(([k,v])=>`<div><small>${k}</small><strong>${e(v||'Not listed')}</strong></div>`).join('')}</div><div class="v542-chips v546-flags"><span>Ritual: ${s.ritual?'Yes':'No'}</span><span>Concentration: ${s.concentration?'Yes':'No'}</span></div><section class="v546-spell-section"><h3>${s.oracleSummary?'Play summary':'Spell description'}</h3>${s.oracleSummary?'<p>Use the DM-approved wording for exceptions and edge cases.</p>':''}${s.description?`<div class="v542-description">${e(s.description)}</div>`:`<p class="v542-note">Full rules text is missing from this packaged reference. The source bundle must be completed at build time.</p>`}</section><section class="v546-spell-section"><h3>Available to</h3><div class="v542-chips">${s.classes.map(c=>`<span>${e(c)}</span>`).join('')}</div></section><footer class="v546-spell-ref"><span><b>Reference ID</b> <code>${e(s.id)}</code></span><small>Read-only spell reference · No material inventory tracking</small></footer>`:'<p>No spells match these filters.</p>'}
+-const publicSpells=ed=>ed==='tv5e'?(window.LivingCodexCatalogue?.terravaleSpells||[]).filter(s=>s.visibility!=='private').concat(cat().oracleReferences()).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name)):cat().list(ed);
+-function listPart(){const f=filter,rows=publicSpells(f.edition).filter(s=>(!f.q||[s.name,s.description||'',s.school,...s.classes].join(' ').toLowerCase().includes(f.q.toLowerCase()))&&(f.level==='all'||s.level===+f.level)&&(!f.school||s.school===f.school)&&(!f.className||s.classes.includes(f.className))&&(!f.ritual||s.ritual)&&(!f.concentration||s.concentration));const selected=rows.find(s=>s.id===f.id)||rows[0];return `<div class="v542-results panel"><header><strong>${rows.length} spells</strong><small>Level · A–Z</small></header><div class="v542-scroll">${rows.map(s=>`<button data-v542="spell" data-value="${e(s.id)}" aria-current="${s.id===selected?.id}"><div><strong>${e(s.name)}</strong><small>${levelText(s)} · ${e(s.school)}</small></div><span class="v546-list-mark">${s.level||'C'}</span></button>`).join('')||(f.edition==='tv5e'?'<p>No matching Tv5e spells. Try clearing your filters.</p>':'<p>No matches.</p>')}</div></div><article class="panel v542-detail">${detail(selected)}</article>`}
+-function library(){return `<div class="v542-library"><div class="page-intro"><div><div class="eyebrow">TERRAVALE · PUBLIC REFERENCE LIBRARY</div><h1>Spell Library</h1><p>Browse fifth-edition spells by level, class and school. Edition-specific descriptions and casting details are stored as project reference data.</p></div><a class="btn ghost" href="#/public-codex">Back to Public Codex</a></div><div class="v542-editions">${['2014','2024','tv5e'].map(ed=>`<button class="v542-pill v546-edition" data-v542="edition" data-value="${ed}" aria-pressed="${filter.edition===ed}"><strong>${ed==='tv5e'?'Terravale · Tv5e':'5e · '+ed}</strong><small>${ed==='2014'?'SRD 5.1':ed==='2024'?'SRD 5.2.1':'Terravale & Oracle summaries'} · ${publicSpells(ed).length} spells</small></button>`).join('')}</div><section class="panel v542-filter"><div class="v542-head"><div><h2>Find a spell</h2></div>${pill('Clear filters','clear','',false)}</div><div class="v542-fields"><label>Search spells<input id="v542-search" type="search" value="${e(filter.q)}" placeholder="Search names or spell effects"></label><label>School<select data-v542-filter="school"><option value="">All schools</option>${cat().schools.map(x=>`<option ${filter.school===x?'selected':''}>${x}</option>`).join('')}</select></label><label>Class<select data-v542-filter="className"><option value="">All classes</option>${cat().classes.concat(filter.edition==="tv5e"?["Oracle of the Two Waters"]:[]).map(x=>`<option ${filter.className===x?'selected':''}>${x}</option>`).join('')}</select></label></div><div class="v542-pills">${['all',0,1,2,3,4,5,6,7,8,9].map(n=>pill(n==='all'?'All':n===0?'C':n,'level',n,String(n)===filter.level)).join('')}<span class="v546-filter-spacer"></span>${pill('✧ Ritual','ritual','',filter.ritual)}${pill('◈ Concentration','concentration','',filter.concentration)}</div></section><div id="v542-workspace" class="v542-workspace">${listPart()}</div><footer class="v542-note">Includes indexed material from Wizards of the Coast LLC System Reference Document 5.1 and 5.2.1, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Organised and converted to a searchable format. 2014 transcription: 5e-bits/5e-database; 2024 transcription: downfallx/dnd-5e-srd-markdown.</footer></div>`}
++function detail(s){if(s?.manual)return `<h3>${e(s.name)} · ${levelText(s)}</h3><p>Primer reference only. Confirm casting time, components, effects and concentration with the DM. Casting here records the resource cost only.</p>`;return s?`<div class="v546-spell-heading"><div><div class="eyebrow">${e(s.source)} · ${e(s.edition)} RULES</div><h2>${e(s.name)}</h2><p>${levelText(s)} · ${e(s.school)}</p></div><span class="v546-level-mark">${s.level||'C'}</span></div><div class="v542-stat">${[['Casting time',s.castingTime],['Range',s.range],['Duration',s.duration],['Components',s.components?.join(', ')],...(s.materials?[['Materials',s.materials]]:[])].map(([k,v])=>`<div><small>${k}</small><strong>${e(v||'Not listed')}</strong></div>`).join('')}</div><div class="v542-chips v546-flags"><span>Ritual: ${s.ritual?'Yes':'No'}</span><span>Concentration: ${s.concentration?'Yes':'No'}</span></div><section class="v546-spell-section"><h3>${s.oracleSummary?'Play summary':'Spell description'}</h3>${s.oracleSummary?'<p>Use the DM-approved wording for exceptions and edge cases.</p>':''}${s.description?`<div class="v542-description">${e(s.description)}</div>`:`<p class="v542-note">Full rules text is missing from this packaged reference. The source bundle must be completed at build time.</p>`}</section><section class="v546-spell-section"><h3>Available to</h3><div class="v542-chips">${s.classes.map(c=>`<span>${e(c)}</span>`).join('')}</div></section><footer class="v546-spell-ref"><span><b>Reference ID</b> <code>${e(s.id)}</code></span><small>Read-only spell reference · No material inventory tracking</small></footer>`:'<p>No spells match these filters.</p>'}
++const publicSpells=ed=>ed==='authored'?authoredPublic().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name)):ed==='tv5e'?(window.LivingCodexCatalogue?.terravaleSpells||[]).filter(s=>s.visibility!=='private').concat(cat().oracleReferences()).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name)):cat().list(ed);
++function listPart(){const f=filter,rows=publicSpells(f.edition).filter(s=>(!f.q||[s.name,s.description||'',s.school,...s.classes].join(' ').toLowerCase().includes(f.q.toLowerCase()))&&(f.level==='all'||s.level===+f.level)&&(!f.school||s.school===f.school)&&(!f.className||s.classes.includes(f.className))&&(!f.ritual||s.ritual)&&(!f.concentration||s.concentration));const selected=rows.find(s=>s.id===f.id)||rows[0];return `<div class="v542-results panel"><header><strong>${rows.length} spells</strong><small>Level · A–Z</small></header><div class="v542-scroll">${rows.map(s=>`<button data-v542="spell" data-value="${e(s.id)}" aria-current="${s.id===selected?.id}"><div><strong>${e(s.name)}</strong><small>${levelText(s)} · ${e(s.school)}</small></div><span class="v546-list-mark">${s.level||'C'}</span></button>`).join('')||(f.edition==='tv5e'?'<p>No matching Tv5e spells. Try clearing your filters.</p>':'<p>No matches.</p>')}</div></div><article class="panel v542-detail">${detail(selected)}${selected?.authored?`<a class="btn ghost" href="#/public-codex/spell/${encodeURIComponent(selected.content_id)}">Open authored spell & campaign actions</a>`:''}</article>`}
++function library(){return `<div class="v542-library"><div class="page-intro"><div><div class="eyebrow">PUBLIC SPELL LIBRARY</div><h1>Spell Library</h1><p>Browse ruleset references and published creator spells by level, class and school.</p></div><a class="btn ghost" href="#/public-codex">Back to Public Codex</a></div><div class="v542-editions">${['2014','2024','tv5e','authored'].map(ed=>`<button class="v542-pill v546-edition" data-v542="edition" data-value="${ed}" aria-pressed="${filter.edition===ed}"><strong>${ed==='authored'?'Authored spells':ed==='tv5e'?'Terravale · Tv5e':'5e · '+ed}</strong><small>${ed==='2014'?'SRD 5.1':ed==='2024'?'SRD 5.2.1':ed==='authored'?'Published creator spells':'Terravale & Oracle summaries'} · ${publicSpells(ed).length} spells</small></button>`).join('')}</div><section class="panel v542-filter"><div class="v542-head"><div><h2>Find a spell</h2></div>${pill('Clear filters','clear','',false)}</div><div class="v542-fields"><label>Search spells<input id="v542-search" type="search" value="${e(filter.q)}" placeholder="Search names or spell effects"></label><label>School<select data-v542-filter="school"><option value="">All schools</option>${(filter.edition==='authored'?window.LivingCodexAuthoredSpells.schools:cat().schools).map(x=>`<option ${filter.school===x?'selected':''}>${x}</option>`).join('')}</select></label><label>Class<select data-v542-filter="className"><option value="">All classes</option>${(filter.edition==="authored"?[...new Set(authoredPublic().flatMap(s=>s.classes))].sort():cat().classes.concat(filter.edition==="tv5e"?["Oracle of the Two Waters"]:[])).map(x=>`<option ${filter.className===x?'selected':''}>${x}</option>`).join('')}</select></label></div><div class="v542-pills">${['all',0,1,2,3,4,5,6,7,8,9].map(n=>pill(n==='all'?'All':n===0?'C':n,'level',n,String(n)===filter.level)).join('')}<span class="v546-filter-spacer"></span>${pill('✧ Ritual','ritual','',filter.ritual)}${pill('◈ Concentration','concentration','',filter.concentration)}</div></section><div id="v542-workspace" class="v542-workspace">${listPart()}</div><footer class="v542-note">Includes indexed material from Wizards of the Coast LLC System Reference Document 5.1 and 5.2.1, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Organised and converted to a searchable format. 2014 transcription: 5e-bits/5e-database; 2024 transcription: downfallx/dnd-5e-srd-markdown.</footer></div>`}
+ function refreshList(){const w=document.getElementById('v542-workspace');if(w)w.innerHTML=listPart()}
+ function sorceryPanel(x,canEdit){if(!x.sorcery)return '';const selected=x.metamagic.some(o=>o.id===metaChoice)?metaChoice:'';metaChoice=selected;return `<section class="panel v542-filter"><h3>Metamagic</h3><p>${x.sorcery.current} / ${x.sorcery.max} Sorcery Points · separate from casting points or slots</p><div class="v542-pills">${canEdit?pill('No Metamagic','meta','',!selected)+x.metamagic.map(o=>pill(o.name+' · '+(o.id==='twinned-spell'&&x.edition==='2014'?'varies':eng().metaCost(x,o.id,1))+' Sorcery Points','meta',o.id,selected===o.id)).join(''):''}</div><p class="v542-note">Choose one option for your next cast. The cost is spent with the cast. Confirm targeting, timing and eligibility at the table. Additional compatible Metamagic and flexible casting are not automated here. Choose available Metamagic on the class sheet.</p></section>`;}
+-function arcanumPanel(x,canEdit){if(!x.arcanum.length)return '';return `<section class="panel v542-filter"><h3>Mystic Arcanum</h3><p>One chosen spell per unlocked level, once per Long Rest. No Pact Magic slot is spent.</p>${x.arcanum.map(a=>`<article class="v542-sheet-row"><strong>Level ${a.level} · ${a.pool.current}/${a.pool.max}</strong>${a.selected?`<details><summary>${e(cat().get(a.selected).name)}</summary>${detail(cat().get(a.selected))}</details>${canEdit?`<button data-v542="arcanum-cast" data-level="${a.level}" ${a.pool.current<1?'disabled':''}>Cast Arcanum</button>`:''}`:canEdit?`<select aria-label="Choose level ${a.level} Arcanum" data-arcanum-level="${a.level}"><option value="">Choose a spell…</option>${a.options.map(s=>`<option value="${e(s.id)}">${e(s.name)}</option>`).join('')}</select><button data-v542="arcanum-choose" data-level="${a.level}">Confirm choice</button>`:'<p>Not selected</p>'}</article>`).join('')}</section>`;}
++function arcanumPanel(x,canEdit){if(!x.arcanum.length)return '';return `<section class="panel v542-filter"><h3>Mystic Arcanum</h3><p>One chosen spell per unlocked level, once per Long Rest. No Pact Magic slot is spent.</p>${x.arcanum.map(a=>`<article class="v542-sheet-row"><strong>Level ${a.level} · ${a.pool.current}/${a.pool.max}</strong>${a.selected?`<details><summary>${e(lookup(x,a.selected).name)}</summary>${detail(lookup(x,a.selected))}</details>${canEdit?`<button data-v542="arcanum-cast" data-level="${a.level}" ${a.pool.current<1?'disabled':''}>Cast Arcanum</button>`:''}`:canEdit?`<select aria-label="Choose level ${a.level} Arcanum" data-arcanum-level="${a.level}"><option value="">Choose a spell…</option>${a.options.map(s=>`<option value="${e(s.id)}">${e(s.name)}</option>`).join('')}</select><button data-v542="arcanum-choose" data-level="${a.level}">Confirm choice</button>`:'<p>Not selected</p>'}</article>`).join('')}</section>`;}
+ function oracleExtras(x,edit,btn){
+  const o=x.oracle,lv=x.lv,d=o.daily,os=eng().omens,w=o.choir==='Warning',repeat=w&&lv>=10;
+  const pick=(label,key,choices)=>edit?`<label>${label} <select data-sign="${key}"><option value="">None</option>${choices.map(k=>`<option value="${k}">${e(os[k].name)}</option>`).join('')}</select></label>`:'';
+@@ -84,10 +86,10 @@
+ function grantControls(x,editable){
+  if(!editable)return '';
+  return x.grantGroups.map(g=>{
+-   const used=new Set([...x.known,...x.always,...x.ritualBook].map(id=>cat().get(id)?.name));
++   const used=new Set([...x.known,...x.always,...x.ritualBook].map(id=>lookup(x,id)?.name));
+    const options=g.options.filter(o=>!used.has(o.name));
+    return `<section class="panel v542-filter"><h3>${e(g.label)} · ${g.ids.length}/${g.count}</h3>
+-     ${g.ids.map(id=>`<button data-v542="grant-remove" data-key="${g.key}" data-value="${e(id)}">Release ${e(cat().get(id).name)}</button>`).join('')}
++     ${g.ids.map(id=>`<button data-v542="grant-remove" data-key="${g.key}" data-value="${e(id)}">Release ${e(lookup(x,id).name)}</button>`).join('')}
+      ${g.ids.length<g.count?`<select aria-label="${e(g.label)}"><option value="">Choose granted spell</option>${options.map(o=>`<option value="${e(o.id)}">${e(o.name)} · ${e(o.edition)}</option>`).join('')}</select><button data-v542="grant-add" data-key="${g.key}">Learn grant</button>`:''}</section>`;
+  }).join('');
+ }
+@@ -101,20 +103,20 @@
+  return ['master1','master2','signature1','signature2'].filter(k=>eng().canDesignate(x,s,k)&&!(k.startsWith('signature')&&x.special[k]&&x.wizardEdition!=='tv5e')).map(k=>{
+   const prev=x.special[k],label=k.startsWith('master')?'Mastery':'Signature '+k.slice(-1);
+   const rule=x.wizardEdition==='tv5e'?'Confirm no costly or consumed components for Mastery and eight hours of study for replacements. Signature uses reset on DM recovery.':x.wizardEdition==='5e2014'?'Mastery requires preparation and eight hours of study to replace. Signature choices are permanent.':'Replace one Mastery choice after a long rest. Signature choices are permanent.';
+-  return `<button data-v542="designate" data-value="${e(s.id)}" data-key="${k}" data-rule="${e(rule)}">${label} · ${prev?'Replace '+e(cat().get(prev).name):'Choose'}</button>`;
++  return `<button data-v542="designate" data-value="${e(s.id)}" data-key="${k}" data-rule="${e(rule)}">${label} · ${prev?'Replace '+e(lookup(x,prev).name):'Choose'}</button>`;
+  }).join('');
+ }
+ function overcastPreview(x,n){
+  const p=eng().stability(x,n);
+  return p?'Spend the remaining '+x.remaining+' SP. Deficit '+p.missing+' SP · DC '+p.dc+' · '+x.ability+' Stability modifier '+(p.bonus>=0?'+':'')+p.bonus+' · +'+p.gain+' Strain even on failure.':'';
+ }
+-function spellbook(c,campaign,canEdit){const x=eng().context(c,campaign,c.character_state||{}),selected=[...x.always,...x.known].map(id=>cat().get(id)).filter(Boolean);const counts=x.known.filter(id=>cat().get(id).level>0&&!x.secretEligible?.(cat().get(id))).length;
++function spellbook(c,campaign,canEdit){const x=eng().context(c,campaign,c.character_state||{}),selected=[...x.always,...x.known].map(id=>lookup(x,id)).filter(Boolean);const counts=x.known.filter(id=>lookup(x,id).level>0&&!x.secretEligible?.(lookup(x,id))).length;
+ const actions=(s)=>{const unprepared=x.wizard&&s.level>0&&!x.castable.includes(s.id);const opts=Array.from({length:x.maxLevel-s.level+1},(_,i)=>s.level+i).filter(n=>s.level!==0||n===0).filter(n=>x.mode==='points'||n===0||x.slots.some(p=>p.spell_level===n));return canEdit?`<div class="v542-pills">${(unprepared?[]:opts).map(n=>`<button type="button" data-v542="${x.mode==='points'&&n>0&&x.remaining<eng().costs[n]?'overcast':'cast'}" data-value="${e(s.id)}" data-level="${n}" data-preview="${e(overcastPreview(x,n))}" ${(metaChoice&&x.sorcery&&eng().metaCost(x,metaChoice,n)>x.sorcery.current)||n>0&&(x.strain>=6||(x.mode==='points'?((x.remaining<eng().costs[n]&&!(x.tv5e&&x.strain<5&&eng().costs[n]-x.remaining<=8))||(n>=6&&x.high.includes(n))):!x.slots.some(p=>p.spell_level===n&&p.current>0)))?'disabled':''}>${n===0?'Cast cantrip':`${x.mode==='points'&&x.remaining<eng().costs[n]?'Overcast':'Cast'} L${n} · ${x.mode==='points'?eng().costs[n]+' SP':'1 slot'}`}${metaChoice&&x.sorcery?' + '+eng().metaCost(x,metaChoice,n)+' Sorcery Points':''}</button>`).join('')}${['srd521:hunter-s-mark','srd51:hunters-mark'].includes(s.id)&&x.always.includes(s.id)&&x.free?`<button data-v542="free" data-value="${e(s.id)}" ${x.free.current<1?'disabled':''}>Favored Enemy · ${x.free.current}/${x.free.max}</button>`:''}${x.freeSpells?.[s.id]?`<button data-v542="free" data-value="${e(s.id)}" data-level="${s.level}" ${x.freeSpells[s.id].current<1?'disabled':''}>${e(x.freeSpells[s.id].name)} · ${x.freeSpells[s.id].current}/${x.freeSpells[s.id].max}</button>`:''}${wizardButtons(x,s)}${x.wizard&&s.level>0&&!x.automatic.includes(s.id)&&!x.always.includes(s.id)?`<button data-v542="${unprepared?'prepare':'unprepare'}" data-value="${e(s.id)}" ${unprepared&&x.limit!=null&&x.prepared.length>=x.limit?'disabled':''}>${unprepared?'Prepare':'Unprepare'}</button>`:''}${x.always.includes(s.id)||Object.values(x.special).includes(s.id)?'':`<button data-v542="remove" data-value="${e(s.id)}">Remove</button>`}</div>`:''};
+-return `<div class="v542-sheet"><section class="panel v542-filter"><div class="eyebrow">CHARACTER SHEET · SPELLBOOK</div><h2>${e(x.name)} · ${x.pact?'Pact Magic':x.mode==='points'?'Spell points':'Spell slots'}</h2>${x.missingGrants?.length?'<p role="status">Resolve these granted choir spells with your DM. The offline catalogue lacks entries for '+e(x.missingGrants.join(', '))+'.</p>':''}<p>${campaign?.ruleset==='tv5e'?(x.reconstructedTV?'Tv5e · Choose an approved spell edition':'Tv5e · 2014 SRD reference baseline'):e(x.edition||'Custom')+' rules'} · Max spell level ${x.maxLevel} · ${counts}${x.learningCap!=null?' / '+x.learningCap:''} ${x.wizard?'learned':x.prepMode} levelled spells${x.wizard?' · '+x.prepared.length+' / '+x.limit+' prepared':''}</p>${x.saveDC!=null?`<div class="v542-chips"><span>${e(x.ability)} casting</span><span>Save DC ${x.saveDC}</span><span>Spell attack ${x.attackBonus>=0?'+':''}${x.attackBonus}</span></div>`:''}${x.pathCasting?.progression_source?`<p class="v55-auto-subtle">${e(x.pathCasting.progression_source)}</p>`:''}${x.provisional?'<p class="v542-note">Tv5e capacities use a provisional 2024 progression baseline until authored class-specific values are verified.</p>':''}${x.mismatched?'<p class="v542-note">Pinned class and campaign edition mismatch: the spell list is locked pending migration.</p>':''}${x.mode==='points'?`<div class="v542-points"><strong>${x.remaining} / ${x.pointMax} SP</strong><progress max="${x.pointMax||1}" value="${x.remaining}"></progress>${campaign?.ruleset==='tv5e'?`<small>Arcane Strain: ${x.strain}/6 · ${['No penalties','−1 Stability','−2 Stability','−3 Stability · 25% reduced max SP','−3 Stability · concentration disadvantage','No overcasting · reduced max SP','No levelled spells · reduced max SP'][x.strain]}</small>`:''}</div>`:`<div class="v542-chips">${x.slots.map(p=>`<span>Level ${p.spell_level}: ${p.current}/${p.max}</span>`).join('')}</div>`}<p>Concentration: ${e(x.concentration==='oracle:pressure'?'Shape the Pressure · '+x.oracle?.pressure:cat().get(x.concentration)?.name||'None')} ${canEdit&&x.concentration?'<button data-v542="end" class="btn ghost small">End concentration</button>':''}</p>${canEdit?'<button data-v542="rest" class="btn ghost small">Long rest · restore casting resources</button>':''}<p role="status">${e(notice)}</p></section>${sorceryPanel(x,canEdit)}${canEdit&&x.ritualIds.length?`<section class="panel v542-filter"><h3>Ritual casting</h3><p>Base level · no slot or points. Add 10 minutes unless marked normal time. Confirm access to any required book or focus. Starting a ritual ends current concentration.</p><select aria-label="Ritual spell">${x.ritualIds.map(id=>`<option value="${e(id)}">${e(cat().get(id).name)} · ${e(cat().get(id).edition)}${x.fastRituals.includes(id)?' · normal time':''}</option>`).join('')}</select><button data-v542="ritual-cast" ${x.strain>=6?'disabled':''}>Complete ritual</button></section>`:''}${x.name==='Oracle of the Two Waters'?'<p class="v542-note">Search by spell or altar · Tyrian, Kalman or Confluence. Choir spells are always prepared and cost no preparation picks. '+(x.lv>=9?'Ritual Voice allows unprepared rituals with an appropriate focus.':'Prepare a ritual before using it.')+'</p>':''}${oraclePanel(x,canEdit)}${extraControls(x,canEdit,c.character_state?.focus_queue||[])}${grantControls(x,canEdit)}${arcanumPanel(x,canEdit)}<section class="panel v542-filter"><h3>${x.wizard?'Learned spellbook':x.prepMode==='known'?'Known spells':'Selected / prepared spells'}</h3>${selected.map(s=>`<article class="v542-sheet-row"><details><summary><strong>${e(s.name)}</strong>${x.liturgies[s.id]?' · '+e(x.liturgies[s.id]):''}${x.liturgies[s.id]&&x.always.includes(s.id)?' · Choir':''} · ${s.level?'Level '+s.level:'Cantrip'} ${x.automatic.includes(s.id)?' · Always prepared':x.always.includes(s.id)?(x.prepMode==='known'?' · Always known':' · Always prepared'):x.wizard&&s.level>0?(x.prepared.includes(s.id)?' · Prepared':' · Not prepared'):''}</summary>${detail(s)}</details>${actions(s)}</article>`).join('')||'<p>No spells selected. Choose from your eligible class list below.</p>'}</section>${canEdit?`<section class="panel v542-filter"><h3>Choose spells</h3><p>Only spells in the campaign edition, class list and unlocked levels are available. ${x.wizard?'Learn spells first, then prepare them separately. Extra spells copied from scrolls and preparation timing are not automated.':'Special grants and preparation timing remain table-managed.'}</p><input type="search" id="v542-sheet-search" placeholder="Search eligible spells…" value="${e(sheetQuery)}"><div id="v542-sheet-options" class="v542-scroll">${options(x)}</div></section>`:''}</div>`}
+-function options(x){return x.eligible.filter(s=>!x.known.includes(s.id)&&!x.always.includes(s.id)&&(!x.reconstructedTV||!x.always.some(id=>cat().get(id)?.name===s.name))&&(s.name+' '+(x.liturgies[s.id]||'')).toLowerCase().includes(sheetQuery.toLowerCase())).map(s=>`<div class="v542-option"><span><strong>${e(s.name)}</strong><small>${x.liturgies[s.id]?e(x.liturgies[s.id])+' · ':''}${s.level?'Level '+s.level:'Cantrip'} · ${e(s.school)} · ${e(s.edition)}${x.secretEligible?.(s)?' · Magical Secret':''}</small></span><button data-v542="add" data-value="${e(s.id)}" ${s.level===0&&x.cantrips!=null&&x.known.filter(k=>cat().get(k).level===0).length>=x.cantrips||s.level>0&&(x.secretEligible?.(s)?x.known.filter(k=>x.secretEligible(cat().get(k))).length>=x.secretCap:x.learningCap!=null&&x.known.filter(k=>cat().get(k).level>0&&!x.secretEligible?.(cat().get(k))).length>=x.learningCap)?'disabled':''}>Select</button></div>`).join('')||'<p>No additional eligible spells.</p>'}
+-async function mount(c,campaign,canEdit){const root=document.getElementById('pageRoot'),tabs=root?.querySelector('.sheet20-tabs'),host=root?.querySelector('.sheet20-content');if(!tabs||!host)return false;const x=eng().context(c,campaign,c.character_state||{});if(!x.maxLevel)return false;const id=c.id;if(activeCharacter!==id){activeCharacter=id;activeTab=null;sheetQuery='';notice='';metaChoice=''};let tab=tabs.querySelector('[data-v542="tab"]');if(!tab){tab=document.createElement('button');tab.type='button';tab.setAttribute('role','tab');tab.dataset.v542='tab';tab.textContent='Spellbook';tabs.append(tab)}tab.setAttribute('aria-selected',String(activeTab===id));tab.classList.toggle('active',activeTab===id);if(activeTab!==id)return false;for(const b of tabs.querySelectorAll('button:not([data-v542="tab"])')){b.classList.remove('active');b.setAttribute('aria-selected','false')}host.innerHTML=spellbook(c,campaign,canEdit);return true}
++return `<div class="v542-sheet"><section class="panel v542-filter"><div class="eyebrow">CHARACTER SHEET · SPELLBOOK</div><h2>${e(x.name)} · ${x.pact?'Pact Magic':x.mode==='points'?'Spell points':'Spell slots'}</h2>${x.missingGrants?.length?'<p role="status">Resolve these granted choir spells with your DM. The offline catalogue lacks entries for '+e(x.missingGrants.join(', '))+'.</p>':''}<p>${campaign?.ruleset==='tv5e'?(x.reconstructedTV?'Tv5e · Choose an approved spell edition':'Tv5e · 2014 SRD reference baseline'):e(x.edition||'Custom')+' rules'} · Max spell level ${x.maxLevel} · ${counts}${x.learningCap!=null?' / '+x.learningCap:''} ${x.wizard?'learned':x.prepMode} levelled spells${x.wizard?' · '+x.prepared.length+' / '+x.limit+' prepared':''}</p>${x.saveDC!=null?`<div class="v542-chips"><span>${e(x.ability)} casting</span><span>Save DC ${x.saveDC}</span><span>Spell attack ${x.attackBonus>=0?'+':''}${x.attackBonus}</span></div>`:''}${x.pathCasting?.progression_source?`<p class="v55-auto-subtle">${e(x.pathCasting.progression_source)}</p>`:''}${x.provisional?'<p class="v542-note">Tv5e capacities use a provisional 2024 progression baseline until authored class-specific values are verified.</p>':''}${x.mismatched?'<p class="v542-note">Pinned class and campaign edition mismatch: the spell list is locked pending migration.</p>':''}${x.mode==='points'?`<div class="v542-points"><strong>${x.remaining} / ${x.pointMax} SP</strong><progress max="${x.pointMax||1}" value="${x.remaining}"></progress>${campaign?.ruleset==='tv5e'?`<small>Arcane Strain: ${x.strain}/6 · ${['No penalties','−1 Stability','−2 Stability','−3 Stability · 25% reduced max SP','−3 Stability · concentration disadvantage','No overcasting · reduced max SP','No levelled spells · reduced max SP'][x.strain]}</small>`:''}</div>`:`<div class="v542-chips">${x.slots.map(p=>`<span>Level ${p.spell_level}: ${p.current}/${p.max}</span>`).join('')}</div>`}<p>Concentration: ${e(x.concentration==='oracle:pressure'?'Shape the Pressure · '+x.oracle?.pressure:lookup(x,x.concentration)?.name||'None')} ${canEdit&&x.concentration?'<button data-v542="end" class="btn ghost small">End concentration</button>':''}</p>${canEdit?'<button data-v542="rest" class="btn ghost small">Long rest · restore casting resources</button>':''}<p role="status">${e(notice)}</p></section>${sorceryPanel(x,canEdit)}${canEdit&&x.ritualIds.length?`<section class="panel v542-filter"><h3>Ritual casting</h3><p>Base level · no slot or points. Add 10 minutes unless marked normal time. Confirm access to any required book or focus. Starting a ritual ends current concentration.</p><select aria-label="Ritual spell">${x.ritualIds.map(id=>`<option value="${e(id)}">${e(lookup(x,id).name)} · ${e(lookup(x,id).edition)}${x.fastRituals.includes(id)?' · normal time':''}</option>`).join('')}</select><button data-v542="ritual-cast" ${x.strain>=6?'disabled':''}>Complete ritual</button></section>`:''}${x.name==='Oracle of the Two Waters'?'<p class="v542-note">Search by spell or altar · Tyrian, Kalman or Confluence. Choir spells are always prepared and cost no preparation picks. '+(x.lv>=9?'Ritual Voice allows unprepared rituals with an appropriate focus.':'Prepare a ritual before using it.')+'</p>':''}${oraclePanel(x,canEdit)}${extraControls(x,canEdit,c.character_state?.focus_queue||[])}${grantControls(x,canEdit)}${arcanumPanel(x,canEdit)}<section class="panel v542-filter"><h3>${x.wizard?'Learned spellbook':x.prepMode==='known'?'Known spells':'Selected / prepared spells'}</h3>${selected.map(s=>`<article class="v542-sheet-row"><details><summary><strong>${e(s.name)}</strong>${x.liturgies[s.id]?' · '+e(x.liturgies[s.id]):''}${x.liturgies[s.id]&&x.always.includes(s.id)?' · Choir':''} · ${s.level?'Level '+s.level:'Cantrip'} ${x.automatic.includes(s.id)?' · Always prepared':x.always.includes(s.id)?(x.prepMode==='known'?' · Always known':' · Always prepared'):x.wizard&&s.level>0?(x.prepared.includes(s.id)?' · Prepared':' · Not prepared'):''}</summary>${detail(s)}</details>${actions(s)}</article>`).join('')||'<p>No spells selected. Choose from your eligible class list below.</p>'}</section>${canEdit?`<section class="panel v542-filter"><h3>Choose spells</h3><p>Only spells in the campaign edition, class list and unlocked levels are available. ${x.wizard?'Learn spells first, then prepare them separately. Extra spells copied from scrolls and preparation timing are not automated.':'Special grants and preparation timing remain table-managed.'}</p><input type="search" id="v542-sheet-search" placeholder="Search eligible spells…" value="${e(sheetQuery)}"><div id="v542-sheet-options" class="v542-scroll">${options(x)}</div></section>`:''}</div>`}
++function options(x){return x.eligible.filter(s=>!x.known.includes(s.id)&&!x.always.includes(s.id)&&(!x.reconstructedTV||!x.always.some(id=>lookup(x,id)?.name===s.name))&&(s.name+' '+(x.liturgies[s.id]||'')).toLowerCase().includes(sheetQuery.toLowerCase())).map(s=>`<div class="v542-option"><span><strong>${e(s.name)}</strong><small>${x.liturgies[s.id]?e(x.liturgies[s.id])+' · ':''}${s.level?'Level '+s.level:'Cantrip'} · ${e(s.school)} · ${e(s.edition)}${x.secretEligible?.(s)?' · Magical Secret':''}</small></span><button data-v542="add" data-value="${e(s.id)}" ${s.level===0&&x.cantrips!=null&&x.known.filter(k=>lookup(x,k).level===0).length>=x.cantrips||s.level>0&&(x.secretEligible?.(s)?x.known.filter(k=>x.secretEligible(lookup(x,k))).length>=x.secretCap:x.learningCap!=null&&x.known.filter(k=>lookup(x,k).level>0&&!x.secretEligible?.(lookup(x,k))).length>=x.learningCap)?'disabled':''}>Select</button></div>`).join('')||'<p>No additional eligible spells.</p>'}
++async function mount(c,campaign,canEdit){const root=document.getElementById('pageRoot'),tabs=root?.querySelector('.sheet20-tabs'),host=root?.querySelector('.sheet20-content');if(!tabs||!host)return false;const x=eng().context(c,campaign,c.character_state||{});if(!x.maxLevel&&!x.eligible.length)return false;const id=c.id;if(activeCharacter!==id){activeCharacter=id;activeTab=null;sheetQuery='';notice='';metaChoice=''};let tab=tabs.querySelector('[data-v542="tab"]');if(!tab){tab=document.createElement('button');tab.type='button';tab.setAttribute('role','tab');tab.dataset.v542='tab';tab.textContent='Spellbook';tabs.append(tab)}tab.setAttribute('aria-selected',String(activeTab===id));tab.classList.toggle('active',activeTab===id);if(activeTab!==id)return false;for(const b of tabs.querySelectorAll('button:not([data-v542="tab"])')){b.classList.remove('active');b.setAttribute('aria-selected','false')}host.innerHTML=spellbook(c,campaign,canEdit);return true}
+ async function rerender(){if(typeof route==='function'&&/^\/characters\//.test(route()))await window.LivingCodexNativeAutomation.mount(route())}
+-document.addEventListener('click',async ev=>{const b=ev.target.closest?.('[data-v542]');if(!b){if(ev.target.closest?.('.sheet20-tabs button'))activeTab=null;return}const a=b.dataset.v542,v=b.dataset.value;ev.preventDefault();ev.stopImmediatePropagation();if(a==='meta'){metaChoice=v||'';await rerender();return}if(a==='tab'){activeTab=activeCharacter;await rerender();return}if(['edition','clear','level','spell','ritual','concentration'].includes(a)){if(a==='edition'){filter.edition=v;filter.id='';if(v!=='tv5e'&&filter.className==='Oracle of the Two Waters')filter.className=''}else if(a==='clear'){filter={edition:filter.edition,q:'',level:'all',school:'',className:'',ritual:false,concentration:false,id:''}}else if(a==='spell')filter.id=v;else if(a==='level')filter.level=v;else filter[a]=!filter[a];if(a==='spell')refreshList();else if(typeof renderPage==='function')renderPage(false);return}
++document.addEventListener('click',async ev=>{const b=ev.target.closest?.('[data-v542]');if(!b){if(ev.target.closest?.('.sheet20-tabs button'))activeTab=null;return}const a=b.dataset.v542,v=b.dataset.value;ev.preventDefault();ev.stopImmediatePropagation();if(a==='meta'){metaChoice=v||'';await rerender();return}if(a==='tab'){activeTab=activeCharacter;await rerender();return}if(['edition','clear','level','spell','ritual','concentration'].includes(a)){if(a==='edition'){filter.edition=v;filter.id='';filter.className='';filter.school=''}else if(a==='clear'){filter={edition:filter.edition,q:'',level:'all',school:'',className:'',ritual:false,concentration:false,id:''}}else if(a==='spell')filter.id=v;else if(a==='level')filter.level=v;else filter[a]=!filter[a];if(a==='spell')refreshList();else if(typeof renderPage==='function')renderPage(false);return}
+ if(!activeCharacter)return;b.disabled=true;let args={target_character:activeCharacter,spell_id:v},rpc='living_codex_spellbook_select';if(a==='oracle'){
+  rpc='living_codex_oracle';args.action=b.dataset.key;args.choice_key=args.action==='borrow'?v:Number(v);
+  const read=(root,key)=>{const v=root?.querySelector('[data-sign="'+key+'"]')?.value;return v?Number(v):null};
+--- a/js/core/spellcasting.js
++++ b/js/core/spellcasting.js
+@@ -379,9 +379,14 @@
+ 
+ function context(c,campaign,state={}){
+  const b=c.approved_build||{},d=b.class_snapshot||{},lv=Math.max(1,Math.min(20,+b.level||1)),name=b.class||d.name;
++ const campaignId=c.campaign_id||campaign?.id;
++ const records=campaign?.id===campaignId?(campaign?.spell_records??window.LivingCodexV4?.campaignSpells?.(campaignId)??[]):[];
++ const authored=window.LivingCodexAuthoredSpells?.campaignSpells(records,campaign)||[];
++ const pinned=records.filter(r=>r.campaign_id===campaignId&&r.type==='spell').map(r=>window.LivingCodexAuthoredSpells?.asSpell(r,true)).filter(Boolean);
++ const spellById=id=>pinned.find(s=>s.id===id)||window.LivingCodexSpellCatalogue.get(id);
+  const proj=window.LivingCodexClassProgression,mods=proj.abilityModifiers(c),pools=proj.reconcileResources(state.class_resources||[],d,lv,mods,b.selected_class_path?.id);
+- const path=(d.paths||[]).find(p=>p.id===b.selected_class_path?.id&&lv>=Number(p.unlock_level||1));const pathCasting=path?.spellcasting?.enabled?path.spellcasting:null;const magic=pathCasting?.spell_list?pathCasting:d.spellcasting||{};const spellList=pathCasting?.spell_list||name;
+- const progress=d.spellcasting?.progression;const pact=progress==='pact'||name==='Warlock';let slots=pools.filter(p=>p.kind==='spell-slot'&&p.spell_level>0), provisional=false;
++ const path=(d.paths||[]).find(p=>p.id===b.selected_class_path?.id&&lv>=Number(p.unlock_level||1));const pathCasting=path?.spellcasting?.enabled?path.spellcasting:null;const magic=pathCasting?.spell_list||pathCasting?.authored===true?pathCasting:d.spellcasting||{};const spellList=magic.spell_list||name;
++ const progress=d.spellcasting?.progression;const pact=progress==='pact'||magic.authored!==true&&name==='Warlock';let slots=pools.filter(p=>p.kind==='spell-slot'&&p.spell_level>0), provisional=false;
+  // Tv5e published chassis has full/half/pact tags but not verified capacities. Apply the agreed pool progression to full and half casters; expose the provisional baseline.
+  if(!slots.length&&campaign?.ruleset==='tv5e'&&['full','half','pact'].includes(progress)){
+   const raw=window.LivingCodexSRDClassMechanics?.classData('5e2024',name);
+@@ -397,6 +402,7 @@
+  const blessed=name==='Paladin'&&campaign?.ruleset==='5e2024'&&lv>=2&&(b.class_choices?.['fighting-style']||[]).includes('blessed-warrior');
+  const baseCantrips={Bard:[2,3,4],Cleric:[3,4,5],Druid:[2,3,4],Sorcerer:[4,5,6],Warlock:[2,3,4],Wizard:[3,4,5]};
+  let cantrips=pathCasting?.spell_list?Number(pathCasting.cantrips||0):(druidic||blessed)?2:metrics.cantrips??(baseCantrips[name]?.[lv>=10?2:lv>=4?1:0]??0);
++ if(magic.authored===true)cantrips=Number(magic.cantrips||0);
+  const reconstructedTV=d.reconstructed_reference_edition==='tv5e'&&campaign?.ruleset==='tv5e';
+  const selectedChoice=(group,option)=>(b.class_choices?.[group]||[]).includes(option);
+  if(d.reconstructed_reference_edition&&((name==='Cleric'&&selectedChoice('divine-order','thaumaturge'))||(name==='Druid'&&selectedChoice('primal-order','magician'))))cantrips++;
+@@ -406,6 +412,7 @@
+  if(limit==null&&ed==='2014'&&['Cleric','Druid','Wizard','Paladin'].includes(name)&&maxLevel)limit=Math.max(1,(name==='Paladin'?Math.floor(lv/2):lv)+(mods[String(d.spellcasting?.ability||'').toUpperCase()]??0));
+  if(reconstructedTV&&['Cleric','Druid'].includes(name))limit=Math.max(1,lv+(mods.WIS??0));
+  if(d.paladin_reference_edition==='tv5e'&&maxLevel)limit=Math.max(1,Math.ceil(lv/2)+(mods.CHA??0));
++ if(magic.authored===true)limit=Number(magic.known_limit||0);
+  if(d.oracle){limit=Math.max(1,lv+(mods.WIS??0));cantrips=Number(metrics.Cantrips)}
+  const always=name==='Ranger'&&maxLevel?(campaign?.ruleset==='5e2024'?['srd521:hunter-s-mark']:campaign?.ruleset==='tv5e'&&pools.some(p=>p.id==='tv5e:ranger:favored_enemy')?['srd51:hunters-mark']:[]):[];
+  const slug=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
+@@ -422,7 +429,7 @@
+      const ids=[],saved=state.warlock_grants?.[key];
+      for(const id of Array.isArray(saved)?saved:[]){
+        const spell=options.find(o=>o.id===id);
+-       if(spell&&ids.length<count&&!ids.some(k=>window.LivingCodexSpellCatalogue.get(k).name===spell.name)){
++       if(spell&&ids.length<count&&!ids.some(k=>spellById(k).name===spell.name)){
+          ids.push(id);(ritualOnly?ritualBook:always).push(id);
+        }
+      }
+@@ -443,7 +450,7 @@
+      const ids=[];
+      for(const id of state.warlock_grants?.[key]||[]){
+        const s=options.find(o=>o.id===id);
+-       if(s&&ids.length<count&&!always.some(k=>window.LivingCodexSpellCatalogue.get(k)?.name===s.name)){ids.push(id);always.push(id)}
++       if(s&&ids.length<count&&!always.some(k=>spellById(k)?.name===s.name)){ids.push(id);always.push(id)}
+      }
+      grantGroups.push({key,label,count,options,ids});
+    }
+@@ -461,7 +468,7 @@
+      const saved=Array.isArray(state.warlock_grants?.[key])?state.warlock_grants[key]:[],ids=[];
+      for(const id of saved){
+        const s=options.find(o=>o.id===id);
+-       if(s&&ids.length<count&&!always.some(k=>window.LivingCodexSpellCatalogue.get(k)?.name===s.name)){ids.push(id);always.push(id)}
++       if(s&&ids.length<count&&!always.some(k=>spellById(k)?.name===s.name)){ids.push(id);always.push(id)}
+      }
+      grantGroups.push({key,label,count,options,ids});
+    };
+@@ -474,13 +481,13 @@
+  }
+  const freeSpells={};
+  if(d.paladin_reference_edition&&name==='Paladin'){
+-  const grant=(id,suffix)=>{const pool=pools.find(p=>p.id.endsWith(':'+suffix));if(pool&&window.LivingCodexSpellCatalogue.get(id)){always.push(id);freeSpells[id]=pool;}};
++  const grant=(id,suffix)=>{const pool=pools.find(p=>p.id.endsWith(':'+suffix));if(pool&&spellById(id)){always.push(id);freeSpells[id]=pool;}};
+   if(campaign?.ruleset==='5e2024'&&d.paladin_reference_edition==='5e2024'){grant('srd521:divine-smite','paladins_smite');grant('srd521:find-steed','faithful_steed');}
+   if(campaign?.ruleset==='tv5e'&&d.paladin_reference_edition==='tv5e')grant('srd51:find-steed','faithful_steed');
+  }
+  const grantIds=!mismatched&&['SRD 5.1','SRD 5.2.1'].includes(d.mechanics_source)&&campaign?.ruleset!=='tv5e'?subclassGrants(d,b,ed,lv,name):[];
+  const expanded=ed==='2014'&&name==='Warlock'?grantIds:[];
+- always.push(...grantIds.filter(id=>!expanded.includes(id)));if(pathCasting?.always_known&&ed)always.push(...pathCasting.always_known.filter(id=>window.LivingCodexSpellCatalogue.get(id)?.edition===ed));
++ always.push(...grantIds.filter(id=>!expanded.includes(id)));if(pathCasting?.always_known&&ed)always.push(...pathCasting.always_known.filter(id=>spellById(id)?.edition===ed));
+  const arcanumPools=pools.filter(p=>/:mystic_arcanum_[6789]$/.test(p.id));
+  const arcanum=(!mismatched&&ed&&name==='Warlock'&&(campaign?.ruleset!=='tv5e'||reconstructedTV))?arcanumPools.map(p=>{const level=+p.id.slice(-1),options=window.LivingCodexSpellCatalogue.list(reconstructedTV?undefined:ed).filter(s=>s.level===level&&s.classes.includes('Warlock'));return {level,pool:p,options,selected:options.some(s=>s.id===state.spell_arcanum?.[level])?state.spell_arcanum[level]:null};}):[];
+  const sorcery=!mismatched&&name==='Sorcerer'&&(campaign?.ruleset!=='tv5e'||reconstructedTV)?pools.find(p=>p.id.endsWith(':sorcery_points')):null;
+@@ -490,13 +497,16 @@
+  const wizard=(isSRD||reconstructedTV)&&name==='Wizard';
+  const secretCap=name==='Bard'&&reconstructedTV?(lv>=18?6:lv>=14?4:lv>=10?2:0)+(path?.name==='College of Lore'&&lv>=6?2:0):0;
+  const learningCap=wizard?6+2*(lv-1):limit;
+- const prepMode=pathCasting?.preparation==='known'?'known':wizard?'spellbook':ed==='2014'&&['Bard','Ranger','Sorcerer','Warlock'].includes(name)?'known':limit==null?'selected':'prepared';
++ const prepMode=magic.authored===true?'known':pathCasting?.preparation==='known'?'known':wizard?'spellbook':ed==='2014'&&['Bard','Ranger','Sorcerer','Warlock'].includes(name)?'known':limit==null?'selected':'prepared';
+  const ability=String(magic.ability||'').toUpperCase(),abilityMod=mods[ability]??null,prof=2+Math.floor((lv-1)/4);
+  const spellCandidates=window.LivingCodexSpellCatalogue.list(reconstructedTV||d.oracle?undefined:ed).concat(oracleRefs);
+- const secretEligible=s=>secretCap>0&&s.level>0&&!s.classes.includes(spellList);
++ const secretEligible=s=>!s.authored&&secretCap>0&&s.level>0&&!s.classes.includes(spellList);
+  const modernSecrets=name==='Bard'&&campaign?.ruleset==='5e2024'&&d.reconstructed_reference_edition==='5e2024'&&lv>=10;
+- const eligible=ed&&!mismatched&&maxLevel?spellCandidates.filter(s=>((!d.oracle&&s.classes.includes(spellList))||d.oracle?.some(t=>slug(t)===slug(s.name))||secretEligible(s)||(modernSecrets&&s.level>0&&s.classes.some(k=>['Cleric','Druid','Wizard'].includes(k)))||always.includes(s.id)||expanded.includes(s.id)||(druidic&&s.level===0&&s.classes.includes('Druid'))||(blessed&&s.level===0&&s.classes.includes('Cleric')))&&s.level<=maxLevel&&(s.level>0||cantrips>0)):[];
+- const grantedNames=new Set(always.map(id=>window.LivingCodexSpellCatalogue.get(id)?.name));
++ const standardEligible=ed&&!mismatched&&maxLevel?spellCandidates.filter(s=>((!d.oracle&&s.classes.includes(spellList))||d.oracle?.some(t=>slug(t)===slug(s.name))||secretEligible(s)||(modernSecrets&&s.level>0&&s.classes.some(k=>['Cleric','Druid','Wizard'].includes(k)))||always.includes(s.id)||expanded.includes(s.id)||(druidic&&s.level===0&&s.classes.includes('Druid'))||(blessed&&s.level===0&&s.classes.includes('Cleric')))&&s.level<=maxLevel&&(s.level>0||cantrips>0)):[];
++ const classMatch=s=>s.classes.some(k=>k.trim().toLowerCase()===String(spellList||'').trim().toLowerCase());
++ const customEligible=!mismatched&&(maxLevel>0||magic.authored===true&&cantrips>0)?authored.filter(s=>classMatch(s)&&s.level<=maxLevel&&(s.level>0||cantrips>0)):[];
++ const eligible=[...standardEligible,...customEligible].sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
++ const grantedNames=new Set(always.map(id=>spellById(id)?.name));
+  const known=(state.spellbook||[]).filter(id=>eligible.some(s=>s.id===id&&(!(reconstructedTV||d.oracle)||!grantedNames.has(s.name)))&&!always.includes(id));
+  const special={},automatic=[],signatureSpent=Array.isArray(state.signature_spent)?state.signature_spent.slice():[];
+  const wizardEdition=d.reconstructed_reference_edition;
+@@ -506,8 +516,8 @@
+    special[key]=id;
+    if(key.startsWith('signature')||wizardEdition!=='5e2014')automatic.push(id);
+  }
+- const prepared=wizard?(Array.isArray(state.spell_prepared)?state.spell_prepared:known.filter(id=>!automatic.includes(id)&&window.LivingCodexSpellCatalogue.get(id).level>0).slice(0,limit??known.length)).filter(id=>!automatic.includes(id)&&known.includes(id)&&window.LivingCodexSpellCatalogue.get(id).level>0):known.filter(id=>window.LivingCodexSpellCatalogue.get(id).level>0);
+- const castable=[...always,...automatic,...(wizard?[...known.filter(id=>window.LivingCodexSpellCatalogue.get(id).level===0),...prepared]:known)];
++ const prepared=wizard?(Array.isArray(state.spell_prepared)?state.spell_prepared:known.filter(id=>!automatic.includes(id)&&spellById(id).level>0).slice(0,limit??known.length)).filter(id=>!automatic.includes(id)&&known.includes(id)&&spellById(id).level>0):known.filter(id=>spellById(id).level>0);
++ const castable=[...always,...automatic,...(wizard?[...known.filter(id=>spellById(id).level===0),...prepared]:known)];
+  const modern=campaign?.ruleset==='5e2024';
+  const available=name==='Warlock'?window.LivingCodexSRDChoices?.groups(campaign.ruleset,name,lv).find(g=>g.id==='eldritch-invocations')?.options||[]:[];
+  const invocations=available.filter(o=>selectedChoice('eldritch-invocations',o.id));
+@@ -515,7 +525,7 @@
+  const spells={'armor-of-shadows':['mage-armor','Self only'],'ascendant-step':['levitate','Self only'],'fiendish-vigor':['false-life',modern?'Self · maximum temporary HP roll':'Self only'],'mask-of-many-faces':['disguise-self','Self only'],'master-of-myriad-forms':['alter-self','Self only'],'misty-visions':['silent-image','Choose a point in range'],'otherworldly-leap':['jump','Self only'],'visions-of-distant-realms':['arcane-eye','Place the eye in range'],'whispers-of-the-grave':['speak-with-dead','Choose a corpse in range'],...(modern?{'pact-of-the-chain':['find-familiar','Magic action'],'one-with-shadows':['invisibility','Self · dim light or darkness required']}:{'beast-speech':['speak-with-animals','Self only'],'eldritch-sight':['detect-magic','Self only']})};
+  for(const o of invocations){
+    if(spells[o.id]){
+-     const [slug,note]=spells[o.id],spell=window.LivingCodexSpellCatalogue.get(idPrefix+slug);
++     const [slug,note]=spells[o.id],spell=spellById(idPrefix+slug);
+      if(spell)atWill.push({key:o.id,label:o.name,note,spell});
+    }
+    if(['agonizing-blast','repelling-blast','eldritch-spear'].includes(o.id)){
+@@ -527,7 +537,7 @@
+  }
+  const focusAdvantage=invocations.some(o=>o.id==='eldritch-mind');
+  const ritualIds=[...new Set([...ritualBook,...eligible.filter(s=>s.ritual&&s.level>0&&(
+-  wizard&&known.includes(s.id)||ancient&&castable.includes(s.id)||
++  magic.authored===true&&magic.rituals===true&&castable.includes(s.id)||wizard&&known.includes(s.id)||ancient&&castable.includes(s.id)||
+   d.oracle&&(lv>=9||castable.includes(s.id))||
+   campaign?.ruleset==='5e2014'&&['Bard','Druid','Cleric'].includes(name)&&castable.includes(s.id)||
+   campaign?.ruleset==='5e2024'&&castable.includes(s.id)
+@@ -538,15 +548,16 @@
+    const choirAltar=path?.name==='Choir of the Silver Current'?'Tyrian':path?.name==='Choir of Stillwater'?'Kalman':'Confluence';
+    for(const s of eligible)liturgies[s.id]=always.includes(s.id)?choirAltar:window.LivingCodexSpellCatalogue.oracleAltar(s.name);
+  }
+- return {oracle:d.oracle?oracleState(state,lv,path?.name):null,liturgies,fastRituals,ritualBook,atWill,bindings,focusAdvantage,ritualIds,grantGroups,special,automatic,signatureSpent,wizardEdition,name,lv,pools,slots,missingGrants,reconstructedEdition:d.reconstructed_reference_edition,reconstructedTV:reconstructedTV||!!d.oracle,secretCap,secretEligible,pact,freeSpells,paladinEdition:d.paladin_reference_edition,pathCasting,spellList,mode:m,edition:ed,tv5e:campaign?.ruleset==='tv5e',int:mods.INT??0,prof,ability,abilityMod,saveDC:abilityMod===null?null:8+prof+abilityMod,attackBonus:abilityMod===null?null:prof+abilityMod,maxLevel,pointMax,remaining:Math.max(0,pointMax-spent),spent,strain,limit,learningCap,prepMode,wizard,prepared,castable,cantrips,eligible,known,always,expanded,provisional,mismatched,arcanum,arcanumSaved:state.spell_arcanum||{},sorcery,metamagic,concentration:state.spell_concentration||null,high:state.spell_high_levels||[],free:pools.find(p=>p.id.endsWith(':favored_enemy'))};
+-}
++ return {spellById,oracle:d.oracle?oracleState(state,lv,path?.name):null,liturgies,fastRituals,ritualBook,atWill,bindings,focusAdvantage,ritualIds,grantGroups,special,automatic,signatureSpent,wizardEdition,name,lv,pools,slots,missingGrants,reconstructedEdition:d.reconstructed_reference_edition,reconstructedTV:reconstructedTV||!!d.oracle,secretCap,secretEligible,pact,freeSpells,paladinEdition:d.paladin_reference_edition,pathCasting,spellList,mode:m,edition:ed,tv5e:campaign?.ruleset==='tv5e',int:mods.INT??0,prof,ability,abilityMod,saveDC:abilityMod===null?null:8+prof+abilityMod,attackBonus:abilityMod===null?null:prof+abilityMod,maxLevel,pointMax,remaining:Math.max(0,pointMax-spent),spent,strain,limit,learningCap,prepMode,wizard,prepared,castable,cantrips,eligible,known,always,expanded,provisional,mismatched,arcanum,arcanumSaved:state.spell_arcanum||{},sorcery,metamagic,concentration:state.spell_concentration||null,high:state.spell_high_levels||[],free:pools.find(p=>p.id.endsWith(':favored_enemy'))};
++}
++const lookup=(x,id)=>x.spellById?.(id)||window.LivingCodexSpellCatalogue.get(id);
+ function chooseGrant(x,key,id,add){
+  const group=x.grantGroups.find(g=>g.key===key),spell=group?.options.find(o=>o.id===id);
+  if(!spell)throw Error('This gift or patron does not grant that spell.');
+  const values=new Set(group.ids);
+  if(add){
+    if(values.size>=group.count)throw Error('All choices are filled.');
+-   if([...x.known,...x.always,...x.ritualBook].some(k=>window.LivingCodexSpellCatalogue.get(k)?.name===spell.name))throw Error('Choose a spell you do not already know.');
++   if([...x.known,...x.always,...x.ritualBook].some(k=>lookup(x,k)?.name===spell.name))throw Error('Choose a spell you do not already know.');
+    values.add(id);
+  }else values.delete(id);
+  return [...values];
+@@ -567,7 +578,7 @@
+  const special={...x.special,[key]:id};
+  return {wizard_special:special,spell_prepared:x.prepared.filter(k=>k!==id||key.startsWith('master')&&x.wizardEdition==='5e2014')};
+ }
+-function validateSelection(x,id,add){if(!add&&Object.values(x.special).includes(id))throw Error('Replace the special choice before removing this spell.');const s=x.eligible.find(s=>s.id===id);if(!s||x.always.includes(id))throw Error('Spell is not an eligible selectable class spell');const set=new Set(x.known);if(!add){set.delete(id);return [...set]}if(set.has(id))return [...set];if(x.reconstructedTV&&x.known.concat(x.always).some(k=>window.LivingCodexSpellCatalogue.get(k)?.name===s.name))throw Error('Choose only one edition of this spell');if(x.secretEligible?.(s)){if(x.known.filter(k=>x.secretEligible(window.LivingCodexSpellCatalogue.get(k))).length>=x.secretCap)throw Error('Magical Secrets limit reached');set.add(id);return [...set];}const cap=s.level===0?x.cantrips:x.learningCap;if(cap!=null&&x.known.filter(k=>!x.secretEligible?.(window.LivingCodexSpellCatalogue.get(k))&&(window.LivingCodexSpellCatalogue.get(k).level===0)===(s.level===0)).length>=cap)throw Error('Spell selection limit reached');set.add(id);return [...set];}
++function validateSelection(x,id,add){if(!add&&Object.values(x.special).includes(id))throw Error('Replace the special choice before removing this spell.');const s=x.eligible.find(s=>s.id===id);if(!s||x.always.includes(id))throw Error('Spell is not an eligible selectable class spell');const set=new Set(x.known);if(!add){set.delete(id);return [...set]}if(set.has(id))return [...set];if(x.reconstructedTV&&x.known.concat(x.always).some(k=>lookup(x,k)?.name===s.name))throw Error('Choose only one edition of this spell');if(x.secretEligible?.(s)){if(x.known.filter(k=>x.secretEligible(lookup(x,k))).length>=x.secretCap)throw Error('Magical Secrets limit reached');set.add(id);return [...set];}const cap=s.level===0?x.cantrips:x.learningCap;if(cap!=null&&x.known.filter(k=>!x.secretEligible?.(lookup(x,k))&&(lookup(x,k).level===0)===(s.level===0)).length>=cap)throw Error('Spell selection limit reached');set.add(id);return [...set];}
+ function prepare(x,id,add){if(x.automatic.includes(id))throw Error('This spell is always prepared.');if(!x.wizard)throw Error('This class does not use a separate learned spellbook');const s=x.eligible.find(s=>s.id===id);if(!s||!s.level||!x.known.includes(id))throw Error('Learn this spell before preparing it');const set=new Set(x.prepared);if(!add){set.delete(id);return [...set]}if(!set.has(id)&&x.limit!=null&&set.size>=x.limit)throw Error('Prepared spell limit reached');set.add(id);return [...set];}
+ function advanceContext(c,campaign,state){const b=c.approved_build||{},level=Number(b.level||1);if(level>=20)throw Error('Already level 20');return context({...c,approved_build:{...b,level:level+1}},campaign,state);}
+ function advanceSelection(x,ids){if(!Array.isArray(ids)||ids.some(id=>typeof id!=='string')||new Set(ids).size!==ids.length)throw Error('Invalid or duplicate advancement spells');let known=x.known.slice();for(const id of ids){if(known.includes(id))throw Error('Spell is already selected');known=validateSelection({...x,known},id,true)}return known;}
+@@ -598,7 +609,7 @@
+ }
+ function ritual(x,id){
+  if(x.strain>=6||!x.ritualIds.includes(id))throw Error('Ritual unavailable for this class, preparation or Strain level.');
+- const spell=window.LivingCodexSpellCatalogue.get(id);
++ const spell=lookup(x,id);
+  return {spell_concentration:spell.concentration?id:null};
+ }
+ function castArcanum(x,level){if(x.strain>=6)throw Error('Arcane Strain prevents levelled spells');const a=x.arcanum.find(a=>a.level===level);if(!a||!a.selected||a.pool.current<1)throw Error('Choose an available Mystic Arcanum first');const s=a.options.find(s=>s.id===a.selected);a.pool.current--;return {class_resources:x.pools,spell_concentration:s.concentration?s.id:x.concentration};}
+--- a/js/core/views.js
++++ b/js/core/views.js
+@@ -107,6 +107,7 @@
+       const candidate = path.split('/')[2] || '';
+       const selected = keys.includes(candidate)?candidate:null;
+       if(candidate==='spells')return window.LivingCodexSpellUI.library();
++      if(candidate==='spell'){const row=ctx.getPublicEntries().find(x=>x.type==='spell'&&x.visibility==='public'&&x.id===path.split('/')[3]);return row?window.LivingCodexContentDetails.render(row,'spell',dm()):window.LivingCodexSpellUI.library();}
+       if(candidate==='modules')return introModulesRetired();
+       if(candidate==='lore')return H('CAMPAIGN LIBRARY','Lore lives in campaigns')+
+         '<p>World lore belongs to the world that created it, not the Public Codex.</p><a class="btn ghost" href="#/lore">Open campaign lore →</a>';
+@@ -128,7 +129,7 @@
+       if (!selected) {
+         const localCreators=[...new Set(all.map(x=>x.owner_id).filter(Boolean))].length;
+         const savedVersions=(ctx.getSavedEntries?.()||[]).length;
+-        const spellTotal=(window.LivingCodexSpellCatalogue?.list()?.length||0)+(catalogue?.terravaleSpells||[]).filter(x=>x.visibility!=='private').length+(window.LivingCodexSpellCatalogue?.oracleReferences?.().length||0);
++        const spellTotal=ctx.getPublicEntries().filter(x=>x.type==='spell'&&x.spell_data&&x.visibility==='public').length+(window.LivingCodexSpellCatalogue?.list()?.length||0)+(catalogue?.terravaleSpells||[]).filter(x=>x.visibility!=='private').length+(window.LivingCodexSpellCatalogue?.oracleReferences?.().length||0);
+         const tiles=keys.map(type=>{
+           const total=type==='spells'?spellTotal:all.filter(x=>x.type===type).length;
+           const descriptions={class:'Features, resources and level progression',subclass:'Paths and their parent classes',ancestry:'Heritage, traits and starting choices',feat:'Benefits and prerequisites',item:'Equipment and magical properties',spells:'Casting rules, schools and spell lists',boon:'Divine gifts and their patrons',god:'Domains and divine relationships'};
+@@ -255,7 +256,7 @@
+      */
+     function chronicle() {
+       const c=campaign();if(!dm())return '';
+-      const currentType=['class','ancestry'].includes(ctx.getViewType())?ctx.getViewType():'class';
++      const currentType=['class','ancestry','spell'].includes(ctx.getViewType())?ctx.getViewType():'class';
+       const enabled=by(currentType);
+       const published=ctx.getPublicEntries().filter(x=>x.visibility==='public' && x.type===currentType);
+       const savedVersions=(ctx.getSavedEntries?.()||[]).map(x=>x.snapshot).filter(x=>
+@@ -270,16 +271,16 @@
+       return `<section class="v4-chronicle v48-chronicle" id="v4-chronicle">
+         <header class="v4-chronicle-heading"><div><span class="v2-overline">DM CHRONICLE · CONTENT SELECTION</span>
+           <h2>${esc(c.name)} · Campaign options</h2>
+-          <p>Choose classes and races from the Public Codex or your published custom references. New definitions belong in Creator Studio, not campaign settings.</p></div>
++          <p>Choose classes, ancestries and spells from the Public Codex or your published custom references. New definitions belong in Creator Studio, not campaign settings.</p></div>
+           <span class="v4-ruleset-tag">${esc(NAMES[c.ruleset||'custom'])}</span></header>
+         <div class="v48-count-strip"><span><strong>${by('class').length}</strong> enabled classes</span>
+           <span><strong>${by('ancestry').length}</strong> enabled races</span>
+-          <span><strong>${restrictions}</strong> restricted classes</span></div>
+-        <div class="v4-pills">${[['class','Classes'],['ancestry','Races & ancestries']].map(([key,label])=>
++          <span><strong>${by('spell').length}</strong> enabled spells</span><span><strong>${restrictions}</strong> restricted classes</span></div>
++        <div class="v4-pills">${[['class','Classes'],['ancestry','Races & ancestries'],['spell','Spells']].map(([key,label])=>
+           `<button data-v4-action="dm-type" data-type="${key}" class="${currentType===key?'selected':''}">${label}</button>`).join('')}</div>
+         ${dependencyWarning()}
+         <div class="v4-two-columns">
+-          <section class="v4-editor"><h3>Available ${currentType==='class'?'classes':'ancestries'}</h3>
++          <section class="v4-editor"><h3>Available ${currentType==='class'?'classes':currentType==='spell'?'spells':'ancestries'}</h3>
+             <div class="v4-pills" role="group" aria-label="Available rulesets">${[['campaign','Campaign + custom'],['all','All editions']].map(([k,label])=>`<button type="button" data-v4-action="dm-edition" data-type="${k}" class="${(allEditions?'all':'campaign')===k?'selected':''}">${label}</button>`).join('')}</div><p class="v4-muted">Select existing entries. Reference-only records may have incomplete mechanics.</p>
+             <div class="v48-scroll-list">${available.length?available.map(x=>
+               `<div class="v4-entry-row"><div><strong>${esc(x.name)}</strong><small>${esc(editionLabel(x.edition||'Custom'))} · ${x.catalogue_status==='reference'?'Reference only':savedVersions.some(v=>v.id===x.id)?'Saved pinned version':'Creator content'}
+@@ -287,7 +288,7 @@
+                 <div class="v4-entry-row-buttons"><button data-v4-action="enable" data-id="${esc(x.id)}">Add</button></div></div>`).join(''):
+                 '<p class="v4-muted">Everything available in this category is already enabled. Browse the Public Codex for more.</p>'}</div>
+           </section>
+-          <section class="v4-editor"><h3>Enabled ${currentType==='class'?'classes':'ancestries'}</h3>
++          <section class="v4-editor"><h3>Enabled ${currentType==='class'?'classes':currentType==='spell'?'spells':'ancestries'}</h3>
+             <div class="v48-scroll-list">${enabled.length?enabled.map(row=>
+               `<div class="v4-entry-row"><div><strong>${esc(row.name)}</strong><small>${esc(editionLabel(row.edition||'Custom'))} · ${esc(row.starter_pack_id?'Starter pack':row.source||'Selected content')}</small></div>
+                 <div class="v4-entry-row-buttons"><button data-v4-action="disable" data-id="${esc(row.id)}">Disable</button></div></div>`).join(''):

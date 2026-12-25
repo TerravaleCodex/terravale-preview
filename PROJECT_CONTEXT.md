@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root now offers both workspaces. Preserve V2 hash links and authentication callbacks. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 patch. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 and V5.77.5 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -31,3 +31,7 @@ Live Codex Discord OAuth: external code exchanges OJr9 and qdTM failed with prov
 
 ## Babylon V5.77.4 — integration-first
 Custom ancestry authoring, publication, campaign import, native ability bonuses, speed, size and pinned traits; explicit edition separation. New Tv5e campaigns no longer include the 2014 ancestry pack automatically; old explicitly enabled packs remain intact. Maintain the local-only namespace, no database connection and no live V2 changes. Finish custom-setting coverage before the bug sweep, then mobile and tablet shell work.
+
+
+## Babylon V5.77.5 — authored magic
+Spell Forge, author-owned immutable revisions, campaign-scoped spell import and class-list eligibility, slot/point/cantrip casting, optional ritual and concentration, opt-in class/subclass spell list configuration. Class Forge full/half/pact templates use SRD 5.2.1 capacities; custom effects remain DM-adjudicated. Campaigns cannot disable an authored spell still in a character's spellbook or concentration. No live data connection. Existing Tv5e rule/content and live Codex untouched. Urgent deferred Discord secret repair remains a separate live task.
