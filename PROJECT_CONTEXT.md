@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root now offers both workspaces. Preserve V2 hash links and authentication callbacks. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 patch. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -24,3 +24,10 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Tv5e combines approved 2014 rules with selected 2024 rules and bespoke systems. Use the approved registry, source-backed rules and DM-approved build. Do not infer unspecified mechanics, invent recovery or alter canon without approval. Current public client is not the full canon vault.
 
 The existing README includes historical release notes and older preview-state descriptions. Use current workflow, overlay code and explicit latest decisions to resolve any conflict.
+
+
+## Next priority — urgent, intentionally deferred (2026-12-25)
+Live Codex Discord OAuth: external code exchanges OJr9 and qdTM failed with provider-side oauth2 invalid_client. The Supabase and Neon callbacks are registered; verify/synchronize the current Discord client secret in both active Supabase and Neon staging configurations before resuming this repair. Do not rotate either independently, expose credentials, or change live authentication during Babylon work. A full real-user login test remains outstanding.
+
+## Babylon V5.77.4 — integration-first
+Custom ancestry authoring, publication, campaign import, native ability bonuses, speed, size and pinned traits; explicit edition separation. New Tv5e campaigns no longer include the 2014 ancestry pack automatically; old explicitly enabled packs remain intact. Maintain the local-only namespace, no database connection and no live V2 changes. Finish custom-setting coverage before the bug sweep, then mobile and tablet shell work.

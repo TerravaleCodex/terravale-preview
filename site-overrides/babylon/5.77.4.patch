@@ -1,0 +1,571 @@
+--- a/index.html
++++ b/index.html
+@@ -4,7 +4,7 @@
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.3</title>
++<title>Babylon · Living Codex V5.77.4</title>
+ <!--
+   Apply the chosen palette before the first CSS paint. The platform controller
+   subsequently synchronises this with native V2 body[data-theme]. Without
+@@ -199,6 +199,7 @@
+ <button type="button" data-path="/studio/class-library" >My classes</button>
+ <button type="button" data-path="/studio/classes" >Class Forge</button>
+ <button type="button" data-path="/studio/items" >Item Vault</button>
++<button type="button" data-path="/studio/ancestries" >Ancestry Forge</button>
+ <button type="button" data-path="/studio/feats" >Feat Forge</button>
+ <button type="button" data-path="/studio/divine" >Boon Forge</button>
+ <button type="button" data-path="/studio/gods" >God Forge</button></details><details data-v4-group="my-library" hidden open><summary><!-- @license lucide-static v1.94.0 - ISC -->
+@@ -360,6 +361,7 @@
+ <script src="./js/core/item-vault.js"></script>
+ <!-- Feat Forge and Favour of Divine: shared structured content authoring. -->
+ <script src="./js/core/creator-workshops.js"></script>
++<script src="./js/core/ancestry-forge.js"></script>
+ <script src="./js/core/class-progression.js"></script>
+ <script src="./js/core/tool-groups.js"></script>
+ <script src="./js/core/class-forge.js"></script>
+--- /dev/null
++++ b/js/core/ancestry-forge.js
+@@ -0,0 +1,94 @@
++/* Authored ancestry records use the existing creator, campaign and snapshot
++ * contracts. Only size, movement and explicit ability increases are calculated;
++ * other written traits are rules references for the DM. */
++(function(){
++ 'use strict';
++ const STATS=['STR','DEX','CON','INT','WIS','CHA'],SIZES=['Tiny','Small','Medium','Large','Huge','Gargantuan'];
++ const EDITIONS=['custom','tv5e','5e2014','5e2024'];
++ const MODES=[['none','No ancestry ability increases'],['fixed','Fixed ability increases'],['flex21','Choose +2 and +1'],['flex111','Choose three +1 increases']];
++ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
++ const clean=(x,max)=>String(x??'').trim().slice(0,max);
++ function normalize(row){
++   const name=clean(row.name,120),description=clean(row.description,8000),edition=row.edition;
++   if(!name||!EDITIONS.includes(edition))throw Error('Choose a name and ruleset.');
++   const speed=Number(row.speed),size=row.size;
++   if(row.speed===''||row.speed==null||!Number.isInteger(speed)||speed<0||speed>200||!SIZES.includes(size))throw Error('Choose a size and whole walking speed from 0 to 200 feet.');
++   const data=row.ancestry_data||{}, mode=data.asi_mode;
++   if(!MODES.some(([id])=>id===mode))throw Error('Choose a supported ability increase rule.');
++   const fixed={};
++   if(mode==='fixed'){
++     for(const stat of STATS){const n=Number(data.fixed?.[stat]??0);if(!Number.isInteger(n)||n<0||n>5)throw Error('Each fixed increase must be a whole number from 0 to 5.');if(n)fixed[stat]=n;}
++     if(!Object.keys(fixed).length)throw Error('Add a fixed increase or select no increases.');
++   }
++   if(!Array.isArray(row.traits)||row.traits.length>30)throw Error('Supply up to 30 traits.');
++   const traits=row.traits.map(t=>typeof t==='string'?{name:'Trait',description:clean(t,2000)}:{name:clean(t?.name,120),description:clean(t?.description,2000)});
++   if(traits.some(t=>!t.name||!t.description))throw Error('Every trait needs a name and description.');
++   return {type:'ancestry',name,description,edition,speed,size,traits,ancestry_data:{asi_mode:mode,fixed},catalogue_status:'authored',source:'creator-studio',allow_derivatives:row.allow_derivatives===true};
++ }
++ function bonus(rule,selection){
++   const mode=rule?.asi_mode;
++   if(!mode||selection?.mode!==mode)return {valid:false,bonus:{},issue:'Choose the ancestry’s ability increase rule.'};
++   const p=selection.primary,q=selection.secondary,t=selection.third;
++   if(mode==='none')return {valid:true,bonus:{},issue:''};
++   if(mode==='fixed')return {valid:true,bonus:{...rule.fixed},issue:''};
++   if(mode==='flex21'&&STATS.includes(p)&&STATS.includes(q)&&p!==q)return {valid:true,bonus:{[p]:2,[q]:1},issue:''};
++   if(mode==='flex111'&&[p,q,t].every(k=>STATS.includes(k))&&new Set([p,q,t]).size===3)return {valid:true,bonus:{[p]:1,[q]:1,[t]:1},issue:''};
++   return {valid:false,bonus:{},issue:'Select distinct abilities for the authored increases.'};
++ }
++ window.LivingCodexAncestryRules=Object.freeze({normalize,bonus,MODES,STATS,SIZES});
++ let editId=null,editOwner=null,resetEditor=true,saving=false;
++ const db=()=>window.TerravaleOfflineDatabase;
++ const rowById=id=>(window.LivingCodexV4?.getRecords?.()||[]).find(r=>r.id===id&&r.type==='ancestry'&&r.owner_id===db()?.identity()?.id);
++ const opts=(arr,value)=>arr.map(([k,label])=>`<option value="${esc(k)}" ${k===value?'selected':''}>${esc(label)}</option>`).join('');
++ const trait=(t={})=>`<div class="v49-fields-two by-ancestry-trait"><label>Trait name<input name="trait_name" maxlength="120" value="${esc(typeof t==='string'?'Trait':t.name)}"></label><label>Rules text<textarea name="trait_description" rows="3" maxlength="2000">${esc(typeof t==='string'?t:t.description)}</textarea></label><button type="button" class="btn ghost small" data-ancestry-remove>Remove trait</button></div>`;
++ function render(){
++   if(editOwner!==db()?.identity()?.id){editId=null;editOwner=db()?.identity()?.id;resetEditor=true}
++   let row=rowById(editId)||{};
++   // A background catalogue/viewport redraw must not discard a form in progress.
++   const previous=document.getElementById('byAncestryForge');
++   if(previous&&!resetEditor){
++     const f=new FormData(previous),names=f.getAll('trait_name'),texts=f.getAll('trait_description');
++     row={...row,name:f.get('name'),description:f.get('description'),edition:f.get('edition'),size:f.get('size'),speed:f.get('speed'),
++       traits:names.map((name,i)=>({name,description:texts[i]})),ancestry_data:{asi_mode:f.get('asi_mode'),fixed:Object.fromEntries(STATS.map(s=>[s,f.get('fixed_'+s)]))},allow_derivatives:f.has('allow_derivatives')};
++   }
++   resetEditor=false;const a=row.ancestry_data||{};
++   return `<header class="page-intro"><div><h1>Ancestry Forge</h1><p>Author races and species for your own setting.</p></div><a class="btn ghost" href="#/studio/library/ancestry">My ancestries</a></header>
++   <section class="v49-workshop-editor"><div class="v49-item-editor-head"><div><h2>${row.id?'Edit '+esc(row.name):'New ancestry'}</h2><p>${row.visibility==='public'?'Save a new private revision; published records and sheets retain their original version.':'Save privately, publish in My Ancestries, then enable in a campaign.'}</p></div>${row.id?'<button type="button" class="btn ghost small" data-ancestry-new>New ancestry</button>':''}</div>
++   <form id="byAncestryForge"><div class="v49-item-form-main"><section class="v49-workshop-main-panel"><h3>Identity</h3>
++   <label>Name<input name="name" required maxlength="120" value="${esc(row.name)}"></label><label>Description<textarea name="description" rows="5" maxlength="8000">${esc(row.description)}</textarea></label>
++   <h3>Traits</h3><p>Rules text appears in the Codex, campaign library and pinned character heritage. Conditional effects are adjudicated by the DM.</p>
++   <div id="byAncestryTraits">${(row.traits||[]).map(trait).join('')}</div><button type="button" class="btn ghost" data-ancestry-add>Add trait</button></section>
++   <aside class="v49-item-properties v49-workshop-properties"><h3>Starting mechanics</h3><label>Ruleset<select name="edition">${opts(EDITIONS.map(x=>[x,({custom:'Custom',tv5e:'Tv5e','5e2014':'5e 2014','5e2024':'5e 2024'})[x]]),row.edition||'custom')}</select></label>
++   <label>Size<select name="size">${opts(SIZES.map(s=>[s,s]),row.size||'Medium')}</select></label><label>Walking speed (ft)<input name="speed" type="number" min="0" max="200" step="1" required value="${esc(row.speed??30)}"></label>
++   <label>Ability increases<select name="asi_mode">${opts(MODES,a.asi_mode||'none')}</select></label>
++   <div id="byAncestryFixed" ${a.asi_mode==='fixed'?'':'hidden'} class="v49-fields-two">${STATS.map(s=>`<label>${s}<input name="fixed_${s}" type="number" min="0" max="5" step="1" value="${esc(a.fixed?.[s]??0)}"></label>`).join('')}</div>
++   <label><input name="allow_derivatives" type="checkbox" ${row.allow_derivatives?'checked':''}> Allow other creators to branch published versions</label></aside></div>
++   <p role="status" id="byAncestryMessage"></p><div class="v49-item-actions"><button type="submit" class="btn primary" ${saving?'disabled':''}>Save private draft</button><button type="button" class="btn ghost" data-portable-import="ancestry">Import ancestry</button></div></form></section>`;
++ }
++ function parse(form){
++   const f=new FormData(form), names=f.getAll('trait_name'), texts=f.getAll('trait_description');
++   return normalize({name:f.get('name'),description:f.get('description'),edition:f.get('edition'),size:f.get('size'),speed:f.get('speed'),
++     traits:names.map((name,i)=>({name,description:texts[i]})),ancestry_data:{asi_mode:f.get('asi_mode'),fixed:Object.fromEntries(STATS.map(s=>[s,f.get('fixed_'+s)]))},allow_derivatives:f.has('allow_derivatives')});
++ }
++ document.addEventListener('click',e=>{
++   if(e.target.closest('[data-ancestry-add]')){const root=document.getElementById('byAncestryTraits');if(root&&root.children.length<30)root.insertAdjacentHTML('beforeend',trait());}
++   else if(e.target.closest('[data-ancestry-remove]'))e.target.closest('.by-ancestry-trait')?.remove();
++   else if(e.target.closest('[data-ancestry-new]')){editId=null;resetEditor=true;renderPage(false);}
++ });
++ document.addEventListener('change',e=>{if(e.target.matches('#byAncestryForge [name=asi_mode]'))document.getElementById('byAncestryFixed').hidden=e.target.value!=='fixed';});
++ document.addEventListener('submit',async e=>{
++   if(e.target.id!=='byAncestryForge')return;
++   e.preventDefault();e.stopImmediatePropagation();
++   if(saving)return;saving=true;const form=e.target,btn=form.querySelector('[type=submit]');btn.disabled=true;
++   try{
++     if(!window.LivingCodexCreatorAccess?.enabled())throw Error('Enable creator tools first.');
++     const owner=db().identity()?.id, current=rowById(editId), fields=parse(form);
++     let result=current?.visibility==='public'?await db().saveContentRevision(current.id,fields,'private'):
++       current?await db().from('content').update(fields).eq('id',current.id).select().single():
++       await db().from('content').insert({...fields,owner_id:owner,visibility:'private',version_number:1,version:'1'}).select().single();
++     if(result.error)throw Error(result.error.message);
++     editId=null;resetEditor=true;saving=false;await window.LivingCodexV4.sync(false);location.hash='#/studio/library/ancestry';renderPage(false);
++   }catch(err){saving=false;const msg=document.getElementById('byAncestryMessage'),button=document.querySelector('#byAncestryForge [type=submit]');if(msg)msg.textContent=err.message;if(button)button.disabled=false;}
++ },true);
++ window.LivingCodexAncestryForge=Object.freeze({render,openDraft(id){editOwner=db()?.identity()?.id;editId=id;resetEditor=true;}});
++})();
+--- a/js/core/campaigns.js
++++ b/js/core/campaigns.js
+@@ -131,7 +131,7 @@
+   /** Native toggle cards; use actual inputs instead of decorative buttons.
+    * Catalogue values are metadata-only and never create an extra rules engine. */
+   function starterPackCards(selection,context='wizard',ruleset='custom') {
+-    const visible = catalogue().packsForRuleset(ruleset);
++    const visible = catalogue().packsForRuleset(ruleset,selection);
+     if(!visible.length) return `<div class="v47-guidance"><strong>Start completely blank.</strong>
+       <p>The Custom ruleset does not install any class or ancestry collections.
+       You can still select content individually from Public Codex later.</p></div>`;
+@@ -259,7 +259,7 @@
+       <dl class="v47-review"><div><dt>Campaign</dt><dd>${esc(d.name||'Unnamed campaign')}</dd></div>
+         <div><dt>Introduction</dt><dd>${esc(d.description||'None added yet')}</dd></div>
+         <div><dt>Ruleset</dt><dd>${esc(rulesetName(d.ruleset))}</dd></div>
+-        <div><dt>Starter content</dt><dd>${esc(catalogue().packsForRuleset(d.ruleset).filter(p=>d.starter_packs[p.id]).map(p=>p.label).join(', ')||'None — fully blank')}</dd></div>
++        <div><dt>Starter content</dt><dd>${esc(catalogue().packsForRuleset(d.ruleset,d.starter_packs).filter(p=>d.starter_packs[p.id]).map(p=>p.label).join(', ')||'None — fully blank')}</dd></div>
+         <div><dt>Modules</dt><dd>${esc(selectedModules(d.modules).map(m=>m.label).join(', ')||'None')}</dd></div>
+         <div><dt>Ancestry requirements</dt><dd>${d.enforce_ancestry_prerequisites?'Enforced':'DM override allowed · warnings retained'}</dd></div>
+         <div><dt>Genre & themes</dt><dd>${esc([d.genre,d.theme].filter(Boolean).join(' · ')||'Not specified')}</dd></div></dl>
+@@ -277,7 +277,7 @@
+       <p data-v47-preview="description">${esc(d.description||'Every story begins with an idea.')}</p>
+       <div class="v47-preview-ruleset"><small>Chosen ruleset</small><strong data-v47-preview="ruleset">${esc(rulesetName(d.ruleset))}</strong></div>
+       <div class="v47-preview-ruleset"><small>World identity</small><span data-v47-preview="genre">${esc([d.genre,d.theme].filter(Boolean).join(' · ')||'Not specified')}</span></div>
+-      <div class="v47-preview-empty"><strong>${catalogue().packsForRuleset(d.ruleset).filter(p=>d.starter_packs[p.id]).length} starter collections</strong><span>${selectedModules(d.modules).length} optional modules · ${d.enforce_ancestry_prerequisites?'Requirements enforced':'Ancestry override allowed'}</span></div>
++      <div class="v47-preview-empty"><strong>${catalogue().packsForRuleset(d.ruleset,d.starter_packs).filter(p=>d.starter_packs[p.id]).length} starter collections</strong><span>${selectedModules(d.modules).length} optional modules · ${d.enforce_ancestry_prerequisites?'Requirements enforced':'Ancestry override allowed'}</span></div>
+       <small class="v47-preview-footer">Draft saved locally to this profile.</small>
+     </aside>`;
+   }
+@@ -608,7 +608,7 @@
+       // keyboard focus from the native controls.
+       const target=document.querySelector('.v47-preview-empty');
+       if (target) {
+-        const packs=catalogue().packsForRuleset(wizardDraft.ruleset).filter(p=>wizardDraft.starter_packs[p.id]).length;
++        const packs=catalogue().packsForRuleset(wizardDraft.ruleset,wizardDraft.starter_packs).filter(p=>wizardDraft.starter_packs[p.id]).length;
+         const modules=selectedModules(wizardDraft.modules).length;
+         target.replaceChildren();
+         const heading=document.createElement('strong');heading.textContent=packs+' starter collections';
+--- a/js/core/class-forge.js
++++ b/js/core/class-forge.js
+@@ -156,8 +156,7 @@
+  function ancestryChoices(){
+    const x=current();
+    const matches=(cachedRows||[]).filter(r=>r.type==='ancestry'&&
+-     (r.edition===x.edition || x.edition==='custom' ||
+-     (x.edition==='tv5e'&&r.edition==='5e2014')));
++     (r.edition===x.edition || r.edition==='custom' || x.edition==='custom'));
+    // Keep old prerequisites visible even if a source has been unpublished.
+    const items=new Map(matches.map(r=>[r.name,r]));
+    for(const name of x.required_ancestries||[])if(!items.has(name))items.set(name,{name,edition:'Archived or custom'});
+--- a/js/core/content-catalogue.js
++++ b/js/core/content-catalogue.js
+@@ -47,15 +47,15 @@
+   /**
+    * Visible starter groups for a chosen rules engine.
+    *
+-   * Tv5e deliberately uses our 2014-compatible core reference collections
+-   * alongside Tv5e custom packs. The UI relabels those core references in
+-   * Tv5e context, so the DM does not see unrelated editions mixed together.
++   * Tv5e starts with adapted classes and Terravale ancestries only.
++   * Existing campaigns with the old 2014 ancestry pack retain it and can
++   * explicitly disable it when no character depends on it.
+    * None of the user's saved pack IDs are renamed or silently migrated.
+    * Cross-edition content remains deliberately searchable in Public Codex.
+    */
+-  const packsForRuleset = ruleset => {
++  const packsForRuleset = (ruleset,selection) => {
+     const matching = ruleset==='tv5e'
+-      ? ['tv5e-core-classes','srd2014-ancestries','tv5e-classes','tv5e-ancestries']
++      ? ['tv5e-core-classes','tv5e-classes','tv5e-ancestries',...(selection?.['srd2014-ancestries']?['srd2014-ancestries']:[])]
+       : ruleset==='5e2014'
+         ? ['srd2014-classes','srd2014-ancestries']
+         : ruleset==='5e2024'
+@@ -63,14 +63,14 @@
+     return packs.filter(pack=>matching.includes(pack.id)).map(pack=>{
+       if(ruleset!=='tv5e'||!pack.id.startsWith('srd2014-')) return pack;
+       return {...pack,
+-        label:pack.type==='class'?'Tv5e standard classes':'Tv5e standard ancestries',
+-        description:'2014-compatible core references for Tv5e; optional, and not full progression rules.'};
++        label:'Legacy 2014 ancestry pack',
++        description:'Previously enabled in this campaign. Disable when no characters depend on these entries.'};
+     });
+   };
+   const defaultPacks = ruleset => {
+     const ids = ruleset === '5e2014' ? ['srd2014-classes','srd2014-ancestries'] :
+       ruleset === '5e2024' ? ['srd2024-classes','srd2024-ancestries'] :
+-      ruleset === 'tv5e' ? ['tv5e-core-classes','srd2014-ancestries','tv5e-classes','tv5e-ancestries'] : [];
++      ruleset === 'tv5e' ? ['tv5e-core-classes','tv5e-classes','tv5e-ancestries'] : [];
+     return Object.fromEntries(packs.map(p=>[p.id,ids.includes(p.id)]));
+   };
+   const defaultModules = () => Object.fromEntries(modules.map(m=>[m.id,false]));
+--- a/js/core/content-details.js
++++ b/js/core/content-details.js
+@@ -58,7 +58,8 @@
+      output+=window.LivingCodexClassReader?.render(row)||
+        section('Class progression','Class reader unavailable; the saved rules remain intact.');
+    }else if(row.type==='ancestry'){
+-     output+=`<dl class="v49-reader-metadata">${metadata('Required ancestries',(row.required_ancestries||[]).join(' or '))}</dl>`;
++     output+=`<dl class="v49-reader-metadata">${metadata('Size',row.size)}${metadata('Walking speed',row.speed==null?null:row.speed+' ft')}${metadata('Ability increases',window.LivingCodexAncestryRules?.MODES.find(m=>m[0]===row.ancestry_data?.asi_mode)?.[1])}${metadata('Fixed increases',Object.entries(row.ancestry_data?.fixed||{}).map(([k,v])=>k+' +'+v).join(', '))}</dl>`;
++     for(const trait of row.traits||[])output+=typeof trait==='string'?section('Trait',trait):section(trait.name,trait.description);
+    }
+    if(m.charges)output+=`<section class="v49-reader-section"><h3>Charges & recovery</h3>
+       <p>${esc(m.charges.current??m.charges.max)} / ${esc(m.charges.max)} charges · ${esc(m.charges.cost??1)} per activation · ${esc(m.charges.recovery||'DM-controlled recovery')} · ${esc(m.charges.recharge_dice||m.charges.recharge_amount||'all')} recharge</p></section>`;
+--- a/js/core/content-library.js
++++ b/js/core/content-library.js
+@@ -15,8 +15,8 @@
+  */
+ (function(){
+  'use strict';
+- const TYPE={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods'};
+- const CREATOR={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods'};
++ const TYPE={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods',ancestry:'Ancestries'};
++ const CREATOR={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries'};
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const id=()=>window.TerravaleOfflineDatabase?.identity?.()?.id;
+  const collection=()=>Object.keys(TYPE);
+@@ -118,6 +118,7 @@
+        if(type==='class')window.LivingCodexClassForge.begin?.(window.LivingCodexV4.getRecords().find(x=>x.id===key));
+        else if(type==='item')window.LivingCodexItemVault.openDraft(key);
+        else if(type==='feat'||type==='boon')window.LivingCodexWorkshops.openDraft(type==='feat'?'feats':'divine',key);
++       else if(type==='ancestry')window.LivingCodexAncestryForge.openDraft(key);
+        else if(type==='god')window.LivingCodexGodForge.openDraft(key);
+        location.hash='#'+CREATOR[type];
+        renderPage(false);
+--- a/js/core/offline-database.js
++++ b/js/core/offline-database.js
+@@ -542,6 +542,7 @@
+               if (row.owner_id && row.owner_id !== current.id)
+                 throw Error('Cannot create entries for a different profile');
+               row.owner_id = current.id;
++              if(row.type==='ancestry'&&row.ancestry_data)Object.assign(row,window.LivingCodexAncestryRules.normalize(row));
+               // Fork permissions must be validated at the persistence boundary,
+               // not only by hiding the Public Codex fork button. A published
+               // owner may always revise their own class; other profiles may
+@@ -618,6 +619,10 @@
+             // Content collaborators can edit shared PRIVATE drafts. They cannot
+             // change authorship, access grants or publication; those remain
+             // owner-only decisions. This only simulates local identities.
++            if(this.table==='content'&&real.type==='ancestry'&&real.ancestry_data&&this.operation==='update'){
++              if(real.visibility==='public'&&Object.keys(this.payload||{}).some(k=>!['visibility','allow_derivatives'].includes(k)))throw Error('Published ancestry rules are immutable. Create a new revision or branch.');
++              window.LivingCodexAncestryRules.normalize({...real,...this.payload});
++            }
+             if (this.table === 'content' && real.visibility === 'public' &&
+                 (this.payload?.class_data || this.payload?.class_levels) &&
+                 this.operation === 'update')
+@@ -1351,6 +1356,13 @@
+             .sort((a,b)=>rank(b)-rank(a))[0];
+           if(!ancestrySource||c.campaign_ancestry_id&&ancestrySource.id!==c.campaign_ancestry_id)
+             throw Error('The campaign ancestry changed. Reopen the creator to review your selection.');
++          if(ancestrySource.ancestry_data){
++            const a=window.LivingCodexAncestryRules.normalize(ancestrySource),sel=c.rulesV217?.ancestryASI;
++            const check=window.LivingCodexAncestryRules.bonus(a.ancestry_data,sel);
++            if(!check.valid)throw Error(check.issue);
++            c.speed=a.speed;c.size=a.size;
++            c.rulesV217={...c.rulesV217,ancestryBonus:check.bonus};
++          }
+           const featId=c.rulesV217?.ancestryFeat;
+           const feat=featId&&allowed.find(x=>x.type==='feat'&&x.id===featId);
+           if(featId){
+@@ -2299,7 +2311,7 @@
+     state.profile={...current,is_dm:grants.some(m=>m.role==='dm'),active_campaign_role:activeRole};
+     if(typeof db!=='undefined')db.role=activeRole==='dm'?'dm':'player';
+   }
+-  const BRANCH_TYPES=new Set(['class','item','feat','boon','god']);
++  const BRANCH_TYPES=new Set(['class','item','feat','boon','god','ancestry']);
+   async function createContentBranch(sourceId){
+     if(!current?.id)throw Error('Choose a profile first');
+     const actor=current.id,source=await get('content',sourceId);
+--- a/js/core/personal-characters.js
++++ b/js/core/personal-characters.js
+@@ -39,7 +39,7 @@
+   const profile=()=>db()?.identity()?.id||'offline';
+   const key=()=>`living-codex-v5.personal-wizard.${profile()}`;
+   const fresh=()=>({name:'',pronouns:'',concept:'',backstory:'',edition:'5e2024',
+-    ancestry_id:'',class_id:'',class_path_id:'',scores:{STR:15,DEX:14,CON:13,INT:12,WIS:10,CHA:8}});
++    ancestry_id:'',ancestryASI:{mode:'',primary:'',secondary:'',third:''},class_id:'',class_path_id:'',scores:{STR:15,DEX:14,CON:13,INT:12,WIS:10,CHA:8}});
+   let step=0,editId=null,message='';
+   let draft=fresh(),draftProfile='';
+   let records=[];
+@@ -58,14 +58,17 @@
+    * come exclusively from entries enabled by the DM in that campaign.
+    */
+   function compatible(type){
+-    const accepted=draft.edition==='tv5e'?['tv5e','5e2014']:[draft.edition];
++    const accepted=[draft.edition];
+     const owner=profile();
+     return (window.__lcPersonalPublic||[]).filter(row=>
+       row.type===type &&
+       (row.visibility==='public'||(row.visibility==='private'&&row.owner_id===owner)) &&
+       (accepted.includes(row.edition)||row.edition==='custom'||row.edition==='all'));
+   }
+-  function selected(type){const id=draft[type+'_id'];return window.__lcPersonalPublic?.find(x=>x.id===id&&x.type===type)||null}
++  function selected(type){const id=draft[type+'_id'];const pinned=type==='ancestry'?draft.ancestry_snapshot:null;return (pinned?.id===id?pinned:null)||window.__lcPersonalPublic?.find(x=>x.id===id&&x.type===type)||null}
++  function authoredBonus(){const a=selected('ancestry')?.ancestry_data;if(!a)return {valid:true,bonus:{}};return window.LivingCodexAncestryRules.bonus(a,{...draft.ancestryASI,mode:a.asi_mode});}
++  function effectiveScores(){const b=authoredBonus().bonus;return Object.fromEntries(STATS.map(k=>[k,Number(draft.scores[k])+Number(b[k]||0)]));}
++  function authoredChoices(){const a=selected('ancestry')?.ancestry_data;if(!a)return '';const label=window.LivingCodexAncestryRules.MODES.find(([k])=>k===a.asi_mode)?.[1];const fields=a.asi_mode==='flex21'?['primary','secondary']:a.asi_mode==='flex111'?['primary','secondary','third']:[];return `<section class="v49-workshop-main-panel"><h3>Authored ancestry increases</h3><p>${esc(label)} ${esc(Object.entries(a.fixed||{}).map(([k,v])=>k+' +'+v).join(' · '))}</p>${fields.map((k,i)=>`<label>${i===0&&a.asi_mode==='flex21'?'+2':'+1'} ability<select data-personal-field="asi_${k}"><option value="">Choose</option>${STATS.map(s=>`<option value="${s}" ${draft.ancestryASI?.[k]===s?'selected':''}>${s}</option>`).join('')}</select></label>`).join('')}</section>`;}
+   function abilityChoices(){return STATS.map(stat=>`<label>${stat}
+     <select name="score_${stat}" data-personal-field="score_${stat}">${ARRAY.map(n=>
+       `<option value="${n}" ${draft.scores?.[stat]===n?'selected':''}>${n}</option>`).join('')}</select></label>`).join('');}
+@@ -89,12 +92,12 @@
+     if(step===3)return `<h2>Choose a class</h2><p>Choose a public class or test a class you authored privately. Chassis-only references do not yet supply all advancement and subclass mechanics.</p>
+       <div class="v5-personal-options">${compatible('class').map(row=>tile(row,'class')).join('')||'<p>No published classes in this ruleset yet.</p>'}</div>${pathChoices()}`;
+     if(step===4)return `<h2>Assign your abilities</h2><p>Use the standard array. Each value must be assigned once. Species-dependent increases and other bonuses are not guessed here.</p>
+-      <div class="v5-personal-fields v5-ability-grid">${abilityChoices()}</div>`;
++      <div class="v5-personal-fields v5-ability-grid">${abilityChoices()}</div>${authoredChoices()}`;
+     const ancestry=selected('ancestry'),cls=selected('class');
+     return `<h2>Review your private character</h2><p>Saving here does not create a campaign character, request a DM approval or occupy a party slot.</p>
+       <div class="v5-personal-review">${[['Name',draft.name||'Unwritten'],['Ruleset',EDITIONS.find(x=>x[0]===draft.edition)?.[1]],
+        ['Ancestry',ancestry?.name||'Not selected'],['Class',cls?.name||'Not selected'],...((cls?.class_data?.paths||[]).some(p=>Number(p.unlock_level||1)<=1)?[['Subclass',(cls?.class_data?.paths||[]).find(p=>p.id===draft.class_path_id&&Number(p.unlock_level||1)<=1)?.name||'Not selected']]:[]),
+-       ['Ability scores',STATS.map(x=>x+' '+draft.scores[x]).join(' · ')],
++       ['Ability scores',STATS.map(x=>x+' '+effectiveScores()[x]).join(' · ')],...(ancestry?.ancestry_data?[['Walking speed',ancestry.speed+' ft'],['Size',ancestry.size]]:[]),
+        ['Owner','Personal library — no campaign']].map(([label,val])=>`<div><span>${esc(label)}</span><strong>${esc(val)}</strong></div>`).join('')}</div>
+        <label class="v5-personal-full">Backstory <textarea rows="4" name="backstory" data-personal-field="backstory" placeholder="Your character's story…">${esc(draft.backstory)}</textarea></label>`;
+   }
+@@ -160,6 +163,8 @@
+     if(stepToCheck===0 && draft.name.trim().length<2)return 'Enter a character name (at least 2 characters).';
+     if(stepToCheck===2 && !selected('ancestry'))return 'Choose a public ancestry or one of your private authored ancestries.';
+     if(stepToCheck===3 && !selected('class'))return 'Choose a public class or one of your private authored classes.';
++    if(stepToCheck===4 && !authoredBonus().valid)return authoredBonus().issue;
++    if(stepToCheck===4 && Object.values(effectiveScores()).some(n=>n>20))return 'An ability exceeds the starting maximum of 20.';
+     if(stepToCheck===4 && STATS.map(x=>Number(draft.scores[x])).sort((a,b)=>b-a).join(',')!==ARRAY.join(','))
+       return 'Assign each standard-array value (15, 14, 13, 12, 10, 8) exactly once.';
+     return '';
+@@ -186,9 +191,10 @@
+         class_snapshot:JSON.parse(JSON.stringify(cls.class_data||{})),
+         class_snapshot_name:cls.name,
+         ancestry_snapshot:JSON.parse(JSON.stringify(anc)),
++        ...(anc.ancestry_data?{speed:anc.speed,size:anc.size,effective_scores:effectiveScores(),ancestry_bonus:authoredBonus().bonus}:{}),
+         source_class_version:cls.version||null,
+         source_ancestry_version:anc.version||null,
+-        class_resources:project?.preview(cls.class_data,1,project.abilityModifiers(draft),active?.id)?.resources||[],
++        class_resources:project?.preview(cls.class_data,1,project.abilityModifiers({scores:effectiveScores()}),active?.id)?.resources||[],
+         unlocked_class_features:project?.preview(cls.class_data,1)?.features||[],unlocked_subclass_features:project?.unlockedPathFeatures(cls.class_data,1,active?.id)||[]},
+         scope:'personal',status:'personal'};
+     const query=editId?db().from('personal_characters').update(record).eq('id',editId):
+@@ -207,8 +213,8 @@
+     if(action==='step')step=Math.min(5,Math.max(0,Number(id)));
+     else if(action==='back')step=Math.max(0,step-1);
+     else if(action==='next'){const invalid=validate(step);if(invalid)message=invalid;else {message='';step=Math.min(5,step+1)}}
+-    else if(action==='edition'){draft.edition=id;draft.class_id='';draft.class_path_id='';draft.ancestry_id='';message=''}
+-    else if(action==='select-ancestry'){draft.ancestry_id=id;message=''}
++    else if(action==='edition'){draft.edition=id;draft.class_id='';draft.class_path_id='';draft.ancestry_id='';draft.ancestryASI={};message=''}
++    else if(action==='select-ancestry'){if(draft.ancestry_id!==id)draft.ancestryASI={};draft.ancestry_id=id;message=''}
+     else if(action==='select-class'){if(draft.class_id!==id)draft.class_path_id='';draft.class_id=id;message=''}
+     else if(action==='select-path'){if(!id||(selected('class')?.class_data?.paths||[]).some(p=>p.id===id&&Number(p.unlock_level||1)<=1))draft.class_path_id=id;message=''}
+     else if(action==='save'){await persist();return}
+@@ -242,6 +248,7 @@
+     const node=e.target.closest('[data-personal-field]');if(!node)return;
+     const keyName=node.dataset.personalField;
+     if(keyName.startsWith('score_'))draft.scores[keyName.slice(6)]=Number(node.value);
++    else if(keyName.startsWith('asi_'))draft.ancestryASI={...draft.ancestryASI,[keyName.slice(4)]:node.value};
+     else draft[keyName]=node.value;
+     message='';saveDraft();
+     // Avoid rebuilding the active input during keystrokes. Other fields and
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -30,13 +30,13 @@
+   const dm = () => !!campaign() && campaign().role === 'dm' && dmMode();
+   const player = () => !!identity()?.id;
+   const creatorEnabled=()=>!!identity()?.id && identity().creator_tools_enabled!==false;
+-  const creatorRoute=p=>/^\/studio(?:\/(?:character|classes|class-library|items|feats|divine|gods)(?:\/.*)?)?$/.test(p);
+-  const branchTypes=new Set(['class','item','feat','boon','god']);
++  const creatorRoute=p=>/^\/studio(?:\/(?:character|classes|class-library|items|feats|divine|gods|ancestries)(?:\/.*)?)?$/.test(p);
++  const branchTypes=new Set(['class','item','feat','boon','god','ancestry']);
+   const mayBranch=r=>creatorEnabled()&&r?.visibility==='public'&&branchTypes.has(r.type)&&(r.owner_id==='system:living-codex'||r.owner_id===identity()?.id||r.allow_derivatives!==false);
+   window.LivingCodexCreatorAccess=Object.freeze({enabled:creatorEnabled,isToolRoute:creatorRoute,mayBranch});
+   // These arrays are read-only view caches. Mutations MUST go through the DB;
+   // sync() refreshes them after writes. Do not push directly into them.
+-  let entries = [], publicEntries = [], savedEntries = [], personalCharacters = [], profiles = [], viewType = 'class', filter = 'all', codexEdition = 'campaign', notice = '',  pendingDependencyId = null, pendingCampaignId = null;
++  let entries = [], publicEntries = [], savedEntries = [], personalCharacters = [], profiles = [], viewType = 'class', dmEdition='campaign', filter = 'all', codexEdition = 'campaign', notice = '',  pendingDependencyId = null, pendingCampaignId = null;
+   let fetching = false, fetchAgain = false, pendingRedraw = false, lastCatalogRevision = '';
+   const live = () => entries.filter(x => x.campaign_id === campaign()?.id && x.enabled !== false);
+   const by = t => live().filter(x => x.type === t);
+@@ -213,7 +213,7 @@
+     }
+     updateNativeToolRules(cls);
+     man.classes.splice(0, man.classes.length, ...cls.map(x => ({name: x.name, group: x.source === 'official' ? 'core' : 'terravale', die: Number(x.class_data?.hit_die||x.hit_die)||8, saves: x.class_data?.saving_throws||[], skills: x.class_data?.skills?.from||[], skillCount: x.class_data?.skills?.choose??0, skillAll: !x.class_data?.skills?.from?.length, ancestries: campaign()?.enforce_ancestry_prerequisites===false ? [] : (x.required_ancestries||[]), startingProfileVerified: false})));
+-    man.ancestries.splice(0, man.ancestries.length, ...anc.map(x => ({campaignId:x.id,edition:x.edition,name: x.name, speed: Number(x.speed) || 30, size: x.size || 'Medium'})));
++    man.ancestries.splice(0, man.ancestries.length, ...anc.map(x => ({campaignId:x.id,edition:x.edition,name: x.name, speed: x.ancestry_data?Number(x.speed):Number(x.speed)||30, size: x.size || 'Medium', ancestry_data:x.ancestry_data})));
+     man.feats.splice(0, man.feats.length, ...featRows.map(x => ({id: x.id, name: x.name, ancestry:String(x.feat_data?.required_ancestry||x.ancestry).trim().toLowerCase(),
+       prerequisites:[x.feat_data?.required_ancestry||x.ancestry,x.feat_data?.required_class,x.feat_data?.required_other].filter(Boolean).join(', '),
+       requiredClass:x.feat_data?.required_class?.trim()||'',minLevel:x.feat_data?.min_level||1,benefits:x.feat_data?.benefits||x.description||'',bonus:[]})));
+@@ -285,7 +285,8 @@
+       await window.LivingCodexCampaigns?.refresh?.(false);
+       nativeCatalog();
+       nav();
+-      if (redraw && typeof renderPage === 'function') renderPage(false);
++      // Refresh cached records without interrupting an active ancestry form.
++      if (redraw && typeof renderPage === 'function' && !document.getElementById('byAncestryForge')) renderPage(false);
+     } catch (error) {
+       console.warn('[V4] campaign content sync failed:', error);
+     } finally {
+@@ -305,7 +306,7 @@
+     window.LivingCodexViews.createViews({
+       NAMES, TYPE, esc, campaign, identity, dm, player, live, by,
+       available: () => available(),
+-      getViewType: () => viewType,
++      getViewType: () => viewType, getDmEdition:()=>dmEdition,
+       getFilter: () => filter,
+       getEditionFilter: () => codexEdition,
+       getNotice: () => notice,
+@@ -323,6 +324,7 @@
+     const toolGroups=[
+       {name:'Character Creator',url:'/studio/character',desc:'Build personal characters without attaching them to a campaign.',meta:`${personalCharacters.length} saved`},
+       {name:'Class Forge',url:'/studio/classes',desc:'Create classes, subclasses and their progression.',meta:`${authored.filter(r=>r.type==='class').length} class records`},
++      {name:'Ancestry Forge',url:'/studio/ancestries',desc:'Write ancestry traits and starting mechanics.',meta:`${authored.filter(r=>r.type==='ancestry').length} ancestry records`},
+       {name:'Item Vault',url:'/studio/items',desc:'Build items, weapons and other equipment.',meta:`${authored.filter(r=>r.type==='item').length} item records`},
+       {name:'Feat Forge',url:'/studio/feats',desc:'Author feats and prerequisites.',meta:`${authored.filter(r=>r.type==='feat').length} feat records`},
+       {name:'Boon Forge',url:'/studio/divine',desc:'Create divine boons and charge-based rewards.',meta:`${authored.filter(r=>r.type==='boon').length} boon records`},
+@@ -374,7 +376,7 @@
+     if(!owner)return empty('Private Codex','Choose a local profile first.');
+     const own=publicEntries.filter(x=>x.owner_id===owner && ['class','item','feat','boon','god','ancestry','lore'].includes(x.type));
+     const TYPES={class:'Classes',item:'Items',feat:'Feats',boon:'Divine Boons',god:'Gods',ancestry:'Ancestries',lore:'Lore'};
+-    const editRoutes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods'};
++    const editRoutes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries'};
+     if(detailId){const selected=own.find(r=>r.id===decodeURIComponent(detailId));
+       if(!selected)return `<a href="#/studio/library">← Private Codex</a><p>Creation not found in this profile.</p>`;
+       return `<header class="page-intro"><div><div class="eyebrow">✦ MY COLLECTION</div><h1>${esc(selected.name)}</h1></div><a class="btn ghost" href="#/studio/library">← My Collection</a></header>
+@@ -492,6 +494,7 @@
+       out=identity()?.id?window.LivingCodexContentLibrary.render(parts[3],publicEntries,savedEntries,parts[4]):
+         empty('My library','Choose a local profile to access your saved versions.');
+     }
++    else if (p === '/studio/ancestries') out=player()?window.LivingCodexAncestryForge.render():empty('Ancestry Forge','Select a profile.');
+     else if (p === '/studio/gods') out=player() ?
+       window.LivingCodexGodForge.render(publicEntries):empty('God Forge','Select a profile.');
+     else if (p === '/studio/class-library') out = player() ?
+@@ -550,7 +553,7 @@
+         p.startsWith('/studio/') ? p.split('/')[2].replace(/\b\w/g, c => c.toUpperCase()) :
+         p.split('/').filter(Boolean).at(-1) || 'Dashboard';
+       const crumb = document.querySelector('.breadcrumb strong'); if (crumb) crumb.textContent = label;
+-      document.title = label + ' · Babylon V5.77.3';
++      document.title = label + ' · Babylon V5.77.4';
+       // The dashboard owns its own account-scoped navigation history. Record
+       // ONLY a successfully rendered destination; / itself is never recorded.
+       // This writes optional UI history, not campaign/character game records.
+@@ -659,10 +662,11 @@
+   }
+   function openBranchEditor(draft){
+     if(!creatorEnabled()||draft?.owner_id!==identity()?.id)throw Error('Enable creator tools and choose your own draft');
+-    const routes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods'};
++    const routes={class:'/studio/classes',item:'/studio/items',feat:'/studio/feats',boon:'/studio/divine',god:'/studio/gods',ancestry:'/studio/ancestries'};
+     if(!routes[draft.type])throw Error('Editor unavailable for this content type');
+     if(draft.type==='class')window.LivingCodexClassForge.begin(draft);
+     else if(draft.type==='item')window.LivingCodexItemVault.openDraft(draft.id);
++    else if(draft.type==='ancestry')window.LivingCodexAncestryForge.openDraft(draft.id);
+     else if(draft.type==='god')window.LivingCodexGodForge.openDraft(draft.id);
+     else window.LivingCodexWorkshops.openDraft(draft.type==='feat'?'feats':'divine',draft.id);
+     location.hash='#'+routes[draft.type];renderPage(false);return draft;
+@@ -671,9 +675,10 @@
+   document.addEventListener('click', async e => {
+     const b = e.target.closest('[data-v4-action]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation();
+     const action = b.dataset.v4Action, id = b.dataset.id;
++    if(action==='dm-edition'){dmEdition=b.dataset.type==='all'?'all':'campaign';renderPage(false);return;}
+     if (action === 'dm-type') {viewType = ['class','ancestry'].includes(b.dataset.type)?b.dataset.type:'class'; renderPage(false); return;}
+     if (action === 'filter') {filter = b.dataset.type; renderPage(false); return;}
+-    if (action === 'edition') {codexEdition = ['campaign','all','5e2014','5e2024','tv5e'].includes(b.dataset.type)?b.dataset.type:'campaign'; renderPage(false); return;}
++    if (action === 'edition') {codexEdition = ['campaign','all','5e2014','5e2024','tv5e','custom'].includes(b.dataset.type)?b.dataset.type:'campaign'; renderPage(false); return;}
+     if (action === 'cancel-dependency') {pendingDependencyId=null;pendingCampaignId=null;renderPage(false);return;}
+     try {
+       if (action === 'fork-class' || action === 'fork-content') {
+--- a/js/core/views.js
++++ b/js/core/views.js
+@@ -159,12 +159,12 @@
+       // campaign; 'all' exposes cross-edition content for research/importing.
+       const currentEdition=campaign()?.ruleset;
+       const editions=edition==='campaign' && currentEdition
+-        ? currentEdition==='tv5e'?['tv5e','5e2014']:[currentEdition]
++        ? [currentEdition]
+         : edition==='campaign'?null:edition==='all'?null:[edition];
+       const selectedEntries=all.filter(row=>row.type===selected &&
+-        (!editions || editions.includes(row.edition) || (selected!=='subclass' && row.source!=='starter-catalogue') || (selected==='subclass'&&edition==='campaign'&&['all','custom'].includes(row.edition))));
++        (!editions || editions.includes(row.edition) || (edition==='campaign'&&['all','custom'].includes(row.edition))));
+       const options=[...(campaign()?[['campaign','Current campaign']]:[]),
+-        ['all','All editions'],['5e2014','2014 · SRD 5.1'],['5e2024','2024 · SRD 5.2.1'],['tv5e','Tv5e · Terravale']];
++        ['all','All editions'],['5e2014','2014 · SRD 5.1'],['5e2024','2024 · SRD 5.2.1'],['tv5e','Tv5e · Terravale'],['custom','Custom']];
+       const counts=selectedEntries.length;
+       const divineFilters=['god','boon'].includes(selected)&&counts?`<div class="v547-divine-filters" role="group" aria-label="Filter divine references"><label>Divinity<select data-v547-divine-rank><option value="">All ranks</option><option value="major">Major / Greater gods</option><option value="minor">Minor gods</option></select></label>${selected==='boon'?`<label>Patron<select data-v547-divine-patron><option value="">All patrons</option>${[...new Set(selectedEntries.flatMap(x=>[x.boon_data?.patron,x.boon_data?.other_patron]).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label><label>Family / tier<select data-v547-divine-kind><option value="">All families</option>${['Tier 1','Tier 2','Tier 3','Tier 4','Tier 5','Minor Grace','Minor Intercession','Concordant'].map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label>`:''}</div>`:'';
+       const spoilerNotice=['god','boon'].includes(selected)&&hideTerravale?'<div class="v547-spoiler-notice"><strong>Terravale lore is hidden</strong><p>Your spoiler protection is on. Other public content can still appear here.</p><a href="#/profile/settings">Change in Profile Settings →</a></div>':'';
+@@ -260,7 +260,9 @@
+       const published=ctx.getPublicEntries().filter(x=>x.visibility==='public' && x.type===currentType);
+       const savedVersions=(ctx.getSavedEntries?.()||[]).map(x=>x.snapshot).filter(x=>
+         x&&x.type===currentType&&!published.some(p=>p.id===x.id));
+-      const choices=[...published,...savedVersions];
++      const allChoices=[...published,...savedVersions];
++      const allEditions=ctx.getDmEdition?.()==='all';
++      const choices=allChoices.filter(r=>allEditions||[c.ruleset,'custom','all'].includes(r.edition));
+       const enabledSources=new Set(enabled.map(x=>x.source_id).filter(Boolean));
+       const available=choices.filter(x=>!enabledSources.has(x.id) &&
+         !enabled.some(row=>row.name===x.name && row.edition===x.edition));
+@@ -278,7 +280,7 @@
+         ${dependencyWarning()}
+         <div class="v4-two-columns">
+           <section class="v4-editor"><h3>Available ${currentType==='class'?'classes':'ancestries'}</h3>
+-            <p class="v4-muted">Select existing entries. Catalogue references are not yet complete class progressions.</p>
++            <div class="v4-pills" role="group" aria-label="Available rulesets">${[['campaign','Campaign + custom'],['all','All editions']].map(([k,label])=>`<button type="button" data-v4-action="dm-edition" data-type="${k}" class="${(allEditions?'all':'campaign')===k?'selected':''}">${label}</button>`).join('')}</div><p class="v4-muted">Select existing entries. Reference-only records may have incomplete mechanics.</p>
+             <div class="v48-scroll-list">${available.length?available.map(x=>
+               `<div class="v4-entry-row"><div><strong>${esc(x.name)}</strong><small>${esc(editionLabel(x.edition||'Custom'))} · ${x.catalogue_status==='reference'?'Reference only':savedVersions.some(v=>v.id===x.id)?'Saved pinned version':'Creator content'}
+                 ${(x.required_ancestries||[]).length?` · Requires ${esc(x.required_ancestries.join(' / '))}`:''}</small></div>
+--- a/js/legacy/004-rules-v219.js
++++ b/js/legacy/004-rules-v219.js
+@@ -32,8 +32,9 @@
+  Human:[['flex111','Three different +1 increases'],['flex21','One +2 and one +1']],
+  Oni:[['str2-con1','Strength +2 · Constitution +1'],['con2-str1','Constitution +2 · Strength +1'],['flex21','Flexible · +2 and +1']]
+ };
+-const getASI=n=>configurations[n]||[['flex21','Flexible · +2 and +1 (DM review)'],['flex111','Flexible · three +1 increases (DM review)']];
++const getASI=n=>R.ancestry(n)?.ancestry_data?window.LivingCodexAncestryRules.MODES.filter(([k])=>k===R.ancestry(n).ancestry_data.asi_mode):configurations[n]||[['flex21','Flexible · +2 and +1 (DM review)'],['flex111','Flexible · three +1 increases (DM review)']];
+ function validASI(a,selected){
++ const authored=R.ancestry(a)?.ancestry_data;if(authored)return window.LivingCodexAncestryRules.bonus(authored,selected);
+  const modes=getASI(a);const mode=selected?.mode;
+  const choice=modes.find(([m])=>m===mode);
+  if(!choice)return {valid:false,bonus:{},issue:'Choose an ancestry ability-score increase pattern.'};
+@@ -54,7 +55,7 @@
+  }else return {valid:false,bonus:{},issue:'Unknown ancestry ability-score pattern.'};
+  return {valid:true,bonus,issue:''};
+ }
+-function asiSchema(a,sel){const mode=sel?.mode||'',locked=mode==='dex2-other1'?{DEX:2}:mode==='con2-str1'?{CON:2,STR:1}:mode==='con2-wis1'?{CON:2,WIS:1}:mode==='str2-con1'?{STR:2,CON:1}:{};return {modes:getASI(a),selected:mode,locked,check:validASI(a,sel)}}
++function asiSchema(a,sel){const mode=sel?.mode||'',locked=mode==='fixed'?(R.ancestry(a)?.ancestry_data?.fixed||{}):mode==='dex2-other1'?{DEX:2}:mode==='con2-str1'?{CON:2,STR:1}:mode==='con2-wis1'?{CON:2,WIS:1}:mode==='str2-con1'?{STR:2,CON:1}:{};return {modes:getASI(a),selected:mode,locked,check:validASI(a,sel)}}
+ const originalCompute=R.compute;
+ R.compute=function(d){
+  const base=originalCompute({...d,ancestryFeat:'',featAbilityStat:''});
+--- a/js/legacy/005-creator-v218.js
++++ b/js/legacy/005-creator-v218.js
+@@ -88,10 +88,10 @@
+ }
+ function creatorASIStage(d){if(!d.ancestry)return '<div class="creator-inline-note">Choose an ancestry first.</div>';const schema=TVR.asiSchema(d.ancestry,d.ancestryASI),sel=d.ancestryASI,mode=sel.mode;
+  const statPick=(field,label,excluded='')=>`<label class="v219-asi-field">${label}<select data-creator-asi="${field}"><option value="">Choose an ability</option>${TVR.STAT.filter(k=>k!==excluded).map(k=>`<option value="${k}" ${sel[field]===k?'selected':''}>${creatorScoreNames[k.toLowerCase()]}</option>`).join('')}</select></label>`;
+- return `<section class="v219-asi-panel" aria-label="Ancestry ability score increases"><div class="v219-panel-heading"><div><span class="v2-overline">PUBLISHED ANCESTRY OPTIONS · ${safe(d.ancestry.toUpperCase())}</span><h3>Choose your ancestry increases</h3></div><span class="v219-source-tag">Player Primer</span></div><p>These choices come from the published ancestry rules. They are added to your standard array and any confirmed feat increase before deriving your level-one statistics.</p>
++ return `<section class="v219-asi-panel" aria-label="Ancestry ability score increases"><div class="v219-panel-heading"><div><span class="v2-overline">PUBLISHED ANCESTRY OPTIONS · ${safe(d.ancestry.toUpperCase())}</span><h3>Choose your ancestry increases</h3></div><span class="v219-source-tag">${TVR.ancestry(d.ancestry)?.ancestry_data?"Authored ancestry":"Player Primer"}</span></div><p>These choices come from the published ancestry rules. They are added to your standard array and any confirmed feat increase before deriving your level-one statistics.</p>
+  <div class="v219-asi-modes">${schema.modes.map(([id,label])=>`<button type="button" data-creator-action="asi-mode" data-value="${id}" class="${mode===id?'selected':''}" aria-pressed="${mode===id}">${mode===id?'✓':'◇'} ${safe(label)}</button>`).join('')}</div>
+- ${mode==='flex21'?`<div class="v219-asi-choices">${statPick('primary','Increase by +2')}${statPick('secondary','Increase a different ability by +1',sel.primary)}</div>`:mode==='flex111'?`<div class="v219-asi-choices">${statPick('primary','First +1')}${statPick('secondary','Second +1',sel.primary)}${statPick('third','Third +1')}</div>`:mode==='dex2-other1'?`<div class="v219-asi-choices"><div class="v219-fixed">DEX +2 <small>Fixed by ancestry option</small></div>${statPick('secondary','Increase one other ability by +1','DEX')}</div>`:mode?`<div class="v219-fixed">${Object.entries(schema.locked).map(([k,v])=>`${k} +${v}`).join('  ·  ')} <small>Fixed by ancestry option</small></div>`:''}
+- <div class="v219-asi-status ${schema.check.valid?'good':'pending'}">${schema.check.valid?'✓ Ancestry increases assigned: '+Object.entries(schema.check.bonus).map(([k,v])=>k+' +'+v).join(' · '):safe(schema.check.issue)}</div></section>`;
++ ${mode==='flex21'?`<div class="v219-asi-choices">${statPick('primary','Increase by +2')}${statPick('secondary','Increase a different ability by +1',sel.primary)}</div>`:mode==='flex111'?`<div class="v219-asi-choices">${statPick('primary','First +1')}${statPick('secondary','Second +1',sel.primary)}${statPick('third','Third +1')}</div>`:mode==='dex2-other1'?`<div class="v219-asi-choices"><div class="v219-fixed">DEX +2 <small>Fixed by ancestry option</small></div>${statPick('secondary','Increase one other ability by +1','DEX')}</div>`:mode==='none'?'<div class="v219-fixed">No ancestry ability increases</div>':mode?`<div class="v219-fixed">${Object.entries(schema.locked).map(([k,v])=>`${k} +${v}`).join('  ·  ')} <small>Fixed by ancestry option</small></div>`:''}
++ <div class="v219-asi-status ${schema.check.valid?'good':'pending'}">${schema.check.valid?'✓ '+(Object.entries(schema.check.bonus).map(([k,v])=>k+' +'+v).join(' · ')||'No ancestry increases'):safe(schema.check.issue)}</div></section>`;
+ }
+ function creatorAbilitiesStage(d){const r=TVR.compute(d),chosen=creatorActiveStat.toLowerCase(),feat=TVR.feat(d.ancestryFeat);const effective=TVR.STAT.map(s=>({stat:s,lower:s.toLowerCase(),base:Number(d.scores[s.toLowerCase()]),final:r.scores[s]}));
+  return creatorLede(5,'Shape your strengths.','Select an ability, then assign a number from the pool. Every number is always used exactly once—choosing an assigned number swaps the two values.')+
+--- a/js/legacy/008-sheet-v220.js
++++ b/js/legacy/008-sheet-v220.js
+@@ -60,7 +60,7 @@
+ function originPanel(c){
+  const record=c.heritageRecord||{},a=record.source||{},r=c.rulesV217||{},feat=record.feat;
+  const bonus=Object.entries(r.ancestryBonus||{}).filter(([,v])=>Number(v)).map(([k,v])=>k+' '+sheetV221Signed(v));
+- const meta=[a.edition,record.version?'v'+record.version:null,a.size,a.speed?a.speed+' ft base':null,c.classification].filter(Boolean);
++ const meta=[a.edition,record.version?'v'+record.version:null,a.size,a.speed!=null?a.speed+' ft base':null,c.classification].filter(Boolean);
+  const traits=(Array.isArray(a.traits)?a.traits:[]).map(t=>typeof t==='string'?t:[t?.name,t?.description].filter(Boolean).join(' · '));
+  const next=[5,9,13,17].find(n=>n>c.level);
+  return `<section class="sheet20-panel"><div class="sheet20-panel-heading"><span>ANCESTRY & PROGRESSION</span></div>

@@ -1,10 +1,11 @@
 """Build the independent local preview from the reviewed HTML-first release."""
 from pathlib import Path
-import hashlib, tarfile, re, json
+import hashlib, tarfile, re, json, shutil, subprocess
 root=Path(__file__).resolve().parents[1]
 src=root/'site-overrides/babylon/5.77.3.tar.gz'
 assert hashlib.sha256(src.read_bytes()).hexdigest()=='d3cb9775a338880726c40610f7c84c1ca9d0e4f603df41e7adaf65502432a9b7'
 dest=root/'published/babylon'
+if dest.exists(): shutil.rmtree(dest)  # generated Babylon output only
 dest.mkdir(parents=True,exist_ok=True)
 with tarfile.open(src) as archive:
     entries=archive.getmembers()
@@ -13,11 +14,18 @@ with tarfile.open(src) as archive:
         assert item.isfile() and re.fullmatch(r'(?:index.html|LICENSES_SRD.md|art/(?:archive|campaign)\.webp|(?:js|css)/(?:core|legacy)/[\w.-]+\.(?:js|css))',item.name),item.name
         path=dest/item.name
         path.parent.mkdir(exist_ok=True,parents=True)
-        data=archive.extractfile(item).read()
-        if path.suffix in ('.js','.html'):
-            # V2 and Babylon live on the same origin. Namespace even legacy draft keys.
-            data=data.replace(b'localStorage.',b'babylonStorage.').replace(b'living-codex-v4-local',b'terravale-babylon-preview-v1')
-            assert not re.search(rb'sb_secret_|sb_publishable_|supabase\.co|postgres(?:ql)?://|eyJhbGci|github_pat_',data)
+        path.write_bytes(archive.extractfile(item).read())
+patch=root/'site-overrides/babylon/5.77.4.patch'
+assert hashlib.sha256(patch.read_bytes()).hexdigest()=='dc62d0bc1e803e290e93d3474d65dcfa3b74adb4eed8a5e052257607388f537f'
+subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
+files=[p for p in dest.rglob('*') if p.is_file()]
+assert len(files)==158
+for path in files:
+    assert re.fullmatch(r'(?:index.html|LICENSES_SRD.md|art/(?:archive|campaign)\.webp|(?:js|css)/(?:core|legacy)/[\w.-]+\.(?:js|css))',str(path.relative_to(dest))),path
+    if path.suffix in ('.js','.html'):
+        # V2 and Babylon live on the same origin. Namespace even legacy draft keys.
+        data=path.read_bytes().replace(b'localStorage.',b'babylonStorage.').replace(b'living-codex-v4-local',b'terravale-babylon-preview-v1')
+        assert not re.search(rb'sb_secret_|sb_publishable_|supabase\.co|postgres(?:ql)?://|eyJhbGci|github_pat_',data)
         path.write_bytes(data)
 entry=dest/'index.html'
 html=entry.read_text()
@@ -48,7 +56,7 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
 html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
-assert html.count('id="tv-preview"')==1 and 'V5.77.3' in html
+assert html.count('id="tv-preview"')==1 and 'V5.77.4' in html
 for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).is_file(),asset
 entry.write_text(html)
-print('Babylon V5.77.3 · local-only preview assembled')
+print('Babylon V5.77.4 · local-only preview assembled')
