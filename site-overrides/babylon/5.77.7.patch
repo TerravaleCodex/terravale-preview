@@ -1,0 +1,381 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.6</title>
++<title>Babylon · Living Codex V5.77.7</title>
+ <!--
+@@ -386,2 +386,3 @@
+ <script src="./js/core/v526-hub-parity.js"></script>
++<script src="./js/core/codex-browser.js"></script>
+ <script src="./js/core/platform.js"></script>
+@@ -410,2 +411,3 @@
+ <link rel="stylesheet" href="./css/core/babylon-play.css">
++<link rel="stylesheet" href="./css/core/codex-browser.css">
+ <script src="./js/core/babylon.js"></script>
+--- /dev/null
++++ b/css/core/codex-browser.css
+@@ -0,0 +1,70 @@
++/* Shared public library frame */
++html body #pageRoot.content[data-book=codex]:has(.bx-shell){width:100%!important;max-width:none!important;padding:0!important;margin:0!important;display:block}
++#pageRoot .bx-shell{display:grid;grid-template-columns:clamp(260px,20.75vw,320px) minmax(0,1fr);align-items:start;min-height:calc(100dvh - 78px);font:15px/1.5 var(--by-font);color:var(--ink);--sheet:var(--surface,var(--panel));--stroke:1px solid var(--edge)}
++#pageRoot #bx-side{position:sticky;top:78px;max-height:calc(100dvh - 78px);overflow:auto;background:var(--sheet);border-right:var(--stroke);padding:34px 22px 26px;min-height:calc(100dvh - 78px);scrollbar-width:thin}
++#pageRoot .bx-main{width:100%;max-width:1480px;margin:0 auto;padding:36px clamp(28px,5vw,94px) 76px}
++#pageRoot .bx-shell :is(.bx-open,.bx-versions a,.bx-paths a,.bx-actions a,#bx-side a){color:inherit;text-decoration:none}
++#pageRoot .bx-shell :is(.bx-between,aside,.bx-versions,.bx-paths,.bx-heading) :is(button,a),#pageRoot .bx-shell .bx-heading button{font:600 14px/1.35 var(--by-font);padding:10px 12px;min-height:38px;display:inline-flex;gap:9px;align-items:center;justify-content:center;border-radius:10px;background:transparent;border:0;color:inherit;cursor:pointer}
++#pageRoot .bx-shell .icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;flex:none}
++#pageRoot #bx-side .bx-label{font:700 11px/1.5 var(--by-font);letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin-bottom:11px}
++#pageRoot #bx-side nav{display:grid;gap:2px;margin:0 0 14px}
++#pageRoot #bx-side nav a{justify-content:flex-start;min-height:40px}
++#pageRoot #bx-side small{margin-left:auto;color:var(--soft);font:12px var(--by-font)}
++#pageRoot #bx-side label{display:grid;gap:7px;font:13px var(--by-font);margin:14px 0}
++#pageRoot #bx-side select{width:100%;height:42px;padding:0 10px;background:var(--sheet);color:var(--ink);border:var(--stroke);border-radius:10px}
++#pageRoot #bx-side .bx-ed,#pageRoot .bx-versions{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:25px}
++#pageRoot #bx-side .bx-ed button,#pageRoot .bx-shell .bx-versions a,#pageRoot .bx-shell .bx-paths a{border:var(--stroke);font-size:12px;min-height:34px;padding:7px 10px}
++#pageRoot #bx-side .bx-ed button{flex:1 0 auto;white-space:nowrap;padding:7px 4px}
++#pageRoot #bx-side :is([aria-pressed=true],[aria-current],button:hover,a:hover),#pageRoot .bx-shell .bx-versions a:is(:hover,[aria-current]),#pageRoot .bx-shell .bx-paths a:hover,#pageRoot .bx-row:hover{background:var(--by-tint);color:var(--accent)}
++#pageRoot .bx-shell .bx-versions a[aria-current]{border-color:var(--accent)}
++#pageRoot .bx-shell .bx-heading,#pageRoot .bx-shell .bx-between{display:flex;align-items:center;justify-content:space-between;gap:10px}
++#pageRoot .bx-shell .bx-heading{margin-bottom:20px}
++#pageRoot .bx-shell .bx-heading h1,#pageRoot .bx-shell .v49-reader-header h2,#pageRoot .bx-welcome h1{font:normal clamp(36px,3.5vw,56px)/1.12 Georgia,serif;letter-spacing:-.045em;margin:0;color:var(--ink)}
++#pageRoot .bx-shell .bx-search{display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--sheet);border:var(--stroke);border-radius:12px;color:var(--soft)}
++#pageRoot .bx-shell .bx-search input{width:100%;min-width:0;font:16px var(--by-font);box-shadow:none;color:var(--ink);background:transparent;border:0;padding:0;height:58px;border:0!important}
++#pageRoot .bx-shell .bx-between{font:14px var(--by-font);color:var(--soft);margin:20px 0}
++#pageRoot .bx-shell .bx-between button:disabled{opacity:.55;cursor:default}
++#pageRoot .bx-list,#pageRoot .bx-spell,#pageRoot .bx-shell article.v49-reader,#pageRoot .bx-welcome{background:var(--sheet);border:var(--stroke);border-radius:19px;box-shadow:var(--by-shadow);overflow:hidden}
++#pageRoot .bx-spell,#pageRoot .bx-welcome,#pageRoot .bx-list>p{padding:clamp(20px,4vw,56px)}
++#pageRoot .bx-welcome{max-width:700px;margin:6vh auto}
++#pageRoot .bx-row{display:flex;align-items:center;gap:12px;padding:0 17px;min-height:74px}
++#pageRoot .bx-row+.bx-row{border-top:var(--stroke)}
++#pageRoot .bx-open{flex:1;display:flex;gap:16px;align-items:center;min-width:0;padding:15px 0;align-self:stretch}
++#pageRoot .bx-open>span{background:var(--by-tint);color:var(--accent);width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
++#pageRoot .bx-open strong,#pageRoot .bx-open small{display:block;font:600 16px/1.4 var(--by-font)}
++#pageRoot .bx-open small{font:12px/1.45 var(--by-font);color:var(--soft)}
++#pageRoot .bx-row .bx-versions{margin:0;justify-content:flex-end;max-width:50%}
++#pageRoot .bx-shell .bx-main>:is(.page-intro,.v49-back),#pageRoot .bx-shell .v536-reader-save,#pageRoot .bx-shell .v515-class-coverage,#pageRoot .bx-shell .bx-main [data-bx-toggle]{display:none}
++#pageRoot .bx-shell .v510-reader-layout{display:block;width:100%;max-width:none}
++#pageRoot .bx-shell .v510-reader-sidebar{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:16px;position:static;margin-top:22px}
++#pageRoot .bx-shell .v49-reader-header{padding:clamp(18px,4vw,52px) clamp(18px,4vw,52px) 12px;background:transparent;border:0}
++#pageRoot .bx-shell .v49-reader-header h2{margin:12px 0 20px;font-size:clamp(36px,4.6vw,64px)}
++#pageRoot .bx-shell .v49-reader-body{padding:0 clamp(18px,4vw,52px) 22px}
++#pageRoot .bx-shell .bx-paths{margin:14px 0 25px}
++#pageRoot .bx-shell .bx-paths a{margin:0 7px 8px 0}
++#pageRoot .bx-shell .bx-paths h3{font:normal 26px Georgia;margin:0 0 14px}
++@media(max-width:850px){
++ body:has(.bx-shell) #babylon-bar{height:60px;padding-top:0;align-items:center;backdrop-filter:none;background:var(--surface,var(--panel))}
++ body:has(.bx-shell) #babylon-bar .by-spaces{position:fixed;inset:auto 0 0;transform:none;display:flex;background:var(--surface,var(--panel));border-top:1px solid var(--edge);padding-bottom:env(safe-area-inset-bottom)}
++ body:has(.bx-shell) #babylon-bar .by-spaces a{flex:1;flex-direction:column;gap:3px;font-size:12px;padding:10px;border-radius:0;min-height:62px}
++ body:has(.bx-shell) #babylon-bar .by-spaces a[aria-current]{box-shadow:inset 0 3px var(--accent)}
++ #pageRoot .bx-shell{display:flex;flex-direction:column;min-height:auto}
++ #pageRoot .bx-shell .bx-main{padding:20px 16px calc(95px + env(safe-area-inset-bottom))}
++ #pageRoot .bx-shell #bx-side{display:none;position:static;width:100%;min-height:0;max-height:none;border:0;border-bottom:var(--stroke);padding:16px}
++ #pageRoot .bx-shell #bx-side.bx-visible{display:block;order:1;margin-bottom:95px}
++ #pageRoot .bx-shell:has(.bx-visible) .bx-main{padding-bottom:0}
++ #pageRoot .bx-shell:has(.bx-visible) .bx-main>:not(.bx-heading,.bx-actions){display:none}
++ #pageRoot .bx-shell #bx-side nav{grid-template-columns:repeat(2,minmax(0,1fr))}
++ #pageRoot .bx-shell #bx-side nav a{padding:9px 5px;font-size:13px;gap:5px}
++ #pageRoot .bx-shell .bx-main [data-bx-toggle]{display:flex;background:var(--sheet);border:var(--stroke)}
++ #pageRoot .bx-shell .bx-heading h1{font-size:32px}
++ #pageRoot .bx-shell .bx-between{margin:12px 0;font-size:12px}
++ #pageRoot .bx-row{padding:0 9px;gap:5px;min-height:63px}
++ #pageRoot .bx-open{gap:9px;padding:11px 0}
++ #pageRoot .bx-open>span{width:32px;height:35px;border-radius:9px}
++ #pageRoot .bx-open strong{font-size:14px}
++ #pageRoot .bx-shell .bx-row .bx-versions{gap:4px;max-width:48%}
++ #pageRoot .bx-shell .bx-row .bx-versions a{padding:8px 5px;font-size:11px}
++ #pageRoot .bx-shell .bx-actions :is(button,a){font-size:13px;padding:9px 6px}
++}
++
+--- a/css/core/v548-creator-access.css
++++ b/css/core/v548-creator-access.css
+@@ -2,3 +2,3 @@
+ html[data-creator-tools="off"] [data-v4-group="studio"],
+-html[data-creator-tools="off"] a[href="#/studio"],
++html[data-creator-tools="off"] a[href="#/studio"]:not(#babylon-forge),
+ html[data-creator-tools="off"] a[href="#/studio/character"],
+--- /dev/null
++++ b/js/core/codex-browser.js
+@@ -0,0 +1,130 @@
++/* The public directory and the reader share one filter model. No campaign writes. */
++(()=>{
++'use strict';
++const shelves={all:['Everything','globe'],class:['Classes','book'],subclass:['Subclasses','scroll'],ancestry:['Ancestries','runes'],feat:['Feats','star'],spells:['Spells','runes'],item:['Items','swords'],god:['Gods','crown'],boon:['Boons','heart'],saved:['Saved','bookmark']};
++const editions={all:'All',tv5e:'Tv5e','5e2014':'2014','5e2024':'2024',custom:'Custom'};
++const icon=id=>`<svg class="icon" aria-hidden="true"><use href="#i-${id}"/></svg>`;
++const href=k=>'#/public-codex'+(k==='all'?'':'/'+k);
++const url=r=>href(r.type)+'/'+encodeURIComponent(r.id);
++const key=r=>JSON.stringify([r.type,r.name,r.parent_class_name||r.boon_data?.patron||'',r.owner_id&&r.owner_id!=='system:living-codex'?r.id:'']);
++const fresh=()=>({q:'',page:1,filters:{}});
++let owner,models={},update,active,origin,returnTo;
++function render({path,all,ctx,hideTerravale,warning}){
++ const {esc:e,identity,campaign,dm}=ctx,who=identity()?.id;
++ if(owner!==who){owner=who;models={};origin=returnTo=null}
++ const api=window.LivingCodexSpellUI,parts=path.split('/'),id=parts[3],advanced=parts[2]==='spells'&&id==='advanced';
++ const name=parts[2]==='spell'?'spells':parts[2];
++ const k=Object.hasOwn(shelves,name)?name:'all',label=shelves[k][0];
++ const local=ctx.getPublicEntries().filter(r=>r.type==='spell'&&r.visibility==='public'&&r.spell_data);
++ const refs=['2014','2024','tv5e'].flatMap(ed=>api.publicSpells(ed).map(s=>({...s,type:'spells',edition:ed==='tv5e'?ed:'5e'+ed,reference:s})));
++ const list=[...all,...local,...refs],item=id&&list.find(r=>r.type===parts[2]&&r.id===id);
++ const category=r=>r.type==='spell'?'spells':r.type;
++ const saved=new Set(ctx.getSavedEntries().filter(s=>s.owner_id===who).map(s=>s.source_id));
++ const selected=ctx.getEditionFilter(),ed=selected==='campaign'&&!campaign()?'all':selected;
++ const subset=list.filter(r=>ed==='all'||(ed==='campaign'?[campaign()?.ruleset,'custom','all'].includes(r.edition):r.edition===ed));
++ const match=(r,t)=>t==='all'||(t==='saved'?saved.has(r.id):category(r)===t);
++ const state=models[k]??=fresh();
++ const pool=subset.filter(r=>match(r,k));
++ const core=new Set(all.filter(r=>r.type==='class'&&['5e2014','5e2024'].includes(r.edition)).map(r=>r.name));
++ const family=r=>r.edition==='custom'?'Custom':core.has(r.name)?'Core':'Terravale original';
++ const spell=r=>r.spell_data||r;
++ const facets={
++ class:[['Class family',family]],subclass:[['Parent class',r=>r.parent_class_name]],
++ feat:[['Category',r=>r.feat_data?.category]],god:[['Divinity',r=>r.god_data?.rank||'major']],
++ boon:[['Divinity',r=>r.boon_data?.kind?.startsWith('Minor')?'minor':'major'],['Patron',r=>[r.boon_data?.patron,r.boon_data?.other_patron]],['Family / tier',r=>r.boon_data?.kind]],
++ spells:[['Spell level',r=>spell(r).level?'Level '+spell(r).level:'Cantrip'],['School',r=>spell(r).school],['Class',r=>spell(r).classes],['Casting',r=>[spell(r).ritual&&'Ritual',spell(r).concentration&&'Concentration']]]
++ }[k]||[];
++ const values=(f,r)=>[f(r)].flat().filter(Boolean).map(String);
++ const controls=facets.map(([title,f],i)=>{
++   const options=[...new Set(pool.flatMap(r=>values(f,r)))].sort();
++   if(!options.includes(state.filters[i]))delete state.filters[i];
++   return `<label>${title}<select data-bx-facet="${i}"><option value="">All</option>${options.map(x=>`<option ${state.filters[i]===x?'selected':''} value="${e(x)}">${e(x)}</option>`).join('')}</select></label>`;
++ }).join('');
++ const side=`<aside id="bx-side" aria-label="Codex filters"><div class="bx-label">Ruleset</div><div class="bx-ed">${Object.entries({...editions,...(campaign()?{campaign:'Current campaign'}:{})}).map(([t,n])=>`<button data-v4-action="edition" data-type="${t}" aria-pressed="${ed===t}">${n}</button>`).join('')}</div>
++ <div class="bx-label">Browse</div><nav>${Object.entries(shelves).map(([t,[n,ic]])=>`<a href="${href(t)}" ${k===t?'aria-current="page"':''}>${icon(ic)}${n}<small>${subset.filter(r=>match(r,t)).length}</small></a>`).join('')}</nav>
++ ${controls}<button data-bx-clear>↶　Clear filters</button>${k==='spells'?'<a href="#/public-codex/spells/advanced">Advanced spell browser</a>':''}${k==='saved'?'<a href="#/studio/library">My library · all saved versions</a>':''}</aside>`;
++ const meta=r=>{
++  const d=r.class_data||{},die=d.hit_die||r.hit_die;
++  if(k==='all'||k==='saved')return shelves[category(r)][0];
++  if(k==='class')return [die?'d'+die:'',d.primary_abilities?.join(' / ')].filter(Boolean).join(' · ')||family(r);
++  if(k==='spells')return [spell(r).level?'Level '+spell(r).level:'Cantrip',spell(r).school].filter(Boolean).join(' · ');
++  return r.parent_class_name||r.feat_data?.category||r.boon_data?.patron||r.god_data?.rank||editions[r.edition]||'Community';
++ };
++ const order=r=>Object.keys(editions).indexOf(r.edition);
++ const chips=(rows,current)=>`<div class="bx-versions">${rows.map(r=>`<a href="${url(r)}" aria-label="${e(r.name)} · ${e(editions[r.edition]||r.edition||'Community')}" ${r===current?'aria-current="page"':''}>${e(editions[r.edition]||r.edition||'Community')}</a>`).join('')}</div>`;
++ function results(){
++  const words=state.q.toLowerCase().trim().split(/\s+/),groups=new Map();
++  let total=0;
++  for(const r of pool){
++   if(facets.some(([,f],i)=>state.filters[i]&&!values(f,r).includes(state.filters[i])))continue;
++   const text=[r.name,r.description,meta(r),editions[r.edition],r.feat_data?.required_ancestry,r.required_ancestries,spell(r).classes,r.parent_class_name].join(' ').toLowerCase();
++   if(!words.every(w=>text.includes(w)))continue;
++   const group=key(r);
++   if(!groups.has(group))groups.set(group,[]);
++   groups.get(group).push(r);total++;
++  }
++  const rows=[...groups.values()].sort((a,b)=>a[0].name.localeCompare(b[0].name));
++  const pages=Math.max(1,Math.ceil(rows.length/12)),n=state.page=Math.min(state.page,pages);
++  return `<div class="bx-between" role="status"><span>${rows.length} results　·　${total} entries</span><span>Page ${n} of ${pages}</span></div>
++  <div class="bx-list">${rows.slice(12*(n-1),12*n).map(group=>{
++    group.sort((a,b)=>order(a)-order(b));const r=group[0];
++    return `<div class="bx-row"><a class="bx-open" href="${url(r)}"><span>${icon(shelves[category(r)][1])}</span><div><strong>${e(r.name)}</strong><small>${e(group.length>1&&k==='class'?'Core class':meta(r))}</small></div></a>${chips(group)}</div>`;
++  }).join('')||'<p>No matches. Try another search or clear filters.</p>'}</div>
++  ${pages>1?`<div class="bx-between"><button data-bx-page="-1" ${n===1?'disabled':''}>← Previous</button><button data-bx-page="1" ${n===pages?'disabled':''}>Next →</button></div>`:''}`;
++ }
++ active=k;
++ const filters='<button data-bx-toggle aria-controls="bx-side" aria-expanded="false">☷　Filters</button>';
++ let body='';
++ if(!id){
++  origin=k;returnTo=null;update=results;
++  body=`<div class="bx-heading"><h1>${label}</h1>${filters}</div>
++  <label class="bx-search">${icon('search')}<input type="search" aria-label="Search ${label.toLowerCase()}" placeholder="Search ${label.toLowerCase()}…" value="${e(state.q)}"></label>
++  <div id="bx-results">${results()}</div>`;
++ }else{
++  update=null;
++  const back=returnTo??k;
++  const save=item&&!item.reference?`<button data-v4-action="save-personal" data-id="${e(id)}" ${saved.has(id)?'disabled':''}>${icon('bookmark')}${saved.has(id)?'Saved':'Save'}</button>`:'';
++  body=`<div class="bx-between bx-actions"><a href="${href(back)}">←　Results</a>${filters}${save}</div>`;
++  if(advanced)body+=api.library();
++  else if(!item)body+='<p>This reference is unavailable or hidden by your profile settings.</p>';
++  else{
++   const peers=list.filter(r=>key(r)===key(item)).sort((a,b)=>order(a)-order(b));
++   const versions=chips(peers,item);
++   const paths=k==='class'?list.filter(r=>r.type==='subclass'&&r.parent_class_id===id):[];
++   const related=paths.length?`<section class="bx-paths"><h3>Subclasses</h3>${paths.map(r=>`<a href="${url(r)}">${e(r.name)}</a>`).join('')}</section>`:'';
++   if(item.reference)body+=`<article class="bx-spell v542-detail">${versions}${api.detail(item.reference)}</article>`;
++   else{
++    const reader=k==='subclass'?window.LivingCodexCommunity.subclassDetail(item):window.LivingCodexContentDetails.render(item,item.type,dm(),{relatedBoons:k==='god'?all.filter(x=>x.type==='boon'&&[x.boon_data?.patron_id,x.boon_data?.other_patron_id].includes(id)):[]});
++    body+=reader.replace('</h2>',()=>'</h2>'+versions).replace('<div class="v49-reader-body">',()=>'<div class="v49-reader-body">'+related);
++   }
++  }
++ }
++ const spoiler=hideTerravale&&['god','boon'].includes(k)?'<p>Terravale lore is hidden. <a href="#/profile/settings">Profile settings</a></p>':'';
++ return `<div class="bx-shell">${side}<div class="bx-main">${warning}${ctx.getNotice()?'<p role="status">'+e(ctx.getNotice())+'</p>':''}${spoiler}${body}</div></div>`;
++}
++document.addEventListener('input',ev=>{
++ if(!ev.target.matches?.('.bx-search input')||!update)return;
++ const m=models[active];m.q=ev.target.value;m.page=1;
++ document.getElementById('bx-results').innerHTML=update();
++});
++document.addEventListener('change',ev=>{
++ const i=ev.target.dataset?.bxFacet;if(i==null)return;
++ const m=models[active];m.filters[i]=ev.target.value;m.page=1;
++ if(!update)location.hash=href(active);else renderPage(false);
++});
++document.addEventListener('click',ev=>{
++ const b=ev.target.closest?.('.bx-shell a,.bx-shell button');if(!b)return;
++ const m=models[active],side=document.getElementById('bx-side');
++ if(b.closest('#bx-results'))returnTo=origin;
++ if(b.hasAttribute('data-bx-toggle')){
++  const open=side.classList.toggle('bx-visible');b.setAttribute('aria-expanded',String(open));return;
++ }
++ if(b.closest('#bx-side')){
++   if(b.hasAttribute('data-bx-clear')){models[active]=fresh();side.querySelector('[data-type="all"]').click();if(!update)location.hash=href(active);return}
++   if(b.dataset.v4Action==='edition'){m.page=1;m.filters={};if(!update)location.hash=href(active)}
++   if(b.tagName==='A')side.classList.remove('bx-visible');
++ }
++ if(b.dataset.bxPage){m.page+=Number(b.dataset.bxPage);renderPage(true)}
++},true);
++window.BabylonCodex={render};
++})();
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -240,3 +240,3 @@
+     const forge = document.getElementById('babylon-forge');
+-    if (forge) forge.hidden = !creatorEnabled();
++    if (forge) forge.hidden = false;
+   }
+@@ -459,3 +459,3 @@
+     if(p==='/studio/spells'&&creatorEnabled()&&window.LivingCodexSpellForge?.retainActiveForm()){nav();return;}
+-    if (creatorRoute(p)&&!creatorEnabled()) out=H('YOUR WORKSPACE','Creator tools are off')+empty('Enable Creator Studio when you need it','Your Public Codex, campaigns, characters and saved references are still available.')+'<a class="btn primary" href="#/profile/settings">Open profile settings</a>';
++    if (creatorRoute(p)&&!creatorEnabled()) out='<section class="bx-welcome"><h1>Forge</h1><p>Create classes, spells, ancestries and more. Enable creator tools for this profile to start writing or branch from published content.</p><button class="btn primary" data-v548-creator-toggle>Enable creator tools</button> <a class="btn ghost" href="#/profile/settings">Profile settings</a><p id="v548-creator-status" role="status"></p></section>';
+     else if (p === '/') out = window.LivingCodexDashboard.render();
+@@ -559,3 +559,3 @@
+       const crumb = document.querySelector('.breadcrumb strong'); if (crumb) crumb.textContent = label;
+-      document.title = label + ' · Babylon V5.77.4';
++      document.title = label + ' · Babylon V5.77.7';
+       // The dashboard owns its own account-scoped navigation history. Record
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -143,2 +143,2 @@
+ document.addEventListener('change',async ev=>{const key=ev.target.dataset?.v542Filter;if(key){filter[key]=ev.target.value;refreshList()}});
+-window.LivingCodexSpellUI={library,mount,spellbook};})();
++window.LivingCodexSpellUI={library,mount,spellbook,publicSpells,detail};})();
+--- a/js/core/v526-hub-parity.js
++++ b/js/core/v526-hub-parity.js
+@@ -29,2 +29,3 @@
+     const key=root.dataset.book;
++    if(key==='codex'&&root.querySelector('.bx-shell'))return;
+     if(root.querySelector(':scope > .by-sections'))return;
+--- a/js/core/views.js
++++ b/js/core/views.js
+@@ -107,119 +107,5 @@
+       const candidate = path.split('/')[2] || '';
+-      const selected = keys.includes(candidate)?candidate:null;
+-      if(candidate==='spells')return window.LivingCodexSpellUI.library();
+-      if(candidate==='spell'){const row=ctx.getPublicEntries().find(x=>x.type==='spell'&&x.visibility==='public'&&x.id===path.split('/')[3]);return row?window.LivingCodexContentDetails.render(row,'spell',dm()):window.LivingCodexSpellUI.library();}
+       if(candidate==='modules')return introModulesRetired();
+-      if(candidate==='lore')return H('CAMPAIGN LIBRARY','Lore lives in campaigns')+
+-        '<p>World lore belongs to the world that created it, not the Public Codex.</p><a class="btn ghost" href="#/lore">Open campaign lore →</a>';
+-      const detailId = path.split('/')[3] || '';
+-      // Content details are full pages in the Public Codex route tree, never
+-      // overlay dialogs. Do not fake progression text for reference-only packs.
+-      if(selected && detailId){
+-        if(hideTerravale && ['god','boon'].includes(selected) && ctx.getPublicEntries().some(x=>x.id===detailId&&x.visibility==='public'&&isTerravaleLore(x)))return H('PUBLIC CODEX','Spoiler protection is on')+empty('Terravale lore is hidden','Change your personal spoiler preference to view this reference.')+'<a class="btn ghost" href="#/profile/settings">Profile settings →</a>';
+-
+-        // route() already decoded the URL once. A generated subclass ID can
+-        // contain encoded components; decoding it AGAIN corrupts the stable ID.
+-        const requested=all.find(x=>x.id===detailId && x.type===selected);
+-        const index=requested?window.BabylonBooks.directory(all.filter(x=>x.type===selected),requested,labels[selected]):'';
+-        return requested?index+(selected==='subclass'?window.LivingCodexCommunity.subclassDetail(requested):window.LivingCodexContentDetails.render(requested,selected,dm(),{relatedBoons:selected==='god'?all.filter(x=>x.type==='boon'&&(x.boon_data?.patron_id===requested.id||x.boon_data?.other_patron_id===requested.id)):[]})):
+-          H('PUBLIC CODEX','Entry not found')+empty('No such reference','This item may be private or no longer published.');
+-      }
+-      const intro = H('THE OPEN LIBRARY','Public Codex',
+-        'Browse public and personal content; campaigns import only what they choose');
+-      if (!selected) {
+-        const localCreators=[...new Set(all.map(x=>x.owner_id).filter(Boolean))].length;
+-        const savedVersions=(ctx.getSavedEntries?.()||[]).length;
+-        const spellTotal=ctx.getPublicEntries().filter(x=>x.type==='spell'&&x.spell_data&&x.visibility==='public').length+(window.LivingCodexSpellCatalogue?.list()?.length||0)+(catalogue?.terravaleSpells||[]).filter(x=>x.visibility!=='private').length+(window.LivingCodexSpellCatalogue?.oracleReferences?.().length||0);
+-        const tiles=keys.map(type=>{
+-          const total=type==='spells'?spellTotal:all.filter(x=>x.type===type).length;
+-          const descriptions={class:'Features, resources and level progression',subclass:'Paths and their parent classes',ancestry:'Heritage, traits and starting choices',feat:'Benefits and prerequisites',item:'Equipment and magical properties',spells:'Casting rules, schools and spell lists',boon:'Divine gifts and their patrons',god:'Domains and divine relationships'};
+-          const icons={class:'swords',subclass:'runes',ancestry:'user',feat:'star',item:'shield',spells:'book',boon:'crown',god:'globe'};
+-          return `<a class="by-shelf" href="#/public-codex/${type}"><svg class="icon" aria-hidden="true"><use href="#i-${icons[type]}"/></svg>
+-            <span><strong>${esc(labels[type])}</strong><small>${esc(descriptions[type])}</small></span><b>${total}</b></a>`;
+-        });
+-        return intro + `<div class="v518-shell v520-hub v520-explore"><section class="v518-hero">
+-          <div class="v518-hero-copy"><div class="v2-overline">COLLECTIONS & COMMUNITY</div>
+-            <h2>Public Codex</h2>
+-            <p>Browse rules and published work. Save a version to your library or open a reference at the table.</p>
+-            <div class="v518-actions"><a class="btn primary" href="#/studio/library">My Collection</a></div></div>
+-          <div class="v518-stat-grid">
+-            <article class="v518-stat"><span>Published entries</span><strong>${all.length+spellTotal}</strong><small>Visible public content</small></article>
+-            <article class="v518-stat"><span>Categories</span><strong>${keys.length}</strong><small>Browse by content type</small></article>
+-            <article class="v518-stat"><span>Local creators</span><strong>${localCreators}</strong><small>People represented offline</small></article>
+-            <article class="v518-stat"><span>Saved versions</span><strong>${savedVersions}</strong><small>Your personal copy count</small></article>
+-          </div>
+-        </section>
+-        <section class="v518-panel"><div class="v4-section-heading"><h2>Reference shelves</h2><small>Choose a collection</small></div>
+-          <div class="by-shelves">${tiles.join('')}</div></section></div>`;
+-      }
+-      const title=labels[selected];
+-      const preference=ctx.getEditionFilter?.()||'campaign';
+-      const edition=!campaign()&&preference==='campaign'?'all':preference;
+-      // 'campaign' is a DISPLAY preference, not a requirement for publication.
+-      // It shows community entries plus sources compatible with the selected
+-      // campaign; 'all' exposes cross-edition content for research/importing.
+-      const currentEdition=campaign()?.ruleset;
+-      const editions=edition==='campaign' && currentEdition
+-        ? [currentEdition]
+-        : edition==='campaign'?null:edition==='all'?null:[edition];
+-      const selectedEntries=all.filter(row=>row.type===selected &&
+-        (!editions || editions.includes(row.edition) || (edition==='campaign'&&['all','custom'].includes(row.edition))));
+-      const options=[...(campaign()?[['campaign','Current campaign']]:[]),
+-        ['all','All editions'],['5e2014','2014 · SRD 5.1'],['5e2024','2024 · SRD 5.2.1'],['tv5e','Tv5e · Terravale'],['custom','Custom']];
+-      const counts=selectedEntries.length;
+-      const divineFilters=['god','boon'].includes(selected)&&counts?`<div class="v547-divine-filters" role="group" aria-label="Filter divine references"><label>Divinity<select data-v547-divine-rank><option value="">All ranks</option><option value="major">Major / Greater gods</option><option value="minor">Minor gods</option></select></label>${selected==='boon'?`<label>Patron<select data-v547-divine-patron><option value="">All patrons</option>${[...new Set(selectedEntries.flatMap(x=>[x.boon_data?.patron,x.boon_data?.other_patron]).filter(Boolean))].sort().map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></label><label>Family / tier<select data-v547-divine-kind><option value="">All families</option>${['Tier 1','Tier 2','Tier 3','Tier 4','Tier 5','Minor Grace','Minor Intercession','Concordant'].map(n=>`<option value="${n}">${n}</option>`).join('')}</select></label>`:''}</div>`:'';
+-      const spoilerNotice=['god','boon'].includes(selected)&&hideTerravale?'<div class="v547-spoiler-notice"><strong>Terravale lore is hidden</strong><p>Your spoiler protection is on. Other public content can still appear here.</p><a href="#/profile/settings">Change in Profile Settings →</a></div>':'';
+-      const requirementPanel=dependencyWarning();
+-      // Feat library is substantial (89 authored Tv5e feats and SRD entries).
+-      // Make it searchable without adding a permanent sidebar per ancestry.
+-      // Search state stays in the existing DOM so typing never removes focus.
+-      const featControls=selected==='feat'?`<div class="v56-feat-controls">
+-        ${edition==='5e2014'?'<p class="v57-source-note">SRD 5.1 includes only one openly licensed feat: Grappler. The wider 2014 Player’s Handbook feat list is not part of the CC-BY SRD release. You can still author original feats in Feat Forge.</p>':''}
+-        <div class="v56-feat-search-row"><label>Find a feat<input type="search" data-v56-feat-query placeholder="Search name, ancestry, category or edition…" aria-label="Search feats"></label>
+-        <span data-v56-feat-count>${selectedEntries.length} matching feats</span></div>
+-        <div class="v56-feat-filters" role="group" aria-label="Feat category">${[['all','All'],['ancestry','Ancestry'],['origin','Origin'],['general','General'],['fighting-style','Fighting style'],['epic-boon','Epic boon']].map(([key,name])=>`<button type="button" data-v56-feat-filter="${key}" aria-pressed="${key==='all'}" class="${key==='all'?'selected':''}">${name}</button>`).join('')}</div>
+-      </div>`:'';
+-      const classCard=row=>{
+-        const isReference=row.source==='starter-catalogue'||row.catalogue_status==='reference';
+-        const origin=row.edition==='5e2014'?'2014 SRD 5.1':row.edition==='5e2024'?'2024 SRD 5.2.1':row.edition==='tv5e'?'Terravale Tv5e':'Custom rules';
+-        const description=row.description||'No description supplied.';
+-        const overview=/SRD level-by-level class features are indexed/i.test(description)
+-          ? 'Explore this class’s level progression, feature unlocks and available subclass references.'
+-          : description;
+-        const category=isReference?'SYSTEM REFERENCE':'CREATOR CLASS';
+-        return `<article class="v523-class-card" data-v523-class-card>
+-          <div class="v523-class-card-top"><span class="v2-overline">${category}</span><span class="v523-edition-chip">${esc(origin)}</span></div>
+-          <h3>${esc(row.name)}</h3><p class="v523-class-description">${esc(overview)}</p>
+-          <div class="v523-class-meta"><span>${isReference?'Published rules reference':'Custom class entry'}</span>${(row.required_ancestries||[]).length?`<span>Requires ${esc(row.required_ancestries.join(' or '))}</span>`:''}</div>
+-          <div class="v523-class-actions"><a class="btn primary small" href="#/public-codex/class/${encodeURIComponent(row.id)}">Explore class →</a>
+-          <button type="button" class="btn ghost small" data-v4-action="save-personal" data-id="${esc(row.id)}">Save version</button>
+-          ${dm()?`<button type="button" class="btn ghost small" data-v4-action="enable" data-id="${esc(row.id)}">Add to campaign</button>`:''}</div>
+-        </article>`;
+-      };
+-      return intro+`<div class="v521-codex-listing ${selected==='class'?'v523-class-catalogue':''}"><a class="v49-back" href="#/public-codex">← All categories</a>
+-        <section class="v4-intro v49-codex-heading"><div><div class="v2-overline">PUBLIC CODEX · ${esc(title.toUpperCase())}</div>
+-          <h2>${esc(title)}</h2><p>Browse, compare and save this part of the catalogue. Campaign imports remain optional.</p></div><div class="v521-codex-count"><strong>${counts}</strong><span>VISIBLE ENTRIES</span></div></section>
+-        ${['class','subclass','ancestry','feat'].includes(selected)?`<div class="v49-edition-filter" role="group" aria-label="Browse ruleset edition">
+-          <span>Ruleset</span>${options.map(([id,label])=>`<button type="button" data-v4-action="edition" data-type="${id}"
+-            class="${edition===id?'selected':''}" aria-pressed="${edition===id}">${esc(label)}</button>`).join('')}</div>`:''}
+-        ${selected!=='feat'?`<div class="v521-browser-toolbar v534-search-toolbar"><label for="v521BrowseSearch">Search ${esc(title.toLowerCase())}<input id="v521BrowseSearch" type="search" data-v521-browse-search placeholder="Search titles, descriptions and rulesets…" autocomplete="off"></label><span data-v521-search-count>${counts} visible entries</span></div>`:''}
+-        ${selected==='feat'?'<div class="v56-feat-index" data-v56-feat-index data-v56-group="all">':''}
+-        ${selected==='subclass'?'<div data-v510-subclass-index>':''}
+-        ${selected==='subclass'?window.LivingCodexCommunity.subclassIndex(selectedEntries):''}
+-        
+-        ${featControls}
+-        ${spoilerNotice}${divineFilters}
+-        ${requirementPanel}
+-        ${['god','boon'].includes(selected)?'<p class="v57-source-note">Terravale divine references are separate from campaign awards. Source rules are included as reference text. Some original source entries are concise design notes; built-in divine entries remain reference-only pending gameplay integration.</p>':''}
+-        ${selectedEntries.length?`<div class="v4-card-grid ${selected==='subclass'?'v510-directory-grid':''}">${selectedEntries.map(x=>selected==='class'?classCard(x):selected==='subclass'?`<article class="v510-directory-entry" data-v521-entry data-v510-subclass-card="${esc((x.name+' '+(x.parent_class_name||'')+' '+(window.LivingCodexCommunity.personName(x.owner_id)||'')+' '+editionLabel(x.edition)).toLowerCase())}">
+-                <small>${esc(editionLabel(x.edition))} · ${esc(x.parent_class_name||'Community subclass')}</small><h3>${esc(x.name)}</h3><p>${esc(x.description||'No description provided')}</p>
+-                <div class="v4-card-actions"><a class="btn primary small" href="#/public-codex/subclass/${encodeURIComponent(x.id)}">Read details</a><button type="button" class="btn ghost small" data-v4-action="save-personal" data-id="${esc(x.id)}">Save version</button></div></article>`:card(x,
+-            `<small class="v4-muted">${esc(editionLabel(x.edition||'Community'))} · ${x.source==='terravale-public-reference'?'Tv5e · Official Terravale content':x.catalogue_status==='reference'?'Reference only; detailed mechanics not yet included':'Creator content'}</small>
+-              ${(x.required_ancestries||[]).length?`<small class="v48-dependency-note">Ancestry: ${esc(x.required_ancestries.join(' or '))}</small>`:''}
+-              <div class="v4-card-actions"><a class="v49-view-entry" href="#/public-codex/${selected}/${encodeURIComponent(x.id)}">Read details</a>
+-              <button data-v4-action="save-personal" data-id="${esc(x.id)}">Save this version</button>
+-              ${dm()&&!x.reference_only?`<button data-v4-action="enable" data-id="${esc(x.id)}">Add to campaign</button>`:''}</div>`)).join('')}</div>`:
+-          empty('Nothing published here yet','New entries appear when local creators publish them. The Public Codex does not create campaign content automatically.')}
+-          ${selected==='feat'?'<p class="v56-feat-empty" data-v56-feat-empty hidden>No matching feats. Try another search or category.</p></div>':''}
+-          ${selected==='subclass'?'<p data-v510-subclass-empty hidden>No matching subclasses.</p></div>':''}</div>`;
++      if(candidate==='lore')return H('CAMPAIGN LIBRARY','Lore lives in campaigns')+'<a class="btn ghost" href="#/lore">Open campaign lore →</a>';
++      return window.BabylonCodex.render({path,all:all.filter(x=>keys.includes(x.type)),ctx,hideTerravale,warning:dependencyWarning()});
+     }
