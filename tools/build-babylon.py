@@ -21,6 +21,9 @@ subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],
 patch=root/'site-overrides/babylon/5.77.5.patch'
 assert hashlib.sha256(patch.read_bytes()).hexdigest()=='1aad95cfa2cd925383a905082d4e10183009de5b8d0c63ea8c0d9e9ed49d60bb'
 subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
+patch=root/'site-overrides/babylon/5.77.6.patch'
+assert hashlib.sha256(patch.read_bytes()).hexdigest()=='940481c44fab8056bdcc0d347c7c1fbd726cba369203d006788fa4c5bb5f2fed'
+subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
 files=[p for p in dest.rglob('*') if p.is_file()]
 assert len(files)==159
 for path in files:
@@ -59,7 +62,7 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
 html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
-assert html.count('id="tv-preview"')==1 and 'V5.77.5' in html
+assert html.count('id="tv-preview"')==1 and 'V5.77.6' in html
 for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).is_file(),asset
 entry.write_text(html)
-print('Babylon V5.77.5 · local-only preview assembled')
+print('Babylon V5.77.6 · local-only preview assembled')
