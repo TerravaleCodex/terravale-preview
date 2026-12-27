@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root now offers both workspaces. Preserve V2 hash links and authentication callbacks. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.8 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.9 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -44,3 +44,6 @@ The Public Codex opens with shared sidebar navigation, grouped edition links, sa
 
 ## Babylon V5.77.8
 Play includes a read-only Campaign Codex drawn from enabled campaign copies. The Elysium Babylon glyph now marks the header. First-run catalogue inserts share a transaction. The hosted builder groups runtime assets by dependency order with content hashes. Keep the deferred search script separate.
+
+## Babylon V5.77.9
+The Elysium-style luminous book replaces the navigation glyph. Offline icons are embedded and the Pages builder emits hashed PNGs. Class listings identify showcase examples separately from rulesets. Reader sections and the Ancestry Forge header share consistent spacing.
