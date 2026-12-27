@@ -1,0 +1,314 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.10</title>
++<title>Babylon · Living Codex V5.77.11</title>
+ <!--
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -102 +102,85 @@
+ }
++/* Babylon desktop Play workspace */
++#pageRoot .bp-bar,#pageRoot .bp-directory,#pageRoot .bp-heading{
++ font:15px/1.5 var(--by-font);color:var(--ink);min-width:0;grid-column:1/-1
++}
++#pageRoot .bp-bar{display:flex;align-items:center;gap:26px;border-bottom:1px solid var(--edge);padding:0 0 16px;margin:0 auto 28px;width:100%;max-width:1460px}
++#pageRoot .bp-bar .by-play-nav{display:flex;align-items:center;justify-content:space-between;flex:1;gap:4px;margin:0;padding:0;border:0}
++#pageRoot .bp-bar .by-play-nav a{flex:1;font:600 14px var(--by-font);border:none;border-radius:10px;min-height:44px;padding:10px 6px;color:var(--soft);text-decoration:none}
++#pageRoot .bp-bar .by-play-nav a:is([aria-current],:hover),#pageRoot .bp-directory button[aria-pressed=true],#pageRoot .bp-directory summary:hover{background:var(--by-tint);color:var(--accent)}
++#pageRoot .bp-context{display:grid;gap:2px;border-left:1px solid var(--edge);padding-left:22px;max-width:30%}
++#pageRoot .bp-context label{display:flex;align-items:center;gap:10px;color:var(--soft);font-size:12px}
++#pageRoot .bp-context span{font-size:12px;color:var(--accent);text-align:right}
++#pageRoot .bp-context select{width:clamp(150px,15vw,262px);font:600 14px var(--by-font);text-overflow:ellipsis;padding:7px 10px;height:36px;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:9px;cursor:pointer}
++#pageRoot .bp-directory{display:block;background:none;border:none;padding:0;margin:0;box-shadow:none}
++#pageRoot .bp-heading,#pageRoot .bp-vitals,#pageRoot .bp-actions,#pageRoot .bp-state,#pageRoot .bp-filters,#pageRoot .bp-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
++#pageRoot .bp-heading{margin:0 0 24px}
++#pageRoot .bp-heading h1{margin:0;color:var(--ink);font:normal clamp(36px,3.6vw,54px)/1.1 Georgia;letter-spacing:-.04em}
++#pageRoot .bp-heading .ledger-heading-links{margin:0}
++#pageRoot .bp-directory .bp-empty{display:grid;justify-items:center;text-align:center;border:1px solid var(--edge);background:var(--panel);padding:clamp(44px,6vw,88px) 24px;border-radius:18px}
++#pageRoot .bp-empty>span{display:grid;place-items:center;width:60px;height:60px;border-radius:18px;background:var(--by-tint);color:var(--accent)}
++#pageRoot .bp-empty svg{width:30px;height:30px;color:inherit}
++#pageRoot .bp-empty h2{font:normal 32px Georgia;margin:20px 0 10px}
++#pageRoot .bp-empty p{font-size:15px;color:var(--soft);margin:0 0 24px}
++#pageRoot .bp-empty>div{display:flex;gap:10px}
++#pageRoot .bp-controls{display:grid;grid-template-columns:1fr 175px auto;gap:12px}
++#pageRoot .bp-controls :is(label,select,div){background:var(--panel);border:1px solid var(--edge);border-radius:12px;display:flex;align-items:center;padding:4px;min-height:48px;margin:0}
++#pageRoot .bp-controls label{padding:0 16px;gap:10px}
++#pageRoot .bp-controls label svg{color:var(--soft);width:18px;height:18px}
++#pageRoot .bp-controls label input{background:transparent!important;border:0!important;color:var(--ink);padding:0;flex:1;box-shadow:none!important;font:15px var(--by-font)}
++#pageRoot .bp-controls select{padding:0 12px;color:var(--ink);font:14px var(--by-font)}
++#pageRoot .bp-filters{justify-content:flex-start;gap:6px;margin:16px 0 24px}
++#pageRoot .bp-filters span{margin-left:auto;color:var(--soft);font-size:13px}
++#pageRoot .bp-directory :is(.bp-controls,.bp-filters,.bp-options) button,#pageRoot .bp-actions summary,#pageRoot .bp-summary button{background:transparent;border:0;box-shadow:none;color:var(--soft);border-radius:9px;font:600 14px/1.3 var(--by-font);padding:10px 14px;cursor:pointer}
++#pageRoot .bp-directory :is(.bp-controls,.bp-filters,.bp-options) button:is(:hover,[aria-pressed=true]){background:var(--by-tint);color:var(--accent)}
++#pageRoot .bp-filters small{margin-left:7px;font-weight:400}
++#pageRoot .bp-roster{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,372px),1fr));gap:18px}
++#pageRoot .bp-adventurer{display:flex;flex-direction:column;gap:16px;border:1px solid var(--edge);background:var(--panel);border-radius:16px;padding:22px;min-width:0}
++#pageRoot .bp-person{display:flex;gap:14px;align-items:center}
++#pageRoot .bp-person .ledger-portrait{width:64px;height:64px;flex:none;border:1px solid var(--edge);background:var(--by-tint);color:var(--accent);border-radius:14px}
++#pageRoot .bp-person h2{font:normal 27px Georgia;margin:0}
++#pageRoot .bp-person a{color:var(--ink);text-decoration:none}
++#pageRoot .bp-person p,#pageRoot .bp-story{margin:5px 0 0;font-size:14px;color:var(--soft)}
++#pageRoot .bp-story{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
++#pageRoot .bp-state{font-size:13px;color:var(--accent);flex-wrap:wrap}
++#pageRoot .bp-state .ledger-status{border:1px solid var(--edge);color:var(--ink);background:transparent}
++#pageRoot .bp-vitals{margin-top:auto;gap:22px;font-size:14px}
++#pageRoot .bp-vitals .ledger-hp{flex:1}
++#pageRoot .bp-actions{border-top:1px solid var(--edge);padding-top:14px;flex-wrap:wrap;gap:6px}
++#pageRoot .bp-actions details{position:relative;margin-left:auto}
++#pageRoot .bp-options{position:absolute;z-index:20;right:0;bottom:100%;padding:6px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;box-shadow:0 8px 32px #0003;width:200px}
++#pageRoot .bp-options button{display:block;width:100%;text-align:left}
++#pageRoot .bp-compact{display:grid;grid-template-columns:1fr;gap:8px}
++#pageRoot .bp-compact .bp-adventurer{display:grid;grid-template-columns:minmax(220px,1fr) 15% 20% minmax(235px,26%);align-items:center;padding:14px 18px}
++#pageRoot .bp-compact .bp-story{display:none}
++#pageRoot .bp-compact .bp-person .ledger-portrait{width:46px;height:46px}
++#pageRoot .bp-compact .bp-vitals,#pageRoot .bp-compact .bp-actions{margin:0;padding:0;border:none}
++#pageRoot .bp-compact .v229-notice{grid-column:1/-1;grid-row:2}
++#pageRoot .bp-compact .bp-state{flex-direction:column;gap:4px}
++@media(min-width:1024px){
++ #pageRoot[data-play] #campaign-book{display:grid;grid-template-columns:clamp(212px,19vw,272px) minmax(0,1fr);column-gap:32px;max-width:none;margin:0;align-items:start}
++ #pageRoot[data-play] #campaign-book>:not(nav){grid-column:2}
++ #pageRoot[data-play] #campaign-book nav{grid-column:1;grid-row:1;position:sticky;top:100px;display:grid;gap:4px;margin:0;padding-right:20px;border-right:1px solid var(--edge);height:auto;overflow:visible}
++ #pageRoot[data-play] #campaign-book nav button{justify-content:space-between;display:flex;align-items:center;gap:12px;width:100%;color:var(--ink);background:transparent;border:none;min-height:44px}
++ #pageRoot[data-play] #campaign-book nav button:is(:hover,[aria-pressed=true]){color:var(--accent);background:var(--by-tint)}
++ #pageRoot[data-play] #campaign-book input{grid-row:1;height:52px}
++ #pageRoot .bp-summary{color:var(--soft);font-size:14px;min-height:54px}
++ #pageRoot .bp-summary button{color:var(--accent)}
++ #pageRoot #campaign-book a[data-record]:hover{color:var(--accent)}
++ #pageRoot:has(.bp-directory)>.v2-foot{display:none}
++}
++
++@media(min-width:1024px){
++ #pageRoot .bp-bar ~ .sr-statusbar :is(.sr-status-links,.sr-status-campaign),#pageRoot:has(.bp-bar) .sr-statusbar :is(.sr-status-links,.sr-status-campaign){display:none!important}
++ #pageRoot:has(.bp-bar) .sr-statusbar{display:flex;justify-content:space-between;background:var(--panel);border:1px solid var(--edge);padding:16px 22px;margin:0 0 18px}
++ #pageRoot:has(.bp-bar) :is(.sr-encounter,.sr-empty-combat,.sr-dm-desk,.sr-chat-panel,.sr-dice-panel){background:var(--panel);color:var(--ink);border-color:var(--edge)}
++ #pageRoot:has(.bp-bar) .sr-empty-combat{max-width:none;width:100%;grid-column:1/-1}
++ #pageRoot:has(.bp-bar) :is(.sr-encounter,.v55-native-automation) .v2-overline,#pageRoot #tv254-dm-vault .tv255-vault-hero :is(.tv254-eyebrow,p){display:none}
++ #pageRoot #tv254-dm-vault .tv255-vault-hero{padding:8px 0;background:none;border:0;box-shadow:none}
++ #pageRoot #tv254-dm-vault .tv255-vault-hero h1{font:500 42px Georgia,serif;margin:0}
++ #pageRoot #tv254-chronicle-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:space-between;background:none;border:0;border-bottom:1px solid var(--edge);padding:0 0 14px;border-radius:0}
++ #pageRoot .bp-directory :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
++ #pageRoot .bp-context label,#pageRoot .bp-context select{min-width:0}
++ #pageRoot .bp-context strong{overflow-wrap:anywhere}
++ #pageRoot[data-play] #v4-chronicle{margin-top:20px}
++}
+--- a/js/legacy/021-v229-targeted-logic.js
++++ b/js/legacy/021-v229-targeted-logic.js
+@@ -205,6 +205,6 @@
+    if(!el||!c)return;
+-   const notice=notify(c);if(notice){const anchor=el.querySelector('.ledger-feature-stats,.ledger-card-vitals,.ledger-card-bottom');(anchor||el).insertAdjacentHTML('beforebegin',notice);el.classList.add('v229-has-levelup');}
++   const notice=notify(c);if(notice){const anchor=el.querySelector('.bp-vitals,.ledger-feature-stats,.ledger-card-vitals,.ledger-card-bottom');(anchor||el).insertAdjacentHTML('beforebegin',notice);el.classList.add('v229-has-levelup');}
+    const ownable=c.owner==='You'||db.role==='dm';
+    let action=el.querySelector('[data-action="ledgerFeature"]');
+-   if(!action&&ownable){const end=el.querySelector('.ledger-actions,.ledger-card-bottom');if(end){action=document.createElement('button');end.appendChild(action);action.dataset.action='ledgerFeature';action.dataset.id=c.id;action.className='btn ghost small v229-feature-toggle';}}
++   if(!action&&ownable){const end=el.querySelector('.bp-options,.ledger-actions,.ledger-card-bottom');if(end){action=document.createElement('button');end.appendChild(action);action.dataset.action='ledgerFeature';action.dataset.id=c.id;action.className='btn ghost small v229-feature-toggle';}}
+    if(action){const isPinned=featuredIds().includes(c.id);action.innerHTML=isPinned?'★ Unfeature':'☆ Feature';action.setAttribute('aria-pressed',String(isPinned));action.classList.add('v229-feature-toggle');if(!isPinned&&featuredIds().length>=3){action.disabled=true;action.title='Unfeature one of your three featured characters first.';}}
+@@ -213,2 +213,6 @@
+  renderCharacters=function(){
++   if(window.BabylonRoster?.desktop()){
++     const ids=new Set(activeCharacters().map(c=>c.id));
++     return window.BabylonRoster.render(featuredIds().filter(id=>ids.has(id)),addLedgerNotice);
++   }
+    const t=document.createElement('template');t.innerHTML=oldLedger();
+--- a/js/legacy/022-v230-enhancements.js
++++ b/js/legacy/022-v230-enhancements.js
+@@ -29,6 +29,6 @@
+    const main=selected[0];
+-   t.content.querySelectorAll('.ledger-feature[data-ledger-id],.v229-featured-card[data-ledger-id],.ledger-card[data-ledger-id]').forEach(card=>{
++   t.content.querySelectorAll('.bp-adventurer[data-ledger-id],.ledger-feature[data-ledger-id],.v229-featured-card[data-ledger-id],.ledger-card[data-ledger-id]').forEach(card=>{
+      const id=card.dataset.ledgerId;
+      if(!selected.includes(id))return;
+-     const area=card.querySelector('.ledger-actions,.ledger-card-bottom');if(!area)return;
++     const area=card.querySelector('.bp-options,.ledger-actions,.ledger-card-bottom');if(!area)return;
+      const btn=document.createElement('button');btn.type='button';btn.className='btn ghost small v230-main-feature';btn.dataset.v230Main=id;
+--- a/js/legacy/051-v261-owner-byline.js
++++ b/js/legacy/051-v261-owner-byline.js
+@@ -57,3 +57,3 @@
+   const cards=template.content.querySelectorAll(
+-   '.ledger-feature[data-ledger-id],.v229-featured-card[data-ledger-id],.ledger-card[data-ledger-id]');
++   '.bp-adventurer[data-ledger-id],.ledger-feature[data-ledger-id],.v229-featured-card[data-ledger-id],.ledger-card[data-ledger-id]');
+   for(const card of cards){
+--- a/js/core/campaigns.js
++++ b/js/core/campaigns.js
+@@ -356,3 +356,3 @@
+       <p class="v45-context-hint">${ready(c.id)?'Character creation is available for this campaign.':'Character creation is locked until the DM enables at least one class AND one race/ancestry.'}</p>
+-      <div class="v45-actions">${manage && c.id===currentId() ? link('Manage content in DM Chronicle','/dm',true) :
++      <div class="v45-actions">${manage && c.id===currentId() ? link('Manage campaign content','/campaign-codex/manage',true) :
+         c.id===currentId() ? link('Open campaign characters','/characters',true) :
+@@ -509,3 +509,3 @@
+   /** Select an existing accessible world without modifying its memberships. */
+-  async function choose(id) {
++  async function choose(id,destination) {
+     const c=presentCampaign(id);
+@@ -521,4 +521,4 @@
+     await window.LivingCodexV4?.sync?.(false);
+-    feedback='Active campaign: '+c.name;
+-    navigate('/campaigns/'+encodeURIComponent(c.id));
++    feedback=destination?'':'Active campaign: '+c.name;
++    navigate(destination||'/campaigns/'+encodeURIComponent(c.id));
+     window.dispatchEvent(new CustomEvent('living-codex-role-changed',{detail:{role:db.role}}));
+@@ -761,3 +761,3 @@
+   // refresh() on its normal sync loop; there is no extra window observer.
+-  window.LivingCodexCampaigns={renderIndex,renderCreate,renderJoin,renderDetail,refresh,totals,ready,rulesets:RULESETS,
++  window.LivingCodexCampaigns={choose,renderIndex,renderCreate,renderJoin,renderDetail,refresh,totals,ready,rulesets:RULESETS,
+     getCampaign:id=>presentCampaign(id),getRoster:id=>cache.rosters.get(id),getState:()=>({loaded:cache.loaded})};
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -294,2 +294,3 @@
+      if(existing)existing.remove();
++     if(!sheetMatch&&!targets.length&&!notice&&window.BabylonRoster?.desktop())return;
+      const panel=document.createElement('section');panel.id='v55-native-class-automation';
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -421,4 +421,5 @@
+     if(bookState.key!==key)bookState={key,q:'',type:''};
+-    const title=H(c?.name||'PLAY','Campaign Codex');
++    const title=widePlay()&&c?'<header class="bp-heading"><h1>Campaign Codex</h1>'+(dm()?'<a class="btn ghost" href="#/campaign-codex/manage">Manage content</a>':'')+'</header>':H(c?.name||'PLAY','Campaign Codex');
+     if(!c)return title+empty('Choose a campaign','Select a campaign to see its enabled content.')+'<a class="btn primary" href="#/campaigns">Browse campaigns</a>';
++    if(path==='/campaign-codex/manage'&&dm())return '<a class="btn ghost" href="#/campaign-codex">← Campaign Codex</a>'+chronicle();
+     const names={...TYPE,spell:'Spells',subclass:'Subclasses',god:'Gods',rule:'Rules'};
+@@ -435,7 +436,8 @@
+     if(!rows.length)return title+empty('No visible entries yet',dm()?'Enable content from the Public Codex to add it here.':'Your DM chooses which entries are available here.')+(dm()?'<a class="btn primary" href="#/public-codex">Browse Public Codex</a>':'');
+-    const types=[...new Set(rows.map(r=>r.type))];
++    const types=[...new Set(rows.map(r=>r.type))].sort((a,b)=>(names[a]||a).localeCompare(names[b]||b));
+     if(!types.includes(bookState.type))bookState.type='';
+-    return title+'<section id="campaign-book"><input type="search" aria-label="Search campaign content" placeholder="Search this campaign…" value="'+esc(bookState.q)+'"><nav aria-label="Campaign categories">'+
+-      ['',...types].map(t=>`<button class="btn" data-book-type="${esc(t)}" aria-pressed="${bookState.type===t}">${esc(t?names[t]||t:'All')} · ${t?rows.filter(r=>r.type===t).length:rows.length}</button>`).join('')+
+-      '</nav><p role="status"></p>'+rows.map(r=>`<a data-record="${esc(r.type)}" href="${back}/${encodeURIComponent(r.id)}"><strong>${esc(r.name)}</strong><small>${esc(names[r.type]||r.type)} · ${esc(NAMES[r.edition]||r.edition||'Campaign')}</small></a>`).join('')+'</section>';
++    const search='<input type="search" aria-label="Search campaign content" placeholder="Search this campaign…" value="'+esc(bookState.q)+'">';
++    return title+'<section id="campaign-book">'+(widePlay()?'':search)+'<nav aria-label="Campaign categories">'+
++      ['',...types].map(t=>`<button class="btn" data-book-type="${esc(t)}" aria-pressed="${bookState.type===t}"><span>${esc(t?names[t]||t:'All')}</span> <small>${t?rows.filter(r=>r.type===t).length:rows.length}</small></button>`).join('')+
++      '</nav>'+(widePlay()?'<div class="bp-results">'+search:'')+'<div class="bp-summary"><p role="status"></p><button data-bp-reset>Clear filters</button></div>'+rows.map(r=>`<a data-record="${esc(r.type)}" href="${back}/${encodeURIComponent(r.id)}"><strong>${esc(r.name)}</strong><small>${esc(names[r.type]||r.type)} · ${esc(NAMES[r.edition]||r.edition||'Campaign')}</small></a>`).join('')+(widePlay()?'</div>':'')+'</section>';
+   }
+@@ -448,3 +450,4 @@
+     }
+-    root.querySelector('[role=status]').textContent=count?count+' visible':'No matches. Try another category or search.';
++    root.querySelector('[role=status]').textContent=count?count+(count===1?' entry':' entries'):'No matches. Try another category or search.';
++    root.querySelector('[data-bp-reset]').hidden=!bookState.q&&!bookState.type;
+   }
+@@ -452,2 +455,6 @@
+   document.addEventListener('click',e=>{
++    if(e.target.closest?.('#campaign-book [data-bp-reset]')){
++      bookState.q='';document.querySelector('#campaign-book input').value='';
++      document.querySelector('#campaign-book [data-book-type=""]').click();return;
++    }
+     const b=e.target.closest?.('#campaign-book [data-book-type]');if(!b)return;
+@@ -458,2 +465,76 @@
+ 
++  const widePlay=()=>window.matchMedia?.('(min-width:1024px)').matches===true;
++  let rosterKey='';
++  function desktopRoster(featured,decorate){
++    const account=JSON.stringify([identity()?.id,campaign()?.id]);
++    if(account!==rosterKey){ledgerQuery='';ledgerFilter='all';rosterKey=account}
++    const all=activeCharacters(),mine=all.filter(c=>c.owner==='You').length;
++    const pending=all.filter(c=>c.status!=='Approved').length;
++    const matches=all.filter(ledgerMatch);
++    const alpha=(a,b)=>String(a.name).localeCompare(String(b.name));
++    const sorters={
++      name:alpha,level:(a,b)=>b.level-a.level||alpha(a,b),
++      status:(a,b)=>Number(a.status==='Approved')-Number(b.status==='Approved')||alpha(a,b),
++      featured:(a,b)=>Number(b.owner==='You')-Number(a.owner==='You')||b.level-a.level||alpha(a,b)
++    };
++    matches.sort(sorters[ledgerSort]||alpha);
++    const filters=[['all','All',all.length],['mine','Mine',mine],['party','Other players',all.length-mine],['pending','Awaiting approval',pending]];
++    const create=canCreate()?'<a class="btn primary" href="#/characters/create">+ Create character</a>':'';
++    const manage=dm()?'<a class="btn ghost" href="#/dm">DM desk</a>':'';
++    const head=`<header class="bp-heading"><h1>Characters</h1><div class="ledger-heading-links">${manage}${all.length?create:''}</div></header>`;
++    if(!all.length)return `<section class="bp-directory ledger-archive">${head}<div class="bp-empty"><span>${icon('user')}</span><h2>No characters yet</h2><p>Create the first character for this campaign or invite players to bring their own.</p><div>${create}${dm()?'<a class="btn ghost" href="#/campaigns/'+encodeURIComponent(campaign().id)+'">Campaign details</a>':''}</div></div></section>`;
++    const card=c=>{
++      const id=esc(c.id),owned=ledgerOwned(c),url='#/characters/'+encodeURIComponent(c.id);
++      const article=document.createElement('article');
++      article.className='bp-adventurer';article.dataset.ledgerId=c.id;
++      article.innerHTML=`<div class="bp-person">${ledgerPortrait(c)}<div><h2><a href="${url}">${esc(c.name)}</a></h2><p>Level ${Math.max(1,Number(c.level)||1)} · ${esc(c.ancestry)} · ${esc(c.className)}</p></div></div>
++        <div class="bp-state">${ledgerStatus(c)}${featured.includes(c.id)?'<span>★ Featured</span>':''}</div>
++        ${c.backstory?'<p class="bp-story">'+esc(c.backstory)+'</p>':''}
++        <div class="bp-vitals">${ledgerHP(c)}<strong>AC ${esc(gearAC(c))}</strong></div>
++        <div class="bp-actions"><a class="btn primary" href="${url}">Open sheet →</a>
++        ${dm()&&c.status==='Pending'?`<button type="button" class="btn ghost" data-action="approveCharacter" data-id="${id}">Approve</button>`:''}
++        ${owned?`<details><summary>Actions</summary><div class="bp-options"><button data-action="ledgerPortrait" data-id="${id}">Portrait</button><button data-action="ledgerExport" data-id="${id}">Export JSON</button></div></details>`:''}</div>`;
++      decorate(article,c);
++      return article.outerHTML;
++    };
++    const sort=[['featured','Mine first'],['name','Name A–Z'],['level','Highest level'],['status','Pending first']];
++    return `<section class="bp-directory ledger-archive">${head}
++      <div class="bp-controls"><label>${icon('search')}<input id="ledgerSearch" type="search" placeholder="Search by name, class or ancestry…" aria-label="Search characters" value="${esc(ledgerQuery)}" autocomplete="off"></label>
++      <select id="ledgerSort" aria-label="Sort characters">${sort.map(([v,t])=>`<option value="${v}" ${ledgerSort===v?'selected':''}>${t}</option>`).join('')}</select>
++      <div role="group" aria-label="Character layout">${['gallery','compact'].map(v=>`<button data-action="ledgerView" data-value="${v}" aria-pressed="${ledgerView===v}">${v==='gallery'?'Gallery':'Compact'}</button>`).join('')}</div></div>
++      <div class="bp-filters" role="group" aria-label="Character filters">${filters.map(([v,t,n])=>`<button data-action="ledgerFilter" data-value="${v}" aria-pressed="${ledgerFilter===v}">${t} <small>${n}</small></button>`).join('')}<span role="status">${matches.length} of ${all.length}</span></div>
++      ${matches.length?`<div class="bp-roster ${ledgerView==='compact'?'bp-compact':''}">${matches.map(card).join('')}</div>`:'<div class="bp-empty ledger-no-results"><h2>No matching characters</h2><button class="btn ghost" data-action="ledgerClear">Clear search and filters</button></div>'}</section>`;
++  }
++  function closeActions(event){
++    const escape=event.type==='keydown';
++    if(escape&&event.key!=='Escape')return;
++    for(const menu of document.querySelectorAll('.bp-directory details[open]')){
++      if(!escape&&menu.contains(event.target))continue;
++      menu.open=false;
++      if(escape)menu.querySelector('summary').focus();
++    }
++  }
++  document.addEventListener('click',closeActions,true);
++  document.addEventListener('keydown',closeActions);
++  window.BabylonRoster={desktop:widePlay,render:desktopRoster};
++  function playContext(path){
++    const c=campaign();
++    if(!widePlay()||!c)return '';
++    const list=db.campaigns.filter(x=>x.status!=='Archived'&&x.lifecycle!=='archived');
++    const editing=['/characters/create','/campaigns/create','/campaigns/join'].includes(path);
++    return `<div class="bp-context"><label>Campaign ${editing?'<strong>'+esc(c.name)+'</strong>':`<select aria-label="Active campaign" data-bp-switch>${list.map(x=>`<option value="${esc(x.id)}" ${x.id===c.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`}</label>
++      <span>${esc(NAMES[c.ruleset]||'Custom')} · ${dm()?'DM':'Player'}</span></div>`;
++  }
++  document.addEventListener('change',async e=>{
++    if(!e.target.matches?.('[data-bp-switch]'))return;
++    const select=e.target,path=route(),id=select.value;
++    if(id===campaign()?.id)return;
++    select.disabled=true;
++    try{
++      const target=isCampaignBook(path)?'/campaign-codex':path.startsWith('/characters/')?'/characters':path.startsWith('/campaigns/')?'/campaigns/'+encodeURIComponent(id):path;
++      await window.LivingCodexCampaigns.choose(id,target);
++    }catch(error){select.value=campaign()?.id||'';toast(error.message)}
++    finally{select.disabled=false}
++  });
++
+   function playFrame(root,path){
+@@ -462,4 +543,5 @@
+     const ledger=path==='/characters'||path==='/characters/create';
+-    if(!ledger&&!isCampaignBook(path)&&path!=='/campaigns'&&!path.startsWith('/campaigns/'))return;
+-    root.dataset.play=ledger?'ledger':'campaigns';
++    const secondary=widePlay()&&(path.startsWith('/characters/')||['/party','/dm','/journal'].includes(path));
++    if(!secondary&&!ledger&&!isCampaignBook(path)&&path!=='/campaigns'&&!path.startsWith('/campaigns/'))return;
++    if(!secondary||ledger)root.dataset.play=ledger?'ledger':'campaigns';
+     const nav=document.createElement('nav');
+@@ -474,3 +556,6 @@
+     }
+-    root.prepend(nav);
++    if(widePlay()){
++      const bar=document.createElement('div');bar.className='bp-bar';
++      bar.innerHTML=playContext(path);bar.prepend(nav);root.prepend(bar);
++    }else root.prepend(nav);
+   }
+@@ -603,3 +688,3 @@
+       const crumb = document.querySelector('.breadcrumb strong'); if (crumb) crumb.textContent = label;
+-      document.title = label + ' · Babylon V5.77.10';
++      document.title = label + ' · Babylon V5.77.11';
+       // The dashboard owns its own account-scoped navigation history. Record
+@@ -633,3 +718,6 @@
+     if (nativeLabel) window.LivingCodexDashboard?.trackVisit?.(p, nativeLabel, campaign()?.id);
+-    if (p === '/dm' && dm()) document.getElementById('pageRoot')?.insertAdjacentHTML('afterbegin', chronicle());
++    if(p==='/dm'&&dm()){
++      const bar=nativeRoot.querySelector('.bp-bar');
++      if(bar)bar.insertAdjacentHTML('afterend',chronicle());else nativeRoot.insertAdjacentHTML('afterbegin',chronicle());
++    }
+     // Native V2 stays the renderer for real character sheets and Session Room.
+--- a/js/core/views.js
++++ b/js/core/views.js
+@@ -36,3 +36,3 @@
+  <div class="v4-gate-parts"><div class="${nc ? 'ready' : ''}"><strong>${nc ? '✓' : '○'} Classes</strong><small>${nc ? nc + ' enabled' : 'Not yet added'}</small></div><div class="${na ? 'ready' : ''}"><strong>${na ? '✓' : '○'} Races / ancestries</strong><small>${na ? na + ' enabled' : 'Not yet added'}</small></div></div>
+- ${dm() ? '<a class="btn primary" href="#/dm">Add content in DM Chronicle</a>' : '<p>Ask the campaign DM to enable both categories.</p>'}</section>`;
++ ${dm() ? '<a class="btn primary" href="#/campaign-codex/manage">Manage campaign content</a>' : '<p>Ask the campaign DM to enable both categories.</p>'}</section>`;
+     }
+@@ -159,3 +159,3 @@
+           <h2>${esc(c.name)} · Campaign options</h2>
+-          <p>Choose classes, ancestries and spells from the Public Codex or your published custom references. New definitions belong in Creator Studio, not campaign settings.</p></div>
++          <p>Choose classes, ancestries and spells from the Public Codex or your published custom references. Create new entries in the Forge.</p></div>
+           <span class="v4-ruleset-tag">${esc(NAMES[c.ruleset||'custom'])}</span></header>
