@@ -1,0 +1,123 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.22</title>
++<title>Babylon · Living Codex V5.77.23</title>
+ <!--
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -249,2 +249,68 @@
+ let openBookFor=null;
++// One amount, three explicit outcomes. The normal combat form owns every write.
++function roomHealthControls(actions,c,hp){
++ const form=actions?.querySelector('#combatAmount');
++ if(!form)return;
++ const amount=form.elements.amount,quick=form.querySelector('.bs-amount');
++ const temp=Number(c.sheetV220?.tempHp||0),life=c.sheetV220?.death||{};
++ const dead=life.dead||life.fail>=3;
++ actions.classList.add('rs-vitals');
++ actions.querySelector('.sr-mini-label').textContent='Adjust HP';
++ const current=actions.querySelector(':scope > small');
++ current.textContent='Temporary HP · '+temp;
++ if(temp&&!dead){
++   const clear=document.createElement('button');
++   clear.type='button';clear.className='rh-zero';clear.textContent='Set amount to 0';
++   clear.onclick=()=>set(0);current.append(clear);
++ }
++ const picker=document.createElement('div');picker.className='rh-picker';
++ picker.innerHTML='<div class="rh-step"><button type="button" aria-label="Decrease amount">−</button><button type="button" aria-label="Increase amount">+</button></div>';
++ amount.min='0';amount.setAttribute('aria-label','HP amount');
++ amount.parentElement.replaceWith(picker);
++ picker.firstChild.lastChild.before(amount);picker.append(quick);
++ const choices=document.createElement('div');choices.className='rh-choices';
++ const buttons=[...form.querySelectorAll('button[type=submit]')];
++ for(const b of buttons){
++   b.className='rh-option';
++   b.style.setProperty('--tone',({damage:'#ff9898',heal:'#89d9b1',temp:'#90b9ee'})[b.value]);
++   b.innerHTML='<strong></strong><small></small>';
++   choices.append(b);
++ }
++ form.append(choices);
++ const [minus,plus]=picker.firstChild.querySelectorAll('button');
++ function update(){
++   const n=amount.valueAsNumber,ok=Number.isSafeInteger(n)&&n>=0&&n<=9999;
++   const absorbed=Math.min(temp,n),loss=Math.min(hp.hp,n-absorbed),gain=Math.min(hp.max-hp.hp,n);
++   const fail=(life.fail||0)+1;
++   const forecasts={
++     damage:[n>0,!hp.hp?(fail>=3?'Fatal · third failure':'Failed saves → '+fail+'/3'):
++        (hp.hp-loss)+' HP'+(absorbed?' · '+absorbed+' absorbed':'')],
++     heal:[gain>0,gain>0?(hp.hp+gain)+' HP · +'+gain:'Full health'],
++     temp:[n!==temp,temp+' → '+n+' temp HP']
++   };
++   for(const b of buttons){
++     const [allowed,hint]=forecasts[b.value];
++     b.disabled=dead||!ok||!allowed;
++     b.firstChild.textContent=({damage:'Damage',heal:'Heal',temp:n===0?'Clear temp HP':'Set temp HP'})[b.value];
++     b.lastChild.textContent=dead?'DM revival required':!ok?'Enter 0–9999':!n&&b.value!=='temp'?'Enter 1 or more':hint;
++   }
++   minus.disabled=!ok||n===0;plus.disabled=!ok||n===9999;
++   for(const b of quick.children)b.setAttribute('aria-pressed',String(Number(b.dataset.value)===n));
++ }
++ function set(n){amount.value=n;update()}
++ minus.onclick=()=>set(amount.valueAsNumber-1);
++ plus.onclick=()=>set(amount.valueAsNumber+1);
++ for(const b of quick.children){
++   delete b.dataset.action;
++   b.onclick=()=>set(Number(b.dataset.value));
++ }
++ amount.oninput=update;
++ amount.onfocus=()=>amount.select();
++ amount.onkeydown=ev=>{if(ev.key==='Enter')ev.preventDefault()};
++ form.addEventListener('submit',ev=>{
++   update();
++   if(!ev.submitter||ev.submitter.disabled){ev.preventDefault();ev.stopPropagation()}
++ });
++ update();
++}
+ // Keep the combat form mounted while browsing the same character.
+@@ -260,3 +326,3 @@
+  const meter=document.createElement('strong');meter.className='rs-health';
+- meter.textContent=hp.hp+' / '+hp.max+' HP';
++ meter.textContent=hp.hp+' / '+hp.max+' HP'+(c.sheetV220?.tempHp?' · +'+Number(c.sheetV220.tempHp)+' temp':'');
+  controls.prepend(meter);
+@@ -267,2 +333,3 @@
+  if(grid&&actions)grid.after(actions);
++ roomHealthControls(actions,c,hp);
+  const toolbar=body.querySelector('.sr-focus-toolbar');
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -868 +868,33 @@
+ }
++
++/* The amount picker changes the preview only. */
++@media(min-width:1024px){
++ #pageRoot.page-session .sr-workspace .rs-view .rs-vitals:has(#combatAmount){padding:12px;background:var(--panel);border:1px solid var(--edge);border-radius:12px;gap:9px}
++ #pageRoot .rs-vitals>small{color:var(--soft);font-size:12px}
++ #pageRoot.page-session .sr-workspace .rs-vitals #combatAmount{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
++ #pageRoot #combatAmount .rh-picker,#pageRoot #combatAmount .rh-step{display:flex;align-items:center;gap:8px}
++ #pageRoot #combatAmount .rh-step{border:1px solid var(--edge);border-radius:8px;background:var(--bg);gap:0}
++ #pageRoot #combatAmount .rh-step button{border:0;background:transparent;color:var(--ink);font-size:18px;width:32px;height:32px;cursor:pointer}
++ #pageRoot.page-session .sr-workspace .rs-vitals #combatAmount input[name=amount]{width:56px;height:32px;padding:0;background:transparent;border:0;color:var(--ink);font-weight:bold;appearance:textfield}
++ #pageRoot #combatAmount input::-webkit-inner-spin-button{appearance:none}
++ #pageRoot.page-session #combatAmount .rh-picker .bs-amount{gap:5px;margin:0}
++ #pageRoot.page-session #combatAmount .rh-picker .btn{min-width:38px;background:var(--bg)}
++ #pageRoot.page-session #combatAmount .rh-picker .btn[aria-pressed=true],#pageRoot #combatAmount .rh-step button:hover{color:var(--accent);border-color:var(--accent);background:var(--by-tint)}
++ #pageRoot #combatAmount .rh-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
++ #pageRoot.page-session .sr-workspace #combatAmount .rh-option{border:1px solid color-mix(in srgb,var(--tone) 43%,var(--edge));background:color-mix(in srgb,var(--tone) 9%,var(--bg));color:var(--tone);padding:8px 3px;border-radius:8px;display:grid;gap:3px;align-content:center;cursor:pointer;height:auto;white-space:normal;font:14px var(--by-font)}
++ #pageRoot .rs-vitals .rh-zero{margin-left:8px;background:none;border:none;color:var(--accent);cursor:pointer;padding:0;font:inherit}
++ #pageRoot .rs-vitals .rh-zero:hover{text-decoration:underline}
++ #pageRoot #combatAmount .rh-option small{font:12px var(--by-font);color:var(--ink)}
++ #pageRoot.page-session .sr-workspace #combatAmount .rh-option:enabled:hover{border-color:var(--tone);background:color-mix(in srgb,var(--tone) 19%,var(--bg))}
++ #pageRoot.page-session .sr-workspace #combatAmount button:disabled{opacity:.62;cursor:default}
++ @container (min-width:805px){
++  #pageRoot.page-session .sr-workspace .rs-vitals #combatAmount{grid-template-columns:auto 1fr;gap:18px}
++ }
++ @container (max-width:480px){
++  #pageRoot.page-session .sr-workspace .rs-view .rs-vitals:has(#combatAmount){padding:7px}
++  #pageRoot.page-session #combatAmount .rh-picker .btn{min-width:28px;padding:4px 6px}
++  #pageRoot #combatAmount .rh-picker{flex-wrap:wrap}
++  #pageRoot.page-session .sr-workspace #combatAmount .rh-option{font-size:12px}
++  #pageRoot #combatAmount .rh-option small{font-size:11px}
++ }
++}
