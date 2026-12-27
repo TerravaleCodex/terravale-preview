@@ -1,0 +1,1374 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.11</title>
++<title>Babylon · Living Codex V5.77.12</title>
+ <!--
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -521,3 +521,3 @@
+     const c=campaign();
+-    if(!widePlay()||!c)return '';
++    if(!widePlay()||!c||path==='/campaigns/wayfarers')return '';
+     const list=db.campaigns.filter(x=>x.status!=='Archived'&&x.lifecycle!=='archived');
+@@ -592,2 +592,3 @@
+     else if (p === '/campaigns') out = window.LivingCodexCampaigns.renderIndex();
++    else if (p === '/campaigns/wayfarers') out=window.LivingCodexCampaigns.renderWayfarers();
+     else if (p === '/campaigns/create') out = window.LivingCodexCampaigns.renderCreate();
+--- a/js/core/offline-database.js
++++ b/js/core/offline-database.js
+@@ -937,2 +937,5 @@
+     }
++    return transactRows(tables,apply);
++  }
++  async function transactRows(tables,apply){
+     if(memory){
+@@ -963,2 +966,43 @@
+     });
++  }
++  // Public preset data only. Install all rows in one transaction per local profile.
++  async function openWayfarers(uid){
++    if(!uid)throw Error('Choose a local profile first.');
++    const cat=window.LivingCodexCatalogue,project=window.LivingCodexClassProgression;
++    const packs=cat.defaultPacks('tv5e'),campaign_id=uuid(),stamp=now();
++    const entries=cat.entries.filter(e=>packs[e.pack_id]).map(e=>({...e,
++      id:'campaign:'+campaign_id+':'+e.id,campaign_id,source_id:e.id,
++      source:'starter-pack',starter_pack_id:e.pack_id,enabled:true}));
++    const rows=window.BabylonWayfarers().map(p=>{
++      const ancestry=p.ancestry==='Flugel'?'Flügel':p.ancestry;
++      const cls=entries.find(e=>e.type==='class'&&e.name===p.class_name);
++      const race=entries.find(e=>e.type==='ancestry'&&e.name===ancestry);
++      if(!cls?.class_data||!race)throw Error('Missing Tv5e source for '+p.name);
++      const id=uuid(),build=p.approved_build,level=build.level,def=clone(cls.class_data);
++      const character={...build.character,id,ancestry,inventory:clone(p.starting_state.inventory)};
++      if(def.spellcasting?.authored)def.resources=project.resourceSpecs(def,null);
++      const prepared=project.preview(def,level,project.abilityModifiers(character));
++      return [{id,campaign_id,owner_id:uid,name:p.name,status:'approved',sheet_visible_to_party:true,
++        wayfarer_slot:p.slot,approved_build:{...build,character,ancestry,
++          class_content_id:cls.source_id,class_snapshot:def,class_snapshot_name:cls.name,
++          class_snapshot_edition:cls.edition,class_snapshot_version:cls.version_number||cls.version||1,
++          ancestry_content_id:race.source_id,ancestry_snapshot:race,ancestry_snapshot_version:race.version_number||race.version||1,
++          unlocked_class_features:prepared.features,unlocked_subclass_features:[]}},
++        {...p.starting_state,id:uuid(),character_id:id,class_resources:prepared.resources,class_source_id:cls.source_id}];
++    });
++    const result=await transactRows(['campaigns','campaign_members','campaign_content','characters','character_state'],(data,write)=>{
++      const existing=data.campaigns.find(c=>c.wayfarers_version===1&&c.owner_id===uid&&c.lifecycle!=='archived'&&
++        data.campaign_members.some(m=>m.profile_id===uid&&m.campaign_id===c.id&&m.role==='dm'));
++      if(existing)return existing.id;
++      const put=(t,r)=>write(t,{...r,created_at:stamp,updated_at:stamp});
++      put('campaigns',{id:campaign_id,name:'The Wayfarers’ Table · Demo',wayfarers_version:1,
++        description:'Seven Terravale adventurers • Local practice campaign',owner_id:uid,
++        lifecycle:'planning',ruleset:'tv5e',starter_packs:packs,modules:cat.defaultModules(),enforce_ancestry_prerequisites:true});
++      put('campaign_members',{id:uuid(),campaign_id,profile_id:uid,role:'dm'});
++      for(const entry of entries)put('campaign_content',entry);
++      for(const [ch,state] of rows){put('characters',ch);put('character_state',state)}
++      return campaign_id;
++    });
++    await refreshProfileRole();
++    return ok({id:result});
+   }
+@@ -1293,2 +1337,3 @@
+         case 'terravale_sync_discord_profile': return ok({...current, discord_uid: current.discord_uid});
++        case 'babylon_open_wayfarers': return await openWayfarers(uid);
+         case 'terravale_demo_campaign_id': return ok(null);
+--- a/js/core/campaigns.js
++++ b/js/core/campaigns.js
+@@ -209,2 +209,34 @@
+    * so there is no modal trap or giant permanent form on the index. */
++  function renderWayfarers(){
++    const existing=cache.campaigns.find(c=>c.owner_id===me()?.id&&c.wayfarers_version===1&&lifecycle(c)!=='archived');
++    const presets=window.BabylonWayfarers();
++    return link('← Campaigns','/campaigns')+
++      '<section class="way-table"><header><div><span class="v2-overline">TV5E · PRACTICE CAMPAIGN</span><h1>The Wayfarers’ Table · Demo</h1></div>'+
++      '<button class="btn primary" data-way-open>'+ (existing?'Resume demo':'Import demo')+'</button></header>'+
++      '<p>'+(existing?'Your copy keeps your changes. The original party is shown below.':'Import seven approved characters into a separate campaign in this browser. You control the table and all seven sheets.')+'</p>'+status()+
++      '<h2>Original party</h2>'+presets.map(p=>{
++        const c=p.approved_build.character;
++        return `<details><summary><strong>${esc(p.name)}</strong><span>Level ${c.level} · ${esc(p.class_name)} · ${esc(p.ancestry==='Flugel'?'Flügel':p.ancestry)}</span><span>${c.maxHp} HP · ${c.ac} AC</span></summary>
++          <p>${esc(c.backstory||p.approved_build.summary)}</p>
++          <p><b>Skills</b> · ${esc(c.skills.join(', '))}</p>
++          <p><b>Equipment</b> · ${esc(p.starting_state.inventory.map(i=>i.name).join(', '))}</p>
++          ${c.companion?'<p><b>Companion</b> · '+esc(c.companion)+'</p>':''}
++          ${c.spells?'<p><b>Suggested spells</b> · '+esc(c.spells.join(', '))+'</p>':''}</details>`;
++      }).join('')+'</section>';
++  }
++  document.addEventListener('click',async event=>{
++    const button=event.target.closest('[data-way-open]');
++    if(!button||busy)return;
++    button.disabled=true;
++    let id;
++    try{
++      await mutation(async()=>{
++        const result=await api().rpc('babylon_open_wayfarers');
++        if(result.error)throw Error(result.error.message);
++        id=result.data.id;
++        await window.TerravaleV2Bridge.syncCampaigns();
++        await window.TerravaleV2Bridge.syncCharacters();
++      },'',{get selectId(){return id},go:'/characters'});
++    }finally{button.disabled=false}
++  });
+   function renderIndex() {
+@@ -223,3 +255,3 @@
+         <p>${selected?esc(selected.description||'Return to your selected campaign and the characters within it.'):campaigns.length?'Open a campaign below or join a new table.':'Create a campaign or use an invitation from your DM.'}</p>
+-        <div class="v521-campaign-hero-actions">${selected?link('Open campaign','/campaigns/'+encodeURIComponent(selected.id),true):''}${link('Join campaign','/campaigns/join')}${isDm?link('Create campaign','/campaigns/create',!selected):''}</div>
++        <div class="v521-campaign-hero-actions">${selected?link('Open campaign','/campaigns/'+encodeURIComponent(selected.id),true):''}${link('Join campaign','/campaigns/join')}${isDm?link('Create campaign','/campaigns/create',!selected):''}${link('Wayfarers’ demo','/campaigns/wayfarers')}</div>
+       </div><div class="by-landscape" aria-hidden="true"></div></section>
+@@ -761,4 +793,1241 @@
+   // refresh() on its normal sync loop; there is no extra window observer.
+-  window.LivingCodexCampaigns={choose,renderIndex,renderCreate,renderJoin,renderDetail,refresh,totals,ready,rulesets:RULESETS,
++  window.LivingCodexCampaigns={choose,renderWayfarers,renderIndex,renderCreate,renderJoin,renderDetail,refresh,totals,ready,rulesets:RULESETS,
+     getCampaign:id=>presentCampaign(id),getRoster:id=>cache.rosters.get(id),getState:()=>({loaded:cache.loaded})};
+ })();
++
++window.BabylonWayfarers=()=>([
++ {
++  "slot": 1,
++  "name": "Morrow Vey",
++  "class_name": "Bloodforger",
++  "ancestry": "Crimsonborn",
++  "approved_build": {
++   "class": "Bloodforger",
++   "level": 5,
++   "maxHp": 48,
++   "details": {
++    "crimsonStage": 2
++   },
++   "summary": "A travelling Crimsonborn trained to defend fellow wayfarers. His story is deliberately non-canonical demo material.",
++   "ancestry": "Crimsonborn",
++   "character": {
++    "ac": 15,
++    "hp": 48,
++    "cha": 8,
++    "con": 16,
++    "dex": 16,
++    "int": 12,
++    "str": 13,
++    "wis": 11,
++    "name": "Morrow Vey",
++    "level": 5,
++    "maxHp": 48,
++    "speed": 30,
++    "skills": [
++     "Athletics",
++     "Perception",
++     "Survival"
++    ],
++    "concept": "Quiet guardian who keeps dangerous hungers in check",
++    "ancestry": "Crimsonborn",
++    "pronouns": "he/him",
++    "backstory": "A travelling Crimsonborn trained to defend fellow wayfarers. His story is deliberately non-canonical demo material.",
++    "className": "Bloodforger",
++    "rulesV217": {
++     "review": [
++      "Demonstration build: sample statistics only; consult published class rules for features."
++     ],
++     "skills": [
++      "Athletics",
++      "Perception",
++      "Survival"
++     ],
++     "version": "2.19",
++     "proficiency": 3,
++     "ancestryFeat": "crimsonborn:hunter-s-instinct",
++     "featAbilityStat": "DEX"
++    },
++    "sheetV220": {
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 2,
++    "proficiency": 3,
++    "crimsonStage": 2,
++    "ancestryFeats": [
++     "crimsonborn:hunter-s-instinct"
++    ],
++    "previewStatsOnly": false,
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "Trained protective blood-control routines"
++     },
++     {
++      "level": 3,
++      "choice": "Blood Bind and Lock Joint discipline direction (check node catalogue)"
++     },
++     {
++      "level": 4,
++      "choice": "Dexterity score improvement"
++     },
++     {
++      "level": 5,
++      "choice": "Prioritise ally protection and reserve management"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "startingAncestryFeatName": "Hunter's Instinct"
++   },
++   "className": "Bloodforger"
++  },
++  "starting_state": {
++   "hp": 48,
++   "inventory": [
++    {
++     "id": "demo-reinforced-field-coat",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Reinforced field coat",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-ironwood-defensive-staff",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Ironwood defensive staff",
++     "slot": "main",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-vial-bandolier",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Vial bandolier",
++     "slot": "accessory",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-blood-assessment-kit",
++     "qty": 1,
++     "kind": "item",
++     "name": "Blood assessment kit",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-satchel-of-folded-bandages",
++     "qty": 1,
++     "kind": "item",
++     "name": "Satchel of folded bandages",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-rations",
++     "qty": 5,
++     "kind": "item",
++     "name": "Rations",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 5,
++     "description": ""
++    },
++    {
++     "id": "demo-waterskin",
++     "qty": 1,
++     "kind": "item",
++     "name": "Waterskin",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ },
++ {
++  "slot": 2,
++  "name": "Pip Thornwhistle",
++  "class_name": "Ranger",
++  "ancestry": "Beastfolk",
++  "approved_build": {
++   "class": "Ranger",
++   "level": 3,
++   "maxHp": 28,
++   "details": {
++    "crimsonStage": 1
++   },
++   "summary": "A demo-only scout who records wildlife and roads for the Wayfarers' Table.",
++   "ancestry": "Beastfolk",
++   "character": {
++    "ac": 14,
++    "hp": 28,
++    "cha": 8,
++    "con": 12,
++    "dex": 16,
++    "int": 11,
++    "str": 10,
++    "wis": 16,
++    "name": "Pip Thornwhistle",
++    "level": 3,
++    "maxHp": 28,
++    "speed": 30,
++    "skills": [
++     "Survival",
++     "Perception",
++     "Stealth"
++    ],
++    "concept": "Curious pathfinder with an eye for tracks and hidden trails",
++    "ancestry": "Beastfolk",
++    "pronouns": "they/them",
++    "backstory": "A demo-only scout who records wildlife and roads for the Wayfarers' Table.",
++    "className": "Ranger",
++    "rulesV217": {
++     "review": [
++      "Demonstration build: sample statistics only; consult published class rules for features."
++     ],
++     "skills": [
++      "Survival",
++      "Perception",
++      "Stealth"
++     ],
++     "version": "2.19",
++     "proficiency": 2,
++     "ancestryFeat": "beastfolk:environmental-truthsense",
++     "classification": "Perception",
++     "featAbilityStat": "WIS"
++    },
++    "sheetV220": {
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 3,
++    "proficiency": 2,
++    "animalFamily": "Feline",
++    "crimsonStage": 1,
++    "ancestryFeats": [
++     "beastfolk:environmental-truthsense"
++    ],
++    "classification": "Perception",
++    "previewStatsOnly": false,
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "Wilderness navigation and scouting focus"
++     },
++     {
++      "level": 3,
++      "choice": "Feline Perception animal-family classification; Animal Classification with Perception"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "startingAncestryFeatName": "Environmental Truthsense"
++   },
++   "className": "Ranger"
++  },
++  "starting_state": {
++   "hp": 28,
++   "inventory": [
++    {
++     "id": "demo-trail-worn-leather-jerkin",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Trail-worn leather jerkin",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-shortbow",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Shortbow",
++     "slot": "main",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-fletching-quiver",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Fletching quiver",
++     "slot": "accessory",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-scout-s-hooded-cloak",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Scout's hooded cloak",
++     "slot": "cloak",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-trailcraft-tools",
++     "qty": 1,
++     "kind": "item",
++     "name": "Trailcraft tools",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-arrows",
++     "qty": 20,
++     "kind": "item",
++     "name": "Arrows",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 20,
++     "description": ""
++    },
++    {
++     "id": "demo-rope-50-ft",
++     "qty": 1,
++     "kind": "item",
++     "name": "Rope, 50 ft",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-trail-rations",
++     "qty": 6,
++     "kind": "item",
++     "name": "Trail rations",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 6,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ },
++ {
++  "slot": 3,
++  "name": "Elira Wren",
++  "class_name": "Bard",
++  "ancestry": "Elf",
++  "approved_build": {
++   "class": "Bard",
++   "level": 4,
++   "maxHp": 29,
++   "details": {
++    "crimsonStage": 1
++   },
++   "summary": "An itinerant storyteller who sees every gathering as a new chapter. Non-canonical sample character.",
++   "ancestry": "Elf",
++   "character": {
++    "ac": 13,
++    "hp": 29,
++    "cha": 18,
++    "con": 12,
++    "dex": 14,
++    "int": 13,
++    "str": 8,
++    "wis": 10,
++    "name": "Elira Wren",
++    "level": 4,
++    "maxHp": 29,
++    "speed": 30,
++    "skills": [
++     "Performance",
++     "Persuasion",
++     "Insight",
++     "History"
++    ],
++    "concept": "Keeper of songs and stray histories",
++    "ancestry": "Elf",
++    "pronouns": "she/her",
++    "backstory": "An itinerant storyteller who sees every gathering as a new chapter. Non-canonical sample character.",
++    "className": "Bard",
++    "rulesV217": {
++     "review": [
++      "Demonstration build: sample statistics only; consult published class rules for features."
++     ],
++     "skills": [
++      "Performance",
++      "Persuasion",
++      "Insight",
++      "History"
++     ],
++     "version": "2.19",
++     "proficiency": 2,
++     "ancestryFeat": "elf:long-memory",
++     "featAbilityStat": "INT"
++    },
++    "sheetV220": {
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 2,
++    "proficiency": 2,
++    "crimsonStage": 1,
++    "ancestryFeats": [
++     "elf:long-memory"
++    ],
++    "previewStatsOnly": false,
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "Invest in narrative memory and travelling performances"
++     },
++     {
++      "level": 3,
++      "choice": "Support-oriented musical performance"
++     },
++     {
++      "level": 4,
++      "choice": "Charisma score improvement"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "startingAncestryFeatName": "Long Memory"
++   },
++   "className": "Bard"
++  },
++  "starting_state": {
++   "hp": 29,
++   "inventory": [
++    {
++     "id": "demo-lute-in-a-weatherproof-case",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Lute in a weatherproof case",
++     "slot": "focus",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-slim-duelling-blade",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Slim duelling blade",
++     "slot": "main",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-travel-cloak",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Travel cloak",
++     "slot": "cloak",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-citywear-coat",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Citywear coat",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-songbook-and-old-ballads",
++     "qty": 1,
++     "kind": "item",
++     "name": "Songbook and old ballads",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-ink-and-travel-diary",
++     "qty": 1,
++     "kind": "item",
++     "name": "Ink and travel diary",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-spare-lute-strings",
++     "qty": 4,
++     "kind": "item",
++     "name": "Spare lute strings",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 4,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ },
++ {
++  "slot": 4,
++  "name": "Brann Copperveil",
++  "class_name": "Gatewarden",
++  "ancestry": "Dvergr",
++  "approved_build": {
++   "class": "Gatewarden",
++   "level": 7,
++   "maxHp": 68,
++   "details": {
++    "crimsonStage": 1
++   },
++   "summary": "A demo-only dvergr who values strong doors and stronger promises.",
++   "ancestry": "Dvergr",
++   "character": {
++    "ac": 18,
++    "hp": 68,
++    "cha": 8,
++    "con": 16,
++    "dex": 10,
++    "int": 12,
++    "str": 18,
++    "wis": 13,
++    "name": "Brann Copperveil",
++    "level": 7,
++    "maxHp": 68,
++    "speed": 25,
++    "skills": [
++     "Athletics",
++     "Investigation",
++     "Insight"
++    ],
++    "concept": "Steady defender of old thresholds",
++    "ancestry": "Dvergr",
++    "pronouns": "he/him",
++    "backstory": "A demo-only dvergr who values strong doors and stronger promises.",
++    "className": "Gatewarden",
++    "rulesV217": {
++     "review": [
++      "Demonstration build: sample statistics only; consult published class rules for features."
++     ],
++     "skills": [
++      "Athletics",
++      "Investigation",
++      "Insight"
++     ],
++     "version": "2.19",
++     "proficiency": 3,
++     "ancestryFeat": "dvergr:stone-enduring",
++     "featAbilityStat": "CON"
++    },
++    "sheetV220": {
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 0,
++    "proficiency": 3,
++    "crimsonStage": 1,
++    "ancestryFeats": [
++     "dvergr:stone-enduring"
++    ],
++    "previewStatsOnly": false,
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "First defensive training"
++     },
++     {
++      "level": 3,
++      "choice": "Protective threshold-keeper techniques"
++     },
++     {
++      "level": 4,
++      "choice": "Strength score improvement"
++     },
++     {
++      "level": 5,
++      "choice": "Ward-bearing protective positioning"
++     },
++     {
++      "level": 6,
++      "choice": "Durability and investigation of weak points"
++     },
++     {
++      "level": 7,
++      "choice": "Allied frontline defence"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "startingAncestryFeatName": "Stone-Enduring"
++   },
++   "className": "Gatewarden"
++  },
++  "starting_state": {
++   "hp": 68,
++   "inventory": [
++    {
++     "id": "demo-ward-etched-warhammer",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Ward-etched warhammer",
++     "slot": "main",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-ironbound-shield",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Ironbound shield",
++     "slot": "off",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-reinforced-mail",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Reinforced mail",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-keeper-s-gauntlets",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Keeper's gauntlets",
++     "slot": "gloves",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-iron-master-key",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Iron master key",
++     "slot": "accessory",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-chalk-for-marking-thresholds",
++     "qty": 1,
++     "kind": "item",
++     "name": "Chalk for marking thresholds",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-repair-hammer-and-nails",
++     "qty": 1,
++     "kind": "item",
++     "name": "Repair hammer and nails",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-travelling-lantern",
++     "qty": 1,
++     "kind": "item",
++     "name": "Travelling lantern",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ },
++ {
++  "slot": 5,
++  "name": "Caelis Dawnfeather",
++  "class_name": "Ventweaver",
++  "ancestry": "Flugel",
++  "approved_build": {
++   "class": "Ventweaver",
++   "level": 2,
++   "maxHp": 17,
++   "details": {
++    "crimsonStage": 1
++   },
++   "summary": "A flugel wanderer included to preview the winged ancestry and its class pairing, without adding campaign canon.",
++   "ancestry": "Flugel",
++   "character": {
++    "ac": 13,
++    "hp": 17,
++    "cha": 10,
++    "con": 12,
++    "dex": 16,
++    "int": 14,
++    "str": 8,
++    "wis": 13,
++    "name": "Caelis Dawnfeather",
++    "level": 2,
++    "maxHp": 17,
++    "speed": 30,
++    "skills": [
++     "Arcana",
++     "Perception",
++     "Nature"
++    ],
++    "concept": "Wind-touched observer of shifting horizons",
++    "ancestry": "Flugel",
++    "pronouns": "they/them",
++    "backstory": "A flugel wanderer included to preview the winged ancestry and its class pairing, without adding campaign canon.",
++    "className": "Ventweaver",
++    "rulesV217": {
++     "review": [
++      "Demonstration build: sample statistics only; consult published class rules for features."
++     ],
++     "skills": [
++      "Arcana",
++      "Perception",
++      "Nature"
++     ],
++     "version": "2.19",
++     "proficiency": 2,
++     "ancestryFeat": "flugel:controlled-descent",
++     "featAbilityStat": "DEX"
++    },
++    "sheetV220": {
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 2,
++    "proficiency": 2,
++    "crimsonStage": 1,
++    "ancestryFeats": [
++     "flugel:controlled-descent"
++    ],
++    "previewStatsOnly": false,
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "Safe-descent wind observation and weather-reading focus"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "startingAncestryFeatName": "Controlled Descent"
++   },
++   "className": "Ventweaver"
++  },
++  "starting_state": {
++   "hp": 17,
++   "inventory": [
++    {
++     "id": "demo-wind-compass",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Wind compass",
++     "slot": "focus",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-feather-light-travelling-robes",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Feather-light travelling robes",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-flight-safe-boots",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Flight-safe boots",
++     "slot": "feet",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-weatherproof-cape",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Weatherproof cape",
++     "slot": "cloak",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-wind-charts",
++     "qty": 1,
++     "kind": "item",
++     "name": "Wind charts",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-dried-herbs",
++     "qty": 3,
++     "kind": "item",
++     "name": "Dried herbs",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 3,
++     "description": ""
++    },
++    {
++     "id": "demo-traveller-s-water-bottle",
++     "qty": 1,
++     "kind": "item",
++     "name": "Traveller's water bottle",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ },
++ {
++  "slot": 6,
++  "name": "Tamsin Quickstep",
++  "class_name": "Rogue",
++  "ancestry": "Human",
++  "approved_build": {
++   "class": "Rogue",
++   "level": 6,
++   "maxHp": 42,
++   "details": {
++    "crimsonStage": 1
++   },
++   "summary": "An optimistic sample adventurer who insists that preparation is just another sort of luck.",
++   "ancestry": "Human",
++   "character": {
++    "ac": 16,
++    "hp": 42,
++    "cha": 10,
++    "con": 14,
++    "dex": 18,
++    "int": 14,
++    "str": 9,
++    "wis": 12,
++    "name": "Tamsin Quickstep",
++    "level": 6,
++    "maxHp": 42,
++    "speed": 30,
++    "skills": [
++     "Sleight of Hand",
++     "Stealth",
++     "Acrobatics",
++     "Investigation"
++    ],
++    "concept": "Clever finder of lost keys and unintended shortcuts",
++    "ancestry": "Human",
++    "pronouns": "she/her",
++    "backstory": "An optimistic sample adventurer who insists that preparation is just another sort of luck.",
++    "className": "Rogue",
++    "rulesV217": {
++     "review": [
++      "Demonstration build: sample statistics only; consult published class rules for features."
++     ],
++     "skills": [
++      "Sleight of Hand",
++      "Stealth",
++      "Acrobatics",
++      "Investigation"
++     ],
++     "version": "2.19",
++     "proficiency": 3,
++     "ancestryFeat": "human:opportunistic-thinker",
++     "featAbilityStat": "INT"
++    },
++    "sheetV220": {
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 3,
++    "proficiency": 3,
++    "crimsonStage": 1,
++    "ancestryFeats": [
++     "human:opportunistic-thinker"
++    ],
++    "previewStatsOnly": false,
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "Fast, quiet infiltration"
++     },
++     {
++      "level": 3,
++      "choice": "Lockwork and high-mobility specialism"
++     },
++     {
++      "level": 4,
++      "choice": "Dexterity score improvement"
++     },
++     {
++      "level": 5,
++      "choice": "Safer scouting under pressure"
++     },
++     {
++      "level": 6,
++      "choice": "Investigation and short-range tactical mobility"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "startingAncestryFeatName": "Opportunistic Thinker"
++   },
++   "className": "Rogue"
++  },
++  "starting_state": {
++   "hp": 42,
++   "inventory": [
++    {
++     "id": "demo-balanced-shortblade",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Balanced shortblade",
++     "slot": "main",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-throwing-knife",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Throwing knife",
++     "slot": "off",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-fitted-leather-armour",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Fitted leather armour",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-quiet-boots",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Quiet boots",
++     "slot": "feet",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-lockpick-toolkit",
++     "qty": 1,
++     "kind": "item",
++     "name": "Lockpick toolkit",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-folded-map-of-known-shortcuts",
++     "qty": 1,
++     "kind": "item",
++     "name": "Folded map of known shortcuts",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-smoke-coloured-cloak",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Smoke-coloured cloak",
++     "slot": "cloak",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-copper-coins",
++     "qty": 16,
++     "kind": "item",
++     "name": "Copper coins",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 16,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ },
++ {
++  "slot": 7,
++  "name": "Aster Vaelith",
++  "class_name": "Wizard",
++  "ancestry": "Flugel",
++  "approved_build": {
++   "class": "Wizard",
++   "level": 6,
++   "maxHp": 39,
++   "details": {
++    "crimsonStage": 1
++   },
++   "summary": "Born aboard a Flügel archive-vessel, Aster learned to recover fragile testimony and forgotten records. Now a Grand Library Retriever, he travels with his memory-crow Margin and a wayfaring circle of unlikely companions. He studies ordinary lives and endangered knowledge, offering protective magic, first aid and careful judgement rather than grand displays of power. This character sheet is a level-one demonstration adaptation of Aster Vaelith's proposed recurring-NPC concept, not a new canonical campaign event.",
++   "ancestry": "Flugel",
++   "character": {
++    "ac": 13,
++    "hp": 39,
++    "age": "about 127 (working character detail)",
++    "cha": 10,
++    "con": 12,
++    "dex": 14,
++    "int": 18,
++    "str": 8,
++    "wis": 14,
++    "name": "Aster Vaelith",
++    "level": 6,
++    "maxHp": 39,
++    "speed": 30,
++    "wings": "Dark Flügel wings emerge at the lower back/waist, not shoulder blades",
++    "skills": [
++     "Arcana",
++     "Investigation",
++     "History",
++     "Medicine"
++    ],
++    "spells": [
++     "Mending (flavour recommendation)",
++     "Mage Hand (flavour recommendation)",
++     "Shield (rules permitting)"
++    ],
++    "concept": "Glass-Breath Flügel scholar, Grand Library Retriever and guardian of ordinary stories",
++    "ancestry": "Flugel",
++    "features": [
++     "Glass-Breath field tradition",
++     "Scholarly fieldwork",
++     "Protective magic — subject to approved class rules"
++    ],
++    "pronouns": "he/him",
++    "backstory": "Born aboard a Flügel archive-vessel, Aster learned to recover fragile testimony and forgotten records. Now a Grand Library Retriever, he travels with his memory-crow Margin and a wayfaring circle of unlikely companions. He studies ordinary lives and endangered knowledge, offering protective magic, first aid and careful judgement rather than grand displays of power. This character sheet is a level-one demonstration adaptation of Aster Vaelith's proposed recurring-NPC concept, not a new canonical campaign event.",
++    "className": "Wizard",
++    "companion": "Margin, a memory-crow; companion for flavour and research, not a free combat action",
++    "partyName": "The Wayfarers' Table",
++    "partyRole": "Scholar, field medic and protective support",
++    "rulesV217": {
++     "review": [
++      "Level-one demo sheet only; Aster's proposed recurring NPC stat block was a different, provisional CR2 concept.",
++      "Wizard baseline is a playable demo adaptation; do not treat illustrative spells as imported Terravale class mechanics.",
++      "Margin is a memory-crow companion, not an additional player turn."
++     ],
++     "skills": [
++      "Arcana",
++      "Investigation",
++      "History",
++      "Medicine"
++     ],
++     "version": "2.19",
++     "proficiency": 3,
++     "ancestryFeat": "flugel:aether-tuned-resilience",
++     "featAbilityStat": "WIS"
++    },
++    "sheetV220": {
++     "death": {
++      "dead": false,
++      "fail": 0,
++      "rolls": [],
++      "success": 0
++     },
++     "tempHp": 0,
++     "resources": {},
++     "conditions": []
++    },
++    "bloodState": 0,
++    "initiative": 2,
++    "occupation": "Grand Library Retriever",
++    "proficiency": 3,
++    "crimsonStage": 1,
++    "savingThrows": [
++     "INT",
++     "WIS"
++    ],
++    "ancestryFeats": [
++     "flugel:aether-tuned-resilience"
++    ],
++    "previewStatsOnly": false,
++    "ancestryVariation": "Glass-Breath",
++    "progressionChoices": [
++     {
++      "level": 2,
++      "choice": "Protective magic and library fieldwork"
++     },
++     {
++      "level": 3,
++      "choice": "Recording lost histories and minor restorative work"
++     },
++     {
++      "level": 4,
++      "choice": "Intelligence score improvement"
++     },
++     {
++      "level": 5,
++      "choice": "Careful defensive spell preparation and exploration"
++     },
++     {
++      "level": 6,
++      "choice": "Master more advanced research and recovery techniques"
++     }
++    ],
++    "demoProgressionNote": "This curated demo shows plausible level and equipment decisions, not unverified class mechanics.",
++    "sheetVisibleToParty": true,
++    "startingAncestryFeatName": "Aether-Tuned Resilience"
++   },
++   "className": "Wizard"
++  },
++  "starting_state": {
++   "hp": 39,
++   "inventory": [
++    {
++     "id": "demo-grand-library-field-notebook",
++     "qty": 1,
++     "kind": "item",
++     "name": "Grand Library field notebook",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-ink-stained-satchel",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Ink-stained satchel",
++     "slot": "accessory",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-healer-s-bandages",
++     "qty": 3,
++     "kind": "item",
++     "name": "Healer's bandages",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 3,
++     "description": ""
++    },
++    {
++     "id": "demo-feather-marked-reference-folio",
++     "qty": 1,
++     "kind": "item",
++     "name": "Feather-marked reference folio",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-travel-staff",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Travel staff",
++     "slot": "main",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-light-archive-robes",
++     "qty": 1,
++     "kind": "equipment",
++     "name": "Light archive robes",
++     "slot": "chest",
++     "location": "equipped",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-quick-reference-spellbook",
++     "qty": 1,
++     "kind": "item",
++     "name": "Quick-reference spellbook",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    },
++    {
++     "id": "demo-fine-writing-tools",
++     "qty": 1,
++     "kind": "item",
++     "name": "Fine writing tools",
++     "slot": "",
++     "location": "backpack",
++     "quantity": 1,
++     "description": ""
++    }
++   ],
++   "resources": [],
++   "conditions": [],
++   "blood_state": 0
++  }
++ }
++]
++);
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -186 +186,12 @@
+ }
++#pageRoot .way-table{max-width:1050px;margin:28px auto 64px}
++#pageRoot .way-table header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
++#pageRoot .way-table h1{font:500 44px Georgia,serif;margin:8px 0}
++#pageRoot .way-table h2{font:500 26px Georgia,serif;margin:32px 0 16px}
++#pageRoot .way-table details{background:var(--panel);border:1px solid var(--edge);border-radius:12px;margin:8px 0;padding:0 22px}
++#pageRoot .way-table summary{display:grid;grid-template-columns:1fr 1.2fr auto 16px;align-items:center;gap:20px;padding:19px 0;cursor:pointer}
++#pageRoot .way-table summary:after{content:'+';color:var(--accent);font-size:20px}
++#pageRoot .way-table details[open] summary:after{content:'−'}
++#pageRoot .way-table summary:hover strong{color:var(--accent)}
++#pageRoot .way-table p,#pageRoot .way-table summary span{font:400 15px/1.6 var(--by-font);color:var(--soft)}
++#pageRoot .way-table p{margin:6px 0 18px}

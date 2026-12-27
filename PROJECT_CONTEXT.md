@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root now offers both workspaces. Preserve V2 hash links and authentication callbacks. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.11 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.12 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -54,3 +54,7 @@ Removed V5.11 demo seeding and restore controls. Old fixture IDs stay out of dis
 ## Babylon V5.77.11
 
 Desktop Play now renders the character directory directly. Keep portrait, export, approval and feature hooks on the roster cards. Campaign changes use the existing campaign selection flow and return from open sheets or references to the new table's list. DM content controls are accessible directly via #/campaign-codex/manage. The DM vault retains its own campaign picker. No storage migration or live connections.
+
+## Babylon V5.77.12
+
+Play → Campaigns → Wayfarers’ demo opens #/campaigns/wayfarers. Import creates a local Tv5e campaign using seven curated presets only. Reopening resumes the local copy. No live players, accounts or session data are included. The local owner controls all sheets. Keep preset flavour separate from mechanical grants.
