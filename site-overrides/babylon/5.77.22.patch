@@ -1,0 +1,237 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.21</title>
++<title>Babylon · Living Codex V5.77.22</title>
+ <!--
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -290,3 +290,6 @@
+      if(token!==renderIndex||activeRoute!==path)return;
+-     if(!sheetMatch&&window.BabylonRoster?.desktop())window.LivingCodexSpellUI?.mountRoom(root,characters,campaigns,mutable);
++     if(!sheetMatch&&window.BabylonRoster?.desktop())window.LivingCodexSpellUI?.mountRoom(root,characters,campaigns,mutable,row=>{
++       const definition=pinned(row,copies),lv=level(row),path=row.approved_build?.selected_class_path;
++       return definition?{features:calc().unlockedFeatures(definition,lv),subclass:calc().unlockedPathFeatures?.(definition,lv,path?.id)||[]}:null;
++     });
+      if(sheetMatch&&targets[0]&&window.LivingCodexSpellUI&&await window.LivingCodexSpellUI.mount(targets[0],campaigns.find(x=>x.id===targets[0].campaign_id),mutable(targets[0])))return;
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -249,3 +249,85 @@
+ let openBookFor=null;
+-function mountRoom(root,characters,campaigns,mutable){
++// Keep the combat form mounted while browsing the same character.
++function roomSheet(strip,seat,row,magic,rules){
++ const body=strip.querySelector('.sr-focus-body'),head=strip.querySelector('.sr-focus-head');
++ const c=roomCharacter(seat);
++ if(!body||!head||!c||strip.querySelector('.rs-tabs'))return;
++ const hp=roomHP(seat),items=row.character_state?.inventory||[];
++ strip.classList.add('rs-sheet');
++ const follow=strip.querySelector(':scope > button');
++ const controls=head.querySelector('.sr-focus-controls');
++ if(follow)controls.prepend(follow);
++ const meter=document.createElement('strong');meter.className='rs-health';
++ meter.textContent=hp.hp+' / '+hp.max+' HP';
++ controls.prepend(meter);
++ const tabs=document.createElement('div');tabs.className='rs-tabs';tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Character sections');
++ const view=document.createElement('div');view.className='rs-view';
++ head.after(tabs,view);view.append(body);
++ const grid=body.querySelector('.sr-resource-grid'),actions=body.querySelector('.sr-quick-actions');
++ if(grid&&actions)grid.after(actions);
++ const toolbar=body.querySelector('.sr-focus-toolbar');
++ if(actions&&toolbar)actions.after(toolbar);
++ const skills=Array.isArray(c.skills)?c.skills.filter(v=>typeof v==='string'):[];
++ const trained=document.createElement('section');trained.className='rs-trained';
++ trained.innerHTML='<h4>Skill proficiencies</h4>'+skills.map(v=>'<span>'+e(v)+'</span>').join('');
++ if(skills.length)body.querySelector('.bt-scores')?.after(trained);
++ const inventory=document.createElement('section'),abilities=document.createElement('section');
++ inventory.className=abilities.className='rs-list';
++ function group(host,title,rows){
++   if(!rows.length)return;
++   const section=document.createElement('section');
++   section.innerHTML='<h4>'+e(title)+' <small>'+rows.length+'</small></h4>';
++   for(const [name,meta,description] of rows){
++     const el=document.createElement(description?'details':'div');
++     const line=document.createElement(description?'summary':'div');
++     line.innerHTML='<strong>'+e(name)+'</strong><span>'+e(meta)+'</span>';
++     el.append(line);
++     if(description){const text=document.createElement('p');text.textContent=description;el.append(text)}
++     section.append(el);
++   }
++   host.append(section);
++ }
++ for(const equipped of [true,false]){
++   group(inventory,equipped?'Equipped':'Backpack',items.filter(i=>(i.location==='equipped')===equipped)
++     .map(i=>[i.name,[(equipped?({main:'Main hand',off:'Off hand',chest:'Armour'}[i.slot]||i.slot):i.kind),'×'+(i.quantity??i.qty??1)].filter(Boolean).join('  ·  '),i.description]));
++ }
++ if(!items.length)inventory.textContent='No items carried.';
++ function fillRules(){
++   const data=window.BabylonRoomEntries(c,rules);
++   for(const [key,title] of [['normal',c.className+' abilities'],['subclass','Subclass'],['feats','Feats']]){
++     group(abilities,title,data[key].map(f=>{
++       const tpl=document.createElement('template');tpl.innerHTML=f.html||'';
++       tpl.content.querySelectorAll('br,p,li').forEach(n=>n.after('\n'));
++       return [f.name,f.level?'Level '+f.level:'Feat',tpl.content.textContent.trim()];
++     }));
++   }
++   if(!abilities.children.length)abilities.textContent='No abilities or feats recorded.';
++ }
++ const pages=new Map();
++ function tab(label,page,button=document.createElement('button')){
++   button.type='button';button.textContent=label;tabs.append(button);
++   if(page&&page!==body)view.append(page);
++   pages.set(button,page);
++   const open=button.onclick;
++   button.onclick=()=>{
++     if(button.getAttribute('aria-pressed')==='true')return;
++     if(page===abilities&&!page.children.length)fillRules();
++     if(open){open();if(!view.querySelector('.bt-inline'))return}
++     else view.querySelector('.bt-inline')?.remove();
++     for(const [b,p] of pages){
++       b.setAttribute('aria-pressed',String(b===button));
++       if(p)p.hidden=b!==button;
++     }
++     view.scrollTop=0;
++   };
++   return button;
++ }
++ const home=tab('Health & stats',body);
++ if(magic)tab('Spells',null,magic);
++ tab('Inventory',inventory);
++ tab('Abilities & feats',abilities);
++ view.home=()=>home.click();
++ home.click();
++}
++function mountRoom(root,characters,campaigns,mutable,getRules){
+  mountEffects(root);
+@@ -253,2 +335,3 @@
+  if(!strip)return;
++ if(strip.querySelector('.rs-tabs'))return;
+  strip.querySelector('.bt-magic')?.remove();
+@@ -261,3 +344,3 @@
+  const x=eng().context(c,campaign,c.character_state||{});
+- if(!x.maxLevel&&!x.eligible.length)return;
++ if(!x.maxLevel&&!x.eligible.length)return roomSheet(strip,seat,c,null,getRules(c));
+  const spells=[...new Set(x.castable)].map(id=>lookup(x,id)).filter(Boolean).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name));
+@@ -284,3 +367,6 @@
+      <footer role="status">Casting spends the listed resources. Resolve targets and effects at the table.</footer>`;
+-   inlinePanel(strip,d);
++   const view=strip.querySelector('.rs-view');
++   if(view){
++     d.classList.add('bt-inline');view.append(d);d.close=()=>{d.remove();view.home()};
++   }else inlinePanel(strip,d);
+    const q=s=>d.querySelector(s),reader=q('article'),list=q('nav'),search=q('input'),status=q('footer');
+@@ -329,3 +415,6 @@
+        b.innerHTML=`<strong>${e(s.name)}</strong><small>${levelText(s)} · ${e(s.edition||s.school)}</small>`;
+-       b.onclick=()=>read(s);list.append(b);
++       b.onclick=()=>{
++         read(s);
++         if(view)view.scrollTop=view.clientWidth<=548?reader.getBoundingClientRect().top-view.getBoundingClientRect().top+view.scrollTop:0;
++       };list.append(b);
+      }
+@@ -335,2 +424,3 @@
+  };
++ roomSheet(strip,seat,c,btn,getRules(c));
+ }
+--- a/js/legacy/019-terravale-v228-patch.js
++++ b/js/legacy/019-terravale-v228-patch.js
+@@ -188,4 +188,7 @@
+    if(view.character!==c.id){view={character:c.id,mode:'class',key:'',query:''};}
++   const data=window.BabylonRoomEntries(c,window.BabylonRoster?.desktop()&&savedRules?.id===c.id?savedRules:null);
++   return showEntries(c,data);
++ }
++ window.BabylonRoomEntries=(c,saved)=>{
+    const data=makeEntries(c);
+-   const saved=window.BabylonRoster?.desktop()&&savedRules?.id===c.id?savedRules:null;
+    if(saved){
+@@ -224,2 +227,6 @@
+    for(const feat of data.feats)if(/^[a-z-]+:[a-z-]+$/.test(feat.name))feat.name=feat.name.split(':')[1].split('-').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
++   return data;
++ };
++ function showEntries(c,data){
++   const saved=window.BabylonRoster?.desktop()&&savedRules?.id===c.id?savedRules:null;
+    const hasDeep=data.deep.length>0;
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -686,3 +686,3 @@
+  #pageRoot.page-session .bt-roller{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+- #pageRoot.page-session .bt-magic{margin-left:auto;color:var(--accent);background:var(--by-tint);border:1px solid var(--edge);padding:5px 10px;border-radius:7px;font:600 13px var(--by-font);cursor:pointer}
++ #pageRoot.page-session .sr-focus-controls .bt-magic{margin-left:auto;color:var(--accent);background:var(--by-tint);border:1px solid var(--edge);padding:5px 10px;border-radius:7px;font:600 13px var(--by-font);cursor:pointer}
+  #pageRoot.page-session dialog:is(.bt-arrange,.bt-book){box-sizing:border-box;background:var(--surface,var(--bg));border:1px solid var(--edge);padding:22px 24px;color:var(--ink);width:min(700px,90vw);border-radius:16px;margin:auto;font:14px/1.5 var(--by-font);text-align:left;box-shadow:0 24px 90px #0006}
+@@ -780,3 +780,3 @@
+  #pageRoot .sheet20-content .bt-inline .br-targets{max-height:280px}
+- @container (max-width:680px){
++ @container (max-width:548px){
+   #pageRoot .bt-inline .br-grid{display:block}
+@@ -798 +798,71 @@
+ }
++
++/* Desktop session sheet */
++@media(min-width:1024px){
++ #pageRoot.page-session .sr-workspace .rs-sheet:not(.bt-reading){display:flex;flex-direction:column;overflow:hidden}
++ #pageRoot .rs-sheet .sr-focus-head{flex:none}
++ #pageRoot .rs-health{color:#9bd5b8;font-size:13px;white-space:nowrap}
++ #pageRoot .rs-tabs{display:flex;gap:4px;padding:5px;background:var(--panel);border-block:1px solid var(--edge);flex:none}
++ #pageRoot .rs-tabs button{background:transparent;color:var(--soft);font:600 13px var(--by-font);flex:1;border:1px solid transparent;border-radius:7px;padding:9px 2px;cursor:pointer}
++ #pageRoot .rs-tabs button:hover,#pageRoot .rs-tabs [aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
++ #pageRoot .rs-view{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;overscroll-behavior:contain}
++ #pageRoot .rs-view>[hidden]{display:none!important}
++ #pageRoot.page-session .sr-workspace .rs-view .sr-focus-body:not([hidden]){display:flex;flex-direction:column;padding:14px;gap:14px!important}
++ #pageRoot.page-session .rs-view .sr-quick-actions{padding:0;gap:6px}
++ #pageRoot.page-session .rs-view .sr-quick-action-row{justify-content:flex-start;gap:6px;flex-wrap:wrap}
++ #pageRoot.page-session .rs-view .bs-amount{margin:0 auto 0 0}
++ #pageRoot.page-session .rs-view .bt-scores>div{border:1px solid var(--edge);border-radius:9px;background:var(--panel);padding:8px 1px}
++ #pageRoot .rs-view h4{font:18px Georgia;color:var(--ink);margin:0 0 9px}
++ #pageRoot .rs-view h4 small{color:var(--accent);font:12px var(--by-font)}
++ #pageRoot .rs-trained span{font-size:12px;display:inline-block;background:var(--panel);padding:6px 9px;border-radius:6px;margin:0 6px 4px 0}
++ #pageRoot .rs-list{display:grid;align-items:start;padding:16px;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
++ #pageRoot .rs-list section>div,#pageRoot .rs-list details{background:var(--panel);border:1px solid var(--edge);border-radius:8px;margin-bottom:6px}
++ #pageRoot .rs-list section>div>div,#pageRoot .rs-list summary{display:flex;align-items:center;gap:6px;padding:12px;font-size:13px;overflow-wrap:anywhere}
++ #pageRoot .rs-list span{margin-left:auto;color:var(--soft);font-size:12px;text-transform:capitalize;white-space:nowrap}
++ #pageRoot .rs-list summary{cursor:pointer}
++ #pageRoot .rs-list summary:before{content:'+';color:var(--accent)}
++ #pageRoot .rs-list details[open] summary:before{content:'−'}
++ #pageRoot .rs-list details[open] strong{color:var(--accent)}
++ #pageRoot .rs-list p{font-size:13px;line-height:1.55;padding:0 13px 13px;margin:0;white-space:pre-line;overflow-wrap:anywhere}
++ @container (max-width:540px){
++  #pageRoot .rs-tabs button{font-size:11px;padding:6px 0;flex:auto}
++  #pageRoot .rs-sheet .sr-focus-head .sr-focus-sigil,#pageRoot .rs-sheet .sr-focus-turn{display:none}
++  #pageRoot.page-session .sr-workspace .rs-sheet .sr-focus-head{padding:5px 8px}
++  #pageRoot .rs-sheet .sr-focus-head h3{font-size:17px}
++  #pageRoot .rs-sheet .rs-list{padding:9px;gap:10px}
++ }
++
++ #pageRoot .rs-sheet .sr-focus-head .v2-overline,#pageRoot .rs-view .bt-inline header small{display:none}
++ #pageRoot .rs-view .bt-inline{padding:10px 14px}
++ #pageRoot .rs-view .bt-inline header{margin:0 0 6px}
++ #pageRoot .rs-view .bt-inline .bt-budget{padding:5px 0}
++ #pageRoot.page-session .rs-view #combatAmount label{flex:none;min-width:0}
++ #pageRoot.page-session .rs-view #combatAmount input{width:64px}
++ #pageRoot.page-session .rs-view .sr-focus-toolbar{border-top:1px solid var(--edge);padding-top:9px}
++ @container (max-width:740px){
++  #pageRoot.page-session .rs-sheet .sr-focus-head .sr-focus-sigil,#pageRoot.page-session .rs-sheet .sr-focus-turn:not(.active){display:none}
++  #pageRoot.page-session .rs-sheet .sr-focus-controls .sr-text-button{font-size:0}
++  #pageRoot.page-session .rs-sheet .sr-focus-controls .sr-text-button:after{content:'−';font:18px Georgia}
++ }
++ @container (max-width:540px){
++  #pageRoot.page-session .rs-sheet .sr-focus-identity p{font-size:0}
++  #pageRoot.page-session .rs-sheet .sr-focus-head{flex-wrap:nowrap;gap:4px}
++  #pageRoot.page-session .rs-sheet .sr-focus-head h3{font-size:16px}
++  #pageRoot.page-session .rs-sheet .sr-focus-controls{gap:4px;justify-content:end}
++  #pageRoot.page-session .rs-sheet .sr-focus-controls .btn{font-size:11px;padding:4px;min-height:24px}
++  #pageRoot.page-session .rs-sheet .rs-view .sr-focus-body:not([hidden]){gap:8px!important;padding:8px}
++  #pageRoot.page-session .rs-sheet .sr-resource>small{display:none}
++  #pageRoot .rs-view .bt-inline header h2{font-size:16px}
++  #pageRoot .rs-view .bt-inline{padding:6px}
++ }
++}
++@media(min-width:1024px){
++ @container (min-width:549px){
++  #pageRoot .rs-view .bt-book{display:flex;flex-direction:column;height:100%;min-height:275px}
++  #pageRoot .rs-view .bt-library{flex:1;min-height:160px}
++  #pageRoot .rs-view .bt-library :is(aside,article){max-height:none;min-height:0}
++  #pageRoot .rs-view .bt-library nav{min-height:0}
++  #pageRoot .rs-view .bt-library aside{padding-top:8px}
++  #pageRoot .rs-view .bt-book footer{display:none}
++ }
++}
