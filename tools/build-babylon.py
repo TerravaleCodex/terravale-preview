@@ -57,6 +57,9 @@ subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],
 patch=root/'site-overrides/babylon/5.77.17.patch'
 assert hashlib.sha256(patch.read_bytes()).hexdigest()=='f89ff2df2a3887f94edec47053ea65bdbeaa481dd535d57703569a0bd7df17f3'
 subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
+patch=root/'site-overrides/babylon/5.77.18.patch'
+assert hashlib.sha256(patch.read_bytes()).hexdigest()=='d5b5091290eac38fa3045ba28a243ea6b3ed6533b763a00bbf599a74c36f2b4f'
+subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
 files=[p for p in dest.rglob('*') if p.is_file()]
 assert len(files)==161
 for path in files:
@@ -95,7 +98,7 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
 html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
-assert html.count('id="tv-preview"')==1 and 'V5.77.17' in html
+assert html.count('id="tv-preview"')==1 and 'V5.77.18' in html
 # Keep data independent of interface changes, with stable cache keys.
 def bundle(paths,kind):
     chunks=[(dest/p).read_bytes() for p in paths]
@@ -133,4 +136,4 @@ def app_icon(m):
 html=re.sub(r'data:image/png;base64,([A-Za-z0-9+/=]+)',app_icon,html)
 for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).is_file(),asset
 entry.write_text(html)
-print('Babylon V5.77.17 · local-only preview assembled')
+print('Babylon V5.77.18 · local-only preview assembled')
