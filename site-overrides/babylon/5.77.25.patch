@@ -1,0 +1,362 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.24</title>
++<title>Babylon · Living Codex V5.77.25</title>
+ <!--
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -308,5 +308,2 @@
+      // never reuse a detached node and never insert duplicate panels.
+-     const wasOpen=existing?.matches(':popover-open');
+-     const previous=existing?.querySelector('select.bt-who')?.value;
+-     const scroll=existing?.scrollTop;
+      if(existing)existing.remove();
+@@ -365,18 +362,11 @@
+      }
++     if(!sheetMatch&&window.BabylonRoster?.desktop()){
++       const slot=host.querySelector('.rs-charges');
++       if(!slot)return;
++       const pools=[...panel.querySelectorAll('.v55-auto-resource:not(.v58-spell-resource)')];
++       slot.replaceChildren(...pools);
++       slot.hidden=!pools.length;
++       return;
++     }
+      host.append(panel);
+-     if(!sheetMatch&&window.BabylonRoster?.desktop()&&host.querySelector('.sr-section-head .v2-actions')){
+-       const button=document.createElement('button');
+-       button.type='button';button.className='btn ghost small bt-abilities';button.textContent='Abilities';
+-       panel.setAttribute('popover','auto');button.setAttribute('popovertarget',panel.id);
+-       host.querySelector('.sr-section-head .v2-actions').prepend(button);
+-       const close=document.createElement('button');close.textContent='Close ×';close.className='btn ghost small bt-close';close.onclick=()=>panel.hidePopover();
+-       panel.prepend(close);
+-       const picker=document.createElement('select');picker.className='bt-who';picker.setAttribute('aria-label','Character abilities');
+-       for(const c of targets)picker.add(new Option(c.name,c.id));
+-       const id=wasOpen?previous:host.querySelector('.sr-combatant[aria-pressed=true]')?.dataset.id;
+-       if(targets.some(c=>c.id===id))picker.value=id;
+-       picker.onchange=()=>panel.querySelectorAll('.v55-auto-character').forEach(el=>el.hidden=el.dataset.character!==picker.value);
+-       panel.querySelector('header').after(picker);picker.onchange();
+-       if(wasOpen){panel.showPopover();panel.scrollTop=scroll}
+-     }
+    }catch(error){console.warn('[V5.5 class automation]',error)}
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -501,3 +501,3 @@
+     const pinned=featured.map(id=>all.find(c=>c.id===id)).filter(Boolean);
+-    const spotlight=pinned.length&&!ledgerQuery&&ledgerFilter==='all'?`<section class="bt-stars" aria-label="Featured characters">${pinned.map((ch,i)=>`<a href="#/characters/${encodeURIComponent(ch.id)}" class="${i?'':'bt-main'}">${ledgerPortrait(ch)}<div><small>★ ${i?'Featured':'Main character'}</small><strong>${esc(ch.name)}</strong><span>Level ${Number(ch.level)||1} · ${esc(ch.className)} · ${Number(ch.hp)||0}/${Number(ch.maxHp)||0} HP</span></div>${!i?'<b>Open sheet →</b>':''}</a>`).join('')}</section>`:'';
++    const spotlight=pinned.length&&!ledgerQuery&&ledgerFilter==='all'?`<section class="bt-stars" aria-label="Featured characters">${pinned.map((ch,i)=>`<a href="#/characters/${encodeURIComponent(ch.id)}" class="${i?'':'bt-main'}">${ledgerPortrait(ch)}<div><small>★ ${i?'Featured':'Main character'}</small><strong>${esc(ch.name)}</strong><span>Level ${Number(ch.level)||1} · ${esc(ch.className)} · ${visibleHealth(ch).total}/${Number(ch.maxHp)||0} HP</span></div>${!i?'<b>Open sheet →</b>':''}</a>`).join('')}</section>`:'';
+     const sort=[['featured','Mine first'],['name','Name A–Z'],['level','Highest level'],['status','Pending first']];
+@@ -606,42 +606,11 @@
+     if(!chat||!dice)return;
+-    const key='babylon-layout-'+identity()?.id;
+-    const panels=[sheet,chat,dice],names=['Sheet','Chat','Dice'];
+-    const orders=['012','021','102','120','201','210'];
+-    let order=localStorage.getItem(key);
+-    if(!orders.includes(order))order='dock';
+-    sheet.classList.toggle('rs-dock',order==='dock');
+-    const layout=document.createElement('button');
+-    layout.className='btn ghost small bt-layout';layout.textContent='Layout';layout.type='button';
+-    actions.prepend(layout);
+-    layout.onclick=()=>{
+-      const dialog=document.createElement('dialog');dialog.className='bt-arrange';
+-      dialog.setAttribute('aria-label','Session layout');
+-      dialog.innerHTML='<header><h2>Session layout</h2><button>Cancel</button></header><p>Keep chat open beside the sheet, or arrange three separate panels.</p><div></div>';
+-      dialog.querySelector('button').onclick=()=>dialog.close();
+-      const dock=document.createElement('button');dock.type='button';dock.dataset.order='dock';
+-      dock.textContent='Sheet with dice  ·  Full-height chat';
+-      dock.setAttribute('aria-pressed',String(order==='dock'));
+-      dock.onclick=()=>{localStorage.setItem(key,'dock');dialog.close();renderPage(false)};
+-      dialog.querySelector('p').after(dock);
+-      for(const variant of orders){
+-        const b=document.createElement('button');b.type='button';b.dataset.order=variant;
+-        b.setAttribute('aria-pressed',String(variant===order));
+-        b.setAttribute('aria-label',names[variant[0]]+' large, '+names[variant[1]]+' above '+names[variant[2]]);
+-        for(const id of variant){
+-          const cell=document.createElement('span');cell.textContent=names[id];b.append(cell);
+-        }
+-        b.onclick=()=>{localStorage.setItem(key,variant);dialog.close();if(order==='dock')renderPage(false);else{order=variant;arrange()}};
+-        dialog.querySelector('div').append(b);
+-      }
+-      actions.append(dialog);dialog.onclose=()=>dialog.remove();dialog.showModal();
+-      dialog.querySelector('[aria-pressed=true]').focus();
+-    };
+-    function arrange(){
+-      const slots=[root.querySelector('.sr-encounter > :is(.sr-focus,.sr-chat-panel,.sr-dice-panel)'),...root.querySelectorAll('.sr-lower > :is(.sr-focus,.sr-chat-panel,.sr-dice-panel)')];
+-      const marks=slots.map(el=>{const m=document.createComment('panel');el.replaceWith(m);return m});
+-      marks.forEach((m,i)=>m.replaceWith(panels[order==='dock'?i:order[i]]));
+-      const feed=chat.querySelector('#chatFeed');if(feed)feed.scrollTop=feed.scrollHeight;
+-    }
+-
+-    arrange();
++    sheet.classList.add('rs-dock');
++    const tracker=root.querySelector('.sr-turn-tools-head');
++    if(tracker){
++      tracker.querySelector('.sr-text-button').textContent=roomToolsOpen?'Hide tracker':'Show tracker';
++      tracker.append(actions);
++      const caption=root.querySelector('.sr-turn-tools-caption');
++      if(caption?.textContent.startsWith('Optional'))caption.remove();
++    }
++    const feed=chat.querySelector('#chatFeed');if(feed)feed.scrollTop=feed.scrollHeight;
+   }
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -9,4 +9,27 @@
+ const levelText=s=>s.level?'Level '+s.level:'Cantrip';
++function compactCast(reader){
++ const head=reader.querySelector('.v546-spell-heading'),bar=reader.querySelector('.v542-pills');
++ if(!head||!bar)return;
++ head.append(bar);
++ const levels=[...bar.querySelectorAll('[data-room-cast][data-level]:not([data-room-cast=free])')];
++ if(levels.length>1){
++   const picks=document.createElement('div');picks.className='rs-levels';picks.setAttribute('aria-label','Cast level');
++   const select=choice=>{
++     levels.forEach((b,i)=>{
++       b.hidden=b!==choice;
++       picks.children[i].setAttribute('aria-pressed',String(choice===b));
++     });
++   };
++   for(const b of levels){
++     const pick=document.createElement('button');pick.type='button';pick.disabled=b.disabled;
++     pick.textContent='L'+b.dataset.level;pick.title=b.textContent;
++     pick.onclick=()=>select(b);picks.append(pick);
++   }
++   bar.prepend(picks);select(levels.find(b=>!b.disabled)||levels[0]);
++ }
++ reader.querySelectorAll('.v546-spell-section:has(.v542-chips)').forEach(el=>el.remove());
++ reader.querySelectorAll('.v546-flags span').forEach(el=>{if(el.textContent.endsWith('No'))el.remove()});
++}
+ function rulesText(value){
+- return e(value).replace(/^#{1,6}\s+(.+)$/gm,'<strong>$1</strong>').replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
++ return e(value).replace(/_\*\*([^\n]+?)\*\*_/g,'<strong>$1</strong>').replace(/(^|\s)_([^_\n]+)_(?=\s|$)/g,'$1<em>$2</em>').replace(/^#{1,6}\s+(.+)$/gm,'<strong>$1</strong>').replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
+ }
+@@ -289,4 +312,4 @@
+      damage:[n>0,!hp.hp?(fail>=3?'Fatal · third failure':'Failed saves → '+fail+'/3'):
+-        (hp.hp-loss)+' HP'+(absorbed?' · '+absorbed+' absorbed':'')],
+-     heal:[gain>0,gain>0?(hp.hp+gain)+' HP · +'+gain:'Full health'],
++        (hp.hp-loss+temp-absorbed)+' HP'+(absorbed?' · '+absorbed+' absorbed':'')],
++     heal:[gain>0,gain>0?(hp.hp+gain+temp)+' HP · +'+gain:'Full health'],
+      temp:[n!==temp,temp+' → '+n+' temp HP']
+@@ -395,3 +418,5 @@
+  const meter=document.createElement('strong');meter.className='rs-health';
+- meter.textContent=hp.hp+' / '+hp.max+' HP'+(c.sheetV220?.tempHp?' · +'+Number(c.sheetV220.tempHp)+' temp':'');
++ const vitals=visibleHealth(c);
++ meter.textContent=vitals.total+' / '+hp.max+' HP';meter.style.color=vitals.color;
++ meter.title=hp.hp+' base HP + '+vitals.temp+' temporary HP';
+  controls.prepend(meter);
+@@ -446,4 +471,5 @@
+    }
+-   if(!abilities.children.length)abilities.textContent='No abilities or feats recorded.';
+- }
++   if(abilities.children.length===1&&charges.hidden)abilities.append('No abilities or feats recorded.');
++ }
++ const charges=document.createElement('div');charges.className='rs-charges';abilities.prepend(charges);
+  const pages=new Map();
+@@ -456,3 +482,3 @@
+      if(button.getAttribute('aria-pressed')==='true')return;
+-     if(page===abilities&&!page.children.length)fillRules();
++     if(page===abilities&&!page.dataset.ready){fillRules();page.dataset.ready='1'}
+      if(open){open();if(!view.querySelector('.bt-inline'))return}
+@@ -472,11 +498,37 @@
+  tab('Abilities & feats',abilities);
+- if(strip.classList.contains('rs-dock')){
+-   const dice=document.querySelector('#pageRoot .sr-dice-panel');
+-   if(dice){
+-     dice.parentElement.classList.add('ri-chat');
+-     tab('Dice & checks',dice);
+-   }
++ const dice=document.querySelector('#pageRoot .sr-dice-panel');
++ if(dice){
++   dice.parentElement.classList.add('ri-chat');
++   const checks=dice.querySelector('.sr-quick-checks');
++   if(checks){
++     checks.querySelector('[data-action=toggleQuickChecks]')?.remove();
++     const who=dice.querySelector('.bt-roller')?.textContent;
++     const label=document.createElement('h4');label.textContent=who||'Ability checks';checks.prepend(label);
++     tab('Checks',checks);
++   }
++   tab('Dice',dice);
++ }
++ const key='babylon-sections:'+JSON.stringify([store().identity()?.id,c.id]);
++ let hidden=[];
++ try{const saved=JSON.parse(localStorage.getItem(key));if(Array.isArray(saved))hidden=saved}catch{}
++ const configure=document.createElement('button');configure.type='button';configure.className='rs-config';configure.textContent='Tabs';configure.title='Choose visible tabs';
++ const options=document.createElement('div');options.className='rs-options';options.hidden=true;
++ tabs.after(options);tabs.append(configure);
++ configure.onclick=()=>{options.hidden=!options.hidden;configure.setAttribute('aria-expanded',String(!options.hidden))};
++ for(const button of pages.keys()){
++   if(button===home)continue;
++   const text=button.textContent;
++   button.hidden=hidden.includes(text);
++   const label=document.createElement('label'),input=document.createElement('input');
++   input.type='checkbox';input.checked=!button.hidden;
++   input.onchange=()=>{
++     if(!input.checked&&button.getAttribute('aria-pressed')==='true')home.click();
++     button.hidden=!input.checked;
++     hidden=[...pages.keys()].filter(b=>b.hidden).map(b=>b.textContent);
++     localStorage.setItem(key,JSON.stringify(hidden));
++   };
++   label.append(input,text);options.append(label);
+  }
+  view.home=()=>home.click();
+- const previous=roomSection.id===c.id&&[...pages.keys()].find(b=>b.textContent===roomSection.label&&b!==magic);
++ const previous=roomSection.id===c.id&&[...pages.keys()].find(b=>!b.hidden&&b.textContent===roomSection.label&&b!==magic);
+  (previous||home).click();
+@@ -499,7 +551,11 @@
+    dice.parentElement.classList.add('ri-chat');
+-   body.before(tabs,view);view.append(body,dice);
+-   for(const [page,label] of [[body,'Health & stats'],[dice,'Dice & checks']]){
++   const checks=dice.querySelector('.sr-quick-checks:has([data-action=creatureCheck])');
++   checks?.querySelector('[data-action=toggleQuickChecks]')?.remove();
++   const pages=[[body,'Health & stats'],[checks,'Checks'],[dice,'Dice']].filter(([page])=>page);
++   body.before(tabs,view);
++   for(const [page,label] of pages){
++     view.append(page);
+      const b=document.createElement('button');tabs.append(b);b.textContent=label;
+      b.onclick=()=>{
+-       body.hidden=page!==body;dice.hidden=page!==dice;
++       for(const [panel] of pages)panel.hidden=panel!==page;
+        for(const button of tabs.children)button.setAttribute('aria-pressed',String(button===b));
+@@ -508,3 +564,3 @@
+    }
+-   (roomSection.id===seat.id&&roomSection.label==='Dice & checks'?tabs.lastChild:tabs.firstChild).click();
++   ([...tabs.children].find(b=>roomSection.id===seat.id&&roomSection.label===b.textContent)||tabs.firstChild).click();
+    return;
+@@ -564,3 +620,3 @@
+        if(route()==='/party')renderPage(false);
+-     }catch(err){status.textContent=err.message;b.disabled=false;busy=false}
++     }catch(err){status.textContent=err.message;toast(err.message);b.disabled=false;busy=false}
+    }
+@@ -579,2 +635,3 @@
+      }
++     compactCast(reader);
+    }
+@@ -647,2 +704,3 @@
+    right.innerHTML=`<div class="bk-actions">${group.length>1?group.map((v,i)=>`<button data-ver="${i}" aria-pressed="${v.id===s.id}">${e(v.edition||v.source)}</button>`).join(''):''}${desk.mode==='learn'?`<button class="btn primary" data-v542="add" data-value="${e(s.id)}" ${capped?'disabled':''}>${capped?'Limit reached':x.wizard&&s.level?'Learn spell':'Add spell'}${secret?' · Magical Secret':''}</button>`:''}</div>${detail(s)}`;
++   right.querySelectorAll('.v546-spell-section:has(.v542-chips)').forEach(el=>el.remove());
+    if(controls.get(s.id))q('.bk-actions').append(controls.get(s.id));
+--- a/js/legacy/008-sheet-v220.js
++++ b/js/legacy/008-sheet-v220.js
+@@ -62,3 +62,3 @@
+  const bonus=Object.entries(r.ancestryBonus||{}).filter(([,v])=>Number(v)).map(([k,v])=>k+' '+sheetV221Signed(v));
+- const meta=[a.edition,record.version?'v'+record.version:null,a.size,a.speed!=null?a.speed+' ft base':null,c.classification].filter(Boolean);
++ const meta=[a.edition?.replace(/^tv5e$/i,"Tv5e"),a.size,a.speed!=null?a.speed+' ft base':null,c.classification].filter(Boolean);
+  const traits=(Array.isArray(a.traits)?a.traits:[]).map(t=>typeof t==='string'?t:[t?.name,t?.description].filter(Boolean).join(' · '));
+@@ -68,5 +68,5 @@
+  ${bonus.length?`<p>Starting increases · ${safe(bonus.join(' · '))}</p>`:''}
+- ${[a.description,...traits].filter(Boolean).map(x=>`<p class="sheet20-note">${safe(x)}</p>`).join('')}
+- ${feat||r.ancestryFeat?`<details><summary>Starting feat · ${safe(feat?.name||window.TVR?.feat?.(r.ancestryFeat)?.name||r.ancestryFeat)}</summary>
+- ${[feat?.feat_data?.benefits||feat?.description||'Check the original feat with your DM.',feat?.feat_data?.limitations,feat?.feat_data?.required_other].filter(Boolean).map(t=>`<p>${safe(t)}</p>`).join('')}</details>`:''}
++ ${[a.description?.startsWith('Tv5e custom race reference')?null:a.description,...traits].filter(Boolean).map(x=>`<p class="sheet20-note">${safe(x)}</p>`).join('')}
++ ${feat||r.ancestryFeat?`<details><summary>Starting feat · ${safe(feat?.name||c.startingAncestryFeatName||window.TVR?.feat?.(r.ancestryFeat)?.name||String(r.ancestryFeat).split(':').pop().replace(/-/g,' '))}</summary>
++ ${[feat?.feat_data?.benefits||feat?.description||'See Features & feats for your ancestry benefits.',feat?.feat_data?.limitations,feat?.feat_data?.required_other].filter(Boolean).map(t=>`<p>${safe(t)}</p>`).join('')}</details>`:''}
+  <p class="sheet20-note">Proficiency +${sheetV220Prof(c)}${next?' · Next increase at level '+next:' · Final tier'}</p></section>`;
+@@ -142,3 +142,8 @@
+ function sheetV220StatGrid(c){return ['str','dex','con','int','wis','cha'].map(k=>{const label={str:'Strength',dex:'Dexterity',con:'Constitution',int:'Intelligence',wis:'Wisdom',cha:'Charisma'}[k],v=Number(c[k]||10),info=c.rulesV217?.abilityBreakdown?.[k.toUpperCase()];return `<div class="sheet20-ability"><span>${label}</span><div><strong>${v}</strong><b>${sheetV220Mod(v)}</b></div><small>${k.toUpperCase()}${info?` · ${info.base} base / +${info.ancestry} ancestry / +${info.feat} feat`:''}</small></div>`}).join('');}
+-function sheetV220Health(c){let max=Math.max(1,Number(c.maxHp)||1),hp=Math.max(0,Math.min(max,Number(c.hp)||0)),pct=Math.round(100*hp/max),s=sheetV220State(c),can=sheetV220CanEdit(c);let label=hp===0?'Unconscious · resolve exceptions with DM':pct<=25?'Critical':pct<=50?'Wounded':'Standing';return `<section class="sheet20-panel sheet20-vitals"><div class="sheet20-panel-heading"><span>01 · VITAL SIGNS</span><strong class="sheet20-status ${hp===0?'warning':''}">${safe(label)}</strong></div><div class="sheet20-hp-numbers"><div><small>CURRENT HIT POINTS</small><strong>${hp}<span> / ${max}</span></strong></div><div class="sheet20-hp-side"><span>AC <b>${typeof gearAC==='function'?gearAC(c):Number(c.ac)||10}</b></span><span>INIT <b>${sheetV220Mod(c.dex)}</b></span><span>SPEED <b>${c.speed||c.rulesV217?.speed||30} ft</b></span></div></div><div class="sheet20-health-track" role="progressbar" aria-label="Current hit points" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}"><i style="width:${pct}%;background:${pct<=25?'#d97983':pct<=50?'#dfb779':'#81bd9e'}"></i></div><div class="sheet20-hp-sub"><span>Temporary HP <b>${Number(s.tempHp)||0}</b></span><span>Hit Die ${c.rulesV217?.hitDie?'d'+c.rulesV217.hitDie:sheetV220Meta(c)?.die?'d'+sheetV220Meta(c).die:'DM review'}</span></div>${can?`<div class="sheet20-hp-actions"><button data-action="hp" data-id="${safe(c.id)}" data-delta="-5">−5</button><button data-action="hp" data-id="${safe(c.id)}" data-delta="-1">−1</button><button data-action="hp" data-id="${safe(c.id)}" data-delta="1">+1</button><button data-action="hp" data-id="${safe(c.id)}" data-delta="5">+5</button><button data-action="sheetTemp" data-id="${safe(c.id)}">Temp HP</button><button data-action="rest" data-id="${safe(c.id)}">Restore HP</button></div>`:''}${hp===0?`<div class="sheet20-death"><div><strong>Death-save tracker</strong><small>Manual preview; class features and rescue exceptions need DM review</small></div><div class="sheet20-death-lane"><span>Successes</span><b>${'●'.repeat(Math.min(3,s.death.success))}${'○'.repeat(3-Math.min(3,s.death.success))}</b>${can?`<button data-action="sheetDeath" data-id="${safe(c.id)}" data-value="success">+1</button>`:''}</div><div class="sheet20-death-lane"><span>Failures</span><b>${'●'.repeat(Math.min(3,s.death.fail))}${'○'.repeat(3-Math.min(3,s.death.fail))}</b>${can?`<button data-action="sheetDeath" data-id="${safe(c.id)}" data-value="fail">+1</button><button data-action="sheetDeathReset" data-id="${safe(c.id)}">Reset</button>`:''}</div></div>`:''}</section>`;}
++function visibleHealth(c){
++ const max=Math.max(1,Number(c.maxHp)||1),base=Math.max(0,Number(c.hp)||0),temp=Math.max(0,Number(c.sheetV220?.tempHp??c.tempHp)||0);
++ const total=base+temp,pct=Math.min(100,100*total/max);
++ return {total,temp,max,pct,color:temp?'#67bafa':pct<=25?'#ef7373':pct<=50?'#ff9955':pct<=75?'#eed169':'#82cba4'};
++}
++function sheetV220Health(c){const v=visibleHealth(c);let max=Math.max(1,Number(c.maxHp)||1),hp=Math.max(0,Math.min(max,Number(c.hp)||0)),pct=Math.round(100*hp/max),s=sheetV220State(c),can=sheetV220CanEdit(c);let label=hp===0?'Unconscious · resolve exceptions with DM':pct<=25?'Critical':pct<=50?'Wounded':'Standing';return `<section class="sheet20-panel sheet20-vitals"><div class="sheet20-panel-heading"><span>01 · VITAL SIGNS</span><strong class="sheet20-status ${hp===0?'warning':''}">${safe(label)}</strong></div><div class="sheet20-hp-numbers"><div><small>CURRENT HIT POINTS</small><strong style="color:${v.color}">${v.total}<span> / ${max}</span></strong></div><div class="sheet20-hp-side"><span>AC <b>${typeof gearAC==='function'?gearAC(c):Number(c.ac)||10}</b></span><span>INIT <b>${sheetV220Mod(c.dex)}</b></span><span>SPEED <b>${c.speed||c.rulesV217?.speed||30} ft</b></span></div></div><div class="sheet20-health-track" role="progressbar" aria-label="Current hit points" aria-valuemin="0" aria-valuemax="${Math.max(max,v.total)}" aria-valuenow="${v.total}" aria-valuetext="${v.total} of ${max} HP, including ${v.temp} temporary"><i style="width:${v.pct}%;background:${v.color}"></i></div><div class="sheet20-hp-sub"><span>Temporary HP <b>${Number(s.tempHp)||0}</b></span><span>Hit Die ${c.rulesV217?.hitDie?'d'+c.rulesV217.hitDie:sheetV220Meta(c)?.die?'d'+sheetV220Meta(c).die:'DM review'}</span></div>${can?`<div class="sheet20-hp-actions"><button data-action="hp" data-id="${safe(c.id)}" data-delta="-5">−5</button><button data-action="hp" data-id="${safe(c.id)}" data-delta="-1">−1</button><button data-action="hp" data-id="${safe(c.id)}" data-delta="1">+1</button><button data-action="hp" data-id="${safe(c.id)}" data-delta="5">+5</button><button data-action="sheetTemp" data-id="${safe(c.id)}">Temp HP</button><button data-action="rest" data-id="${safe(c.id)}">Restore HP</button></div>`:''}${hp===0?`<div class="sheet20-death"><div><strong>Death-save tracker</strong><small>Manual preview; class features and rescue exceptions need DM review</small></div><div class="sheet20-death-lane"><span>Successes</span><b>${'●'.repeat(Math.min(3,s.death.success))}${'○'.repeat(3-Math.min(3,s.death.success))}</b>${can?`<button data-action="sheetDeath" data-id="${safe(c.id)}" data-value="success">+1</button>`:''}</div><div class="sheet20-death-lane"><span>Failures</span><b>${'●'.repeat(Math.min(3,s.death.fail))}${'○'.repeat(3-Math.min(3,s.death.fail))}</b>${can?`<button data-action="sheetDeath" data-id="${safe(c.id)}" data-value="fail">+1</button><button data-action="sheetDeathReset" data-id="${safe(c.id)}">Reset</button>`:''}</div></div>`:''}</section>`;}
+ function sheetV220ResourcesPanel(c){let resources=sheetV220Resources(c),s=sheetV220State(c),can=sheetV220CanEdit(c),lvl=Math.max(1,Math.min(20,Number(c.level||1)));return `<section class="sheet20-panel sheet20-resource-panel"><div class="sheet20-panel-heading"><span>${c.className==='Shaman'?'SPIRITUAL PRACTICE':c.className==='Bloodforger'?'BLOODFORGING DISCIPLINE':'CLASS RESOURCES'}</span><span class="sheet20-source">VERIFIED POOLS ONLY</span></div><h3>${c.className==='Shaman'?'Spirit Favour':c.className==='Bloodforger'?'Blood Reserve':'Your class at the table'}</h3>${resources.length?resources.map(r=>{let current=s.resources[r.id]===undefined?r.max:Math.min(r.max,Math.max(0,Number(s.resources[r.id])||0));return `<div class="sheet20-pool"><div class="sheet20-pool-title"><span>${safe(r.name)} <small>${safe(r.unit)}</small></span><strong>${current}<i> / ${r.max}</i></strong></div><div class="sheet20-pool-dots">${Array.from({length:r.max},(_,i)=>`<span class="${i<current?'filled':''}"></span>`).join('')}</div>${can?`<div class="sheet20-pool-actions"><button data-action="sheetResource" data-id="${safe(c.id)}" data-value="${r.id}" data-delta="-1" ${current<=0?'disabled':''}>Spend 1</button><button data-action="sheetResource" data-id="${safe(c.id)}" data-value="${r.id}" data-delta="1" ${current>=r.max?'disabled':''}>Restore 1</button></div>`:''}<small>${safe(r.source)} · Recovery not automated</small></div>`}).join(''):`<div class="sheet20-empty-inline">No verified automatic resource pool is imported for ${safe(c.className)}. Class abilities and any DM-created resources will be added when their rules are available.</div>`}${c.className==='Bloodforger'?`<div class="sheet20-resource-extra"><strong>Discipline Points · ${SHEET_V220_DP[lvl]} total at level ${lvl}</strong><p>Point spending, anchors and Exertion/Overexertion are not calculated here. View the Discipline laboratory for a non-spending preview.</p>${lnk('/classes/bloodforger','Explore Bloodforger ↗','v2-link')}</div>`:c.className==='Shaman'?`<div class="sheet20-resource-extra"><strong>Shaman progression</strong><p>Bond, Rite and Tradition selections still require the published advancement process and DM review.</p>${lnk('/classes/shaman','Read Shaman ↗','v2-link')}</div>`:`<p class="sheet20-note">Use the published class reference for unimported mechanics; the sheet does not create substitute spell slots or resource limits.</p>`}</section>`;}
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -194,4 +194,5 @@
+ function roomVisibleHP(p){return db.role==='dm'||!p?.hiddenHP}
+-function roomHealthPercent(p){const h=roomHP(p);return Math.max(0,Math.min(100,Math.round(100*h.hp/Math.max(1,h.max))))}
+-function roomHealthColor(p){const percent=roomHealthPercent(p);return percent>55?'#81b99d':percent>26?'#d6b679':'#d77b7c'}
++function roomVitals(p){return visibleHealth(roomCharacter(p)||p)}
++function roomHealthPercent(p){return roomVitals(p).pct}
++function roomHealthColor(p){return roomVitals(p).color}
+ function tableDesktop(){return typeof window!=='undefined'&&window.BabylonRoster?.desktop()&&window.BabylonTable}
+@@ -357,3 +358,3 @@
+ }
+-function ledgerHP(c){let max=Math.max(1,Number(c.maxHp)||1),hp=Math.max(0,Math.min(max,Number(c.hp)||0)),pct=Math.round(100*hp/max);return `<div class="ledger-hp"><div><span>HIT POINTS</span><strong>${hp} <small>/ ${max}</small></strong></div><div class="ledger-hp-track"><i style="width:${pct}%;background:${pct>50?'#9dceb0':pct>25?'#d8b781':'#db818e'}"></i></div></div>`}
++function ledgerHP(c){const v=visibleHealth(c);let max=Math.max(1,Number(c.maxHp)||1),hp=Math.max(0,Math.min(max,Number(c.hp)||0)),pct=Math.round(100*hp/max);return `<div class="ledger-hp"><div><span>HIT POINTS</span><strong style="color:${v.color}">${v.total} <small>/ ${max}</small></strong></div><div class="ledger-hp-track"><i style="width:${v.pct}%;background:${v.color}"></i></div></div>`}
+ function ledgerStatus(c){let approved=c.status==='Approved';return `<span class="ledger-status ${approved?'is-approved':'is-pending'}"><span></span>${safe(c.status||'Pending')}</span>`}
+@@ -503,3 +504,3 @@
+  <span class="sr-combatant-title">${safe(p.name)}${tableDesktop()&&roomCanManage(p)&&c?.focusQueue?.length?`<small class="br-check">CON · DC ${Number(c.focusQueue[0].dc)}</small>`:''}</span><span class="sr-combatant-meta">${c?`${safe(c.ancestry)} · ${safe(c.className)}`:safe(p.kind||'Creature')}</span>
+- <span class="sr-combatant-hp-top"><small>${concealed?'HP concealed':h.hp+' / '+h.max+' HP'}</small><small>${states.length?states.length+' condition'+(states.length>1?'s':''):i===0?'Acting now':'Waiting'}</small></span>
++ <span class="sr-combatant-hp-top"><small style="color:${concealed?'inherit':roomHealthColor(p)}">${concealed?'HP concealed':roomVitals(p).total+' / '+h.max+' HP'}</small><small>${states.length?states.length+' condition'+(states.length>1?'s':''):i===0?'Acting now':'Waiting'}</small></span>
+  <span class="sr-hp-track ${concealed?'concealed':''}"><span style="width:${concealed?100:pct}%;background:${concealed?'#695773':roomHealthColor(p)}"></span></span>
+@@ -513,3 +514,3 @@
+  ${roomDetailOpen?`<div class="sr-focus-body"><div class="sr-resource-grid">
+- <div class="sr-resource"><span>HIT POINTS</span><strong>${hidden?'Hidden':h.hp+' <small>/ '+h.max+'</small>'}</strong><div class="sr-hp-track ${hidden?'concealed':''}"><span style="width:${hidden?100:roomHealthPercent(p)}%;background:${hidden?'#695773':roomHealthColor(p)}"></span></div></div>
++ <div class="sr-resource"><span>HIT POINTS</span><strong style="color:${hidden?'inherit':roomHealthColor(p)}">${hidden?'Hidden':roomVitals(p).total+' <small>/ '+h.max+'</small>'}</strong><div class="sr-hp-track ${hidden?'concealed':''}"><span style="width:${hidden?100:roomHealthPercent(p)}%;background:${hidden?'#695773':roomHealthColor(p)}"></span></div></div>
+  <div class="sr-resource"><span>ARMOUR CLASS</span><strong>${p.npc&&p.hiddenAC&&db.role!=='dm'?'—':h.ac}</strong><small>${p.npc?'Creature defence':'Character sheet'}</small></div>
+@@ -556,3 +557,3 @@
+  ${r.lastDice?`<div class="sr-last-roll"><span>LAST ROLL · ${safe(r.lastDice.label||'Dice roll')}</span><div><strong>${r.lastDice.total}</strong><small>${safe(r.lastDice.expr)} · ${safe(r.lastDice.raw)}</small></div></div>`:`<div class="sr-last-roll idle"><span>YOUR NEXT ROLL</span><strong>—</strong><small>Fate is waiting for you.</small></div>`}
+- <div class="sr-quick-checks"><button type="button" data-action="toggleQuickChecks" class="sr-text-button" aria-expanded="${roomQuickOpen}">Character quick checks ${icon('chevron')}</button>${roomQuickOpen&&tableDesktop()&&!rollChar?(seat?.npc?`<div class="sr-quick-inner"><label>Creature check modifier <input id="bt-mod" type="number" min="-30" max="30" value="0"></label><button class="btn ghost" data-action="creatureCheck">Roll d20</button></div>`:'<p>No character selected.</p>'):roomQuickOpen?`<div class="sr-quick-inner"><label class="v2-field">Roll as <select id="quickCharacter">${(tableDesktop()?chars.filter(c=>c.id===rollChar?.id):chars.filter(c=>db.role==='dm'||c.owner==='You')).map(c=>`<option value="${safe(c.id)}" ${rollChar?.id===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select></label><div class="sr-ability-grid">${[['STR','str'],['DEX','dex'],['CON','con'],['INT','int'],['WIS','wis'],['CHA','cha']].map(([name,attr])=>`<button type="button" data-action="quickCheck" data-ability="${attr}" aria-label="Roll ${name} ability check"><strong>${name}</strong><small>d20 ${rollChar?(checkTotal(rollChar,attr)>=0?'+':'')+checkTotal(rollChar,attr):''}</small></button>`).join('')}</div><small>${rollChar&&jackBonus(rollChar)?'Includes Jack of All Trades +'+jackBonus(rollChar)+'.':'Untrained ability checks.'}</small>${tableDesktop()&&rollChar?tableSkills(rollChar):''}</div>`:''}</div>
++ <div class="sr-quick-checks"><button type="button" data-action="toggleQuickChecks" class="sr-text-button" aria-expanded="${roomQuickOpen}">Character quick checks ${icon('chevron')}</button>${tableDesktop()&&!rollChar?(seat?.npc?`<div class="sr-quick-inner"><label>Creature check modifier <input id="bt-mod" type="number" min="-30" max="30" value="0"></label><button class="btn ghost" data-action="creatureCheck">Roll d20</button></div>`:'<p>No character selected.</p>'):(tableDesktop()||roomQuickOpen)?`<div class="sr-quick-inner"><label class="v2-field">Roll as <select id="quickCharacter">${(tableDesktop()?chars.filter(c=>c.id===rollChar?.id):chars.filter(c=>db.role==='dm'||c.owner==='You')).map(c=>`<option value="${safe(c.id)}" ${rollChar?.id===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select></label><div class="sr-ability-grid">${[['STR','str'],['DEX','dex'],['CON','con'],['INT','int'],['WIS','wis'],['CHA','cha']].map(([name,attr])=>`<button type="button" data-action="quickCheck" data-ability="${attr}" aria-label="Roll ${name} ability check"><strong>${name}</strong><small>d20 ${rollChar?(checkTotal(rollChar,attr)>=0?'+':'')+checkTotal(rollChar,attr):''}</small></button>`).join('')}</div><small>${rollChar&&jackBonus(rollChar)?'Includes Jack of All Trades +'+jackBonus(rollChar)+'.':'Untrained ability checks.'}</small>${tableDesktop()&&rollChar?tableSkills(rollChar):''}</div>`:''}</div>
+  <details class="sr-attack"><summary>Attack against AC / damage <span>+</span></summary><form id="attackForm" class="sr-attack-form">${gearAttackField(r)}<label class="v2-field">TARGET (OPTIONAL)<select name="target" id="attackTarget"><option value="">Manual target AC below</option>${r.queue.filter(p=>!(p.npc&&p.hiddenAC&&db.role!=='dm')).map(p=>`<option value="${safe(p.id)}">${safe(p.name)} · AC ${roomHP(p).ac}</option>`).join('')}</select></label><label class="v2-field">Attack roll<select name="rollMode"><option value="normal">Normal</option><option value="conditions">Use active combatant and target conditions</option><option value="advantage">Advantage</option><option value="disadvantage">Disadvantage</option></select></label>
+--- a/js/legacy/019-terravale-v228-patch.js
++++ b/js/legacy/019-terravale-v228-patch.js
+@@ -199,3 +199,3 @@
+          const raw=String(row.description||row.summary||'').trim();
+-         const headings=[...raw.matchAll(/^([^\n]{1,95}?)\s*[—–-]\s*levels?\s+\d+(?:[ ,/\d–-]*)\s*$/gim)];
++         const headings=[...raw.matchAll(/^([^\n]{1,95}?)\s*[—–-]\s*levels?\s+\d+(?:(?:[ ,/\d–-]|and|or)*)\s*$/gim)];
+          const first=headings[0]?.index;
+@@ -204,3 +204,3 @@
+            const body=raw.slice(h.index+h[0].length,headings[i+1]?.index??raw.length).trim();
+-           if(body)parts.set(cleanName(h[1]),body);
++           if(body)parts.set(cleanName(h[1].replace(/^#+\s*/,'')),body);
+          });
+--- a/js/legacy/040-v251-live-item-actions.js
++++ b/js/legacy/040-v251-live-item-actions.js
+@@ -273,3 +273,3 @@
+  const diceArea=dicePanel?.querySelector('.sr-dice-area');
+- if(!dicePanel||!diceArea)return;
++ if(!dicePanel||!diceArea||window.BabylonRoster?.desktop())return;
+  if(tableUI.campaign!==db.campaign){
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -930 +930,47 @@
+ }
++
++@media(min-width:1024px){
++ #pageRoot.page-session .sr-turn-tools-head .v2-actions{display:flex;gap:6px;margin-left:auto;align-items:center}
++ #pageRoot.page-session .sr-turn-tools-head{gap:10px;flex-wrap:wrap}
++ #pageRoot.page-session .sr-turn-tools-head .btn{padding:6px 12px;min-height:32px}
++ #pageRoot.page-session .sr-turn-tools{max-height:none;padding:8px 12px}
++ #pageRoot.page-session .sr-turn-tools .sr-action-slot{display:flex;gap:6px;justify-content:center;align-items:center;min-width:0}
++ #pageRoot.page-session .sr-turn-tools .sr-action-slot small{display:none}
++ #pageRoot .rs-tabs .rs-config{flex:0 0 42px;color:var(--accent);border-left:1px solid var(--edge)}
++ #pageRoot .rs-tabs button[hidden],#pageRoot .rs-options[hidden],#pageRoot .rs-charges[hidden],#pageRoot .rs-view .bt-book button[hidden]{display:none!important}
++ #pageRoot .rs-options{display:flex;flex-wrap:wrap;gap:14px;background:var(--panel);padding:12px;font-size:12px}
++ #pageRoot .rs-options label{display:flex;align-items:center;gap:5px}
++ #pageRoot .rs-options input{width:15px;height:15px;accent-color:var(--accent)}
++ #pageRoot .rs-view>.sr-quick-checks:not([hidden]){display:block!important;padding:14px;border:none}
++ #pageRoot .rs-view>.sr-quick-checks h4{color:var(--accent);margin:0 0 12px}
++ #pageRoot .rs-view>.sr-quick-checks label:has(#quickCharacter){display:none}
++ #pageRoot .rs-view>.sr-quick-checks .sr-ability-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
++ #pageRoot .rs-view .sr-ability-grid button{color:var(--ink);background:var(--panel);border-color:var(--edge)}
++ #pageRoot .rs-charges{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px}
++ #pageRoot .rs-charges .v55-auto-resource{margin:0;background:var(--panel);border:1px solid var(--edge);padding:12px;border-radius:10px}
++ #pageRoot .rs-charges .v55-auto-track i{background:var(--accent)}
++ #pageRoot .rs-charges button{background:var(--by-tint);color:var(--accent);border:1px solid var(--edge);border-radius:6px;padding:6px 12px}
++ #pageRoot .rs-charges button:disabled{opacity:.45}
++ #pageRoot .rs-view .bt-book .bt-library{grid-template-columns:25% minmax(0,1fr)}
++ #pageRoot .rs-view .bt-library .v546-spell-heading{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;position:sticky;top:-14px;background:var(--surface);padding:9px 0;z-index:2}
++ #pageRoot .rs-view .bt-library .v546-spell-heading :is(.eyebrow,.v546-level-mark){display:none}
++ #pageRoot .rs-view .bt-library .v546-spell-heading h2{font:24px Georgia;margin:0}
++ #pageRoot .rs-view .bt-library .v546-spell-heading p{margin:2px 0;font-size:12px}
++ #pageRoot .rs-view .bt-book .v542-pills{margin:0;display:flex;gap:6px;align-items:center}
++ #pageRoot .rs-view .rs-levels{display:flex;gap:3px;flex-wrap:wrap}
++ #pageRoot .rs-view .rs-levels button{padding:6px;font-size:12px}
++ #pageRoot .rs-view .bt-library .v542-stat{display:block;margin:6px 0 0;padding:8px 0;border-block:1px solid var(--edge)}
++ #pageRoot .rs-view .bt-library .v542-stat>div{display:grid;grid-template-columns:108px 1fr;gap:4px;align-items:baseline;padding:2px 0;margin:0;min-height:0;border:none;background:none;border-radius:0;font-size:13px}
++ #pageRoot .rs-view .bt-library .v542-stat>div small{font:12px var(--by-font);color:var(--soft);text-transform:none;letter-spacing:0}
++ #pageRoot .rs-view .bt-library .v542-stat strong{font:600 13px var(--by-font);margin:0}
++ #pageRoot .rs-view .v546-flags:empty{display:none}
++ #pageRoot .rs-view .bt-library nav button{padding:8px;margin-bottom:3px}
++ #pageRoot .rs-view .bt-library nav small{font-size:11px}
++ #pageRoot .rs-view .bt-library article{overflow-wrap:anywhere}
++ @container (max-width:645px){
++  #pageRoot .rs-tabs button{font-size:12px;flex:auto}
++  #pageRoot .rs-view .bt-library .v546-spell-heading h2{font-size:20px}
++  #pageRoot .rs-view .bt-library aside{padding-right:6px}
++  #pageRoot .rs-view .bt-library nav button{font-size:12px;white-space:normal;overflow-wrap:anywhere}
++ }
++}
