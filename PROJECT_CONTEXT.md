@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root opens Babylon. Preserve V2 authentication callbacks and the separate archive. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.27 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.28 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Living Codex maintenance page: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -120,3 +120,7 @@ On desktop the inspected character owns its checks, skills, saves and rolls. Ses
 ## Babylon V5.77.27
 
 The shared visibleHealth display uses a continuous health colour ramp and shaded bars. Temporary HP starts blue and reaches purple when the total reaches twice maximum HP. Base HP and damage rules are unchanged.
+
+## Babylon V5.77.28
+
+DM override is available on the zero-HP mini sheet. Fatal results remove the roll control and reuse the full sheet's DM-only override transaction. Public saves remain local.

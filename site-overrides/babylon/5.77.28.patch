@@ -1,0 +1,32 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.27</title>
++<title>Babylon · Living Codex V5.77.28</title>
+ <!--
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -428,2 +428,4 @@
+  roomHealthControls(actions,c,hp);
++ const deathPanel=body.querySelector('.sr-death');
++ if(deathPanel&&actions)actions.before(deathPanel);
+  const toolbar=body.querySelector('.sr-focus-toolbar');
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -510,2 +510,5 @@
+  const death=c?.sheetV220?.death||p.death||{success:0,fail:0,stable:false};
++ const deceased=death.dead||death.fail>=3;
++ const override=c&&db.role==='dm'&&mayControl;
++
+  return `<section class="sr-focus ${roomDetailOpen?'':'is-closed'}" aria-label="Combatant details">
+@@ -520,3 +523,3 @@
+  ${mayControl&&!hidden?`<div class="sr-quick-actions"><span class="sr-mini-label">HEALTH CONTROLS</span>${tableDesktop()&&storedCombatant(c)?'':`<div class="sr-quick-action-row"><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="-5">− 5 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="-1">− 1 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="1">+ 1 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="5">+ 5 HP</button></div>`}${storedCombatant(c)?combatFields(c,p):""}</div>`:''}
+- ${h.hp===0&&!hidden?`<div class="sr-death"><div><strong>${death.fail>=3?'Three failed saves':death.stable?'Stabilised':'Unconscious · 0 HP'}</strong><p>${c?'Three successes or a natural 20 restore 1 HP. A natural 1 counts twice.':'Three successes stabilise this creature. A natural 20 restores 1 HP.'}</p></div><div class="sr-death-record"><span>Successes <strong>${'●'.repeat(death.success)}${'○'.repeat(3-death.success)}</strong></span><span>Failures <strong>${'●'.repeat(death.fail)}${'○'.repeat(3-death.fail)}</strong></span></div>${mayControl?`<button class="btn ghost small" data-action="deathSave" data-id="${safe(p.id)}" ${death.stable||death.fail>=3?'disabled':''}>Roll death save</button>`:''}</div>`:''}
++ ${h.hp===0&&!hidden?`<div class="sr-death"><div><strong>${deceased?'Deceased':death.stable?'Stabilised':'Unconscious · 0 HP'}</strong><p>${deceased?(c?'Only the DM can revive this character or reset death saves.':'Death saves have ended.'):c?'Three successes or a natural 20 restore 1 HP. A natural 1 counts twice.':'Three successes stabilise this creature. A natural 20 restores 1 HP.'}</p></div><div class="sr-death-record"><span>Successes <strong>${'●'.repeat(death.success)}${'○'.repeat(3-death.success)}</strong></span><span>Failures <strong>${'●'.repeat(death.fail)}${'○'.repeat(3-death.fail)}</strong></span></div>${mayControl&&!deceased?`<button class="btn ghost small" data-action="deathSave" data-id="${safe(p.id)}" ${death.stable||death.fail>=3?'disabled':''}>Roll death save</button>`:''}${override?`<button type="button" class="btn ghost small" data-v237-dm="${safe(c.id)}">DM override</button>`:''}</div>`:''}
+  <div class="sr-focus-footer">${c?lnk('/characters/'+encodeURIComponent(c.id),'Open full character sheet ↗','sr-text-link'):'<span>Creature data is local to this room</span>'}<span>${mayControl?'Controls available in this preview':'Inspect only · DM controls protected'}</span></div></div>`:''}</section>`;
+@@ -680,3 +683,3 @@
+  case 'roomHP':{let p=getRoom().queue.find(x=>x.id===id);if(!p)return;if(!roomCanManage(p)){toast('DM or character owner required');return}const c=roomCharacter(p),n=Number(el.dataset.delta);if(storedCombatant(c)){await sendCombat(c,n<0?'damage':'heal',Math.abs(n));break}roomSetHealth(p,n||0);renderPage(false);if(roomHP(p).hp===0)toast(p.name+' is at 0 HP');break}
+- case 'deathSave':{let p=getRoom().queue.find(x=>x.id===id);if(!p)return;if(!roomCanManage(p))return;const c=roomCharacter(p);if(storedCombatant(c))await sendCombat(c,'death');else roomDeathRoll(p);break}
++ case 'deathSave':{let p=getRoom().queue.find(x=>x.id===id);if(!p)return;const d=roomCharacter(p)?.sheetV220?.death||p.death;if(d?.dead||d?.fail>=3)return;if(!roomCanManage(p))return;const c=roomCharacter(p);if(storedCombatant(c))await sendCombat(c,'death');else roomDeathRoll(p);break}
+  case 'roll':roomRoll(Number(el.dataset.faces),0,1,'d'+el.dataset.faces,true);break;
