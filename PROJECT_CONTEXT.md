@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root opens Babylon. Preserve V2 authentication callbacks and the separate archive. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.26 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.27 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Living Codex maintenance page: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -116,3 +116,7 @@ Desktop Session Room uses a single layout with full-height chat. Checks and Dice
 The default entry opens Babylon. The old dashboard route links to Babylon and forwards OAuth callbacks to the archived V2 build in the same directory. The unlisted archive uses existing V2 permissions. GitHub Pages is public and cannot restrict a static file to one owner. Do not add privileged login shortcuts. Babylon stays local while the database migration is staged.
 
 On desktop the inspected character owns its checks, skills, saves and rolls. Session tabs use a per-character ordering and visibility dialog. Same-character updates prepare data before changing the DOM.
+
+## Babylon V5.77.27
+
+The shared visibleHealth display uses a continuous health colour ramp and shaded bars. Temporary HP starts blue and reaches purple when the total reaches twice maximum HP. Base HP and damage rules are unchanged.
