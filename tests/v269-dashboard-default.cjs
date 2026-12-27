@@ -30,9 +30,9 @@ for(const [query,hash,expectedHash] of [
 ]){
  const urls=[],location={search:query,hash,replace:url=>urls.push(url)};
  vm.runInNewContext(match[1],{location,window:{location}});
- assert.deepEqual(urls,expectedHash===null?[]:['/terravale-preview/veiled-codex/'+query+expectedHash],
+ assert.deepEqual(urls,/code=|error=/.test(query)?['/terravale-preview/veiled-codex/'+query+expectedHash]:['/terravale-preview/babylon/'+(expectedHash||'')],
   'Incorrect home path for '+query+hash);
 }
 assert.ok(!deployment.includes("cp site-overrides/awaiting-v2.html published/index.html"));
 assert.ok(deployment.includes("cp site-overrides/launch-home.html published/index.html"));
-console.log('PASS V2.69: native Dashboard is default, legacy Characters redirect removed, explicit routes + Discord OAuth forwarded.');
+console.log('PASS V2.69: Babylon is default and the archive retains its Dashboard, legacy Characters redirect removed, explicit routes + Discord OAuth forwarded.');
