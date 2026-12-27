@@ -138,5 +138,9 @@ def app_icon(m):
     return './'+path
 html=re.sub(r'data:image/png;base64,([A-Za-z0-9+/=]+)',app_icon,html)
 for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).is_file(),asset
+# Check the files actually linked by the generated page, not loose source files.
+scripts_on_page=''.join((dest/name).read_text() for name in re.findall(r'src="\./([^"]+\.js)"',html))
+for marker in ('LivingCodexSpellUI?.mountRoom','dataset.roomCast','bt-arrange'):
+    assert marker in scripts_on_page, 'Missing Session Room control: '+marker
 entry.write_text(html)
 print('Babylon V5.77.19 · local-only preview assembled')
