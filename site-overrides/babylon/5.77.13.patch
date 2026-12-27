@@ -1,0 +1,228 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.12</title>
++<title>Babylon · Living Codex V5.77.13</title>
+ <!--
+--- a/js/legacy/033-v243-campaign-achievement-bridge.js
++++ b/js/legacy/033-v243-campaign-achievement-bridge.js
+@@ -86,3 +86,3 @@
+       const {data,error}=await client().from('campaigns')
+-        .select('id,name,description,long_description,theme,genre,owner_id,ruleset,character_rules').order('created_at',{ascending:true});
++        .select('id,name,description,long_description,theme,genre,owner_id,ruleset,character_rules,lifecycle').order('created_at',{ascending:true});
+       if(error)throw error;
+@@ -91,4 +91,5 @@
+       db.campaigns=(data||[]).map(mapCampaign);
+-      if(!serverIds.has(db.campaign))db.campaign=data?.[0]?.id||'';
+-      db.mode=data?.length?'sample':'empty';
++      const playable=db.campaigns.filter(c=>c.status!=='Archived');
++      if(!playable.some(c=>c.id===db.campaign))db.campaign=playable[0]?.id||'';
++      db.mode=db.campaign?'sample':'empty';
+       if(window.TerravaleOfflineDatabase)await window.TerravaleOfflineDatabase.refreshProfileRole?.();
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -483,3 +483,3 @@
+     const manage=dm()?'<a class="btn ghost" href="#/dm">DM desk</a>':'';
+-    const head=`<header class="bp-heading"><h1>Characters</h1><div class="ledger-heading-links">${manage}${all.length?create:''}</div></header>`;
++    const head=`<header class="bp-heading"><h1>Characters</h1><div class="ledger-heading-links">${window.LivingCodexCampaigns?.demoExit?.()||''}${manage}${all.length?create:''}</div></header>`;
+     if(!all.length)return `<section class="bp-directory ledger-archive">${head}<div class="bp-empty"><span>${icon('user')}</span><h2>No characters yet</h2><p>Create the first character for this campaign or invite players to bring their own.</p><div>${create}${dm()?'<a class="btn ghost" href="#/campaigns/'+encodeURIComponent(campaign().id)+'">Campaign details</a>':''}</div></div></section>`;
+--- a/js/core/offline-database.js
++++ b/js/core/offline-database.js
+@@ -968,2 +968,23 @@
+   // Public preset data only. Install all rows in one transaction per local profile.
++  async function deleteLocalCampaign(uid,id,confirmation){
++    const tables=[...TABLES].filter(t=>!['profiles','personal_characters','content','saved_content','codex_ad_achievements','codex_achievement_unlocks','settings','friend_requests'].includes(t));
++    await transactRows(tables,(rows,write)=>{
++      const world=rows.campaigns.find(c=>c.id===id);
++      if(!uid||!world||world.owner_id!==uid||!rows.campaign_members.some(m=>m.campaign_id===id&&m.profile_id===uid&&m.role==='dm'))
++        throw Error('Only the campaign owner with DM access can delete this campaign.');
++      if(!confirmation||confirmation!==world.name)throw Error('The campaign name must match exactly.');
++      const children=t=>new Set(rows[t].filter(x=>x.campaign_id===id).map(x=>x.id));
++      const chars=children('characters'),parties=children('parties');
++      for(const t of tables)for(const row of rows[t]){
++        if(row.campaign_id&&row.campaign_id!==id)continue;
++        if(t==='campaigns'?row.id===id:row.campaign_id===id||
++          (t==='party_members'&&parties.has(row.party_id))||
++          (t==='room_state'&&row.id===id)||
++          (t==='journal'&&row.campaign===id)||
++          (CHARACTER_TABLES.has(t)&&chars.has(row.character_id)))write(t,row,true);
++      }
++    });
++    await refreshProfileRole();
++    return ok({deleted:true});
++  }
+   async function openWayfarers(uid){
+@@ -996,2 +1017,8 @@
+       if(existing)return existing.id;
++      const saved=data.campaigns.find(c=>c.wayfarers_version===1&&c.owner_id===uid&&c.lifecycle==='archived'&&
++        data.campaign_members.some(m=>m.profile_id===uid&&m.campaign_id===c.id&&m.role==='dm'));
++      if(saved){
++        write('campaigns',{...saved,lifecycle:['ongoing','paused'].includes(saved.resume_status)?saved.resume_status:'planning',resume_status:null,updated_at:stamp});
++        return saved.id;
++      }
+       const put=(t,r)=>write(t,{...r,created_at:stamp,updated_at:stamp});
+@@ -1337,2 +1364,9 @@
+         case 'terravale_sync_discord_profile': return ok({...current, discord_uid: current.discord_uid});
++        case 'babylon_leave_demo': {
++          const demo=await permittedCampaign(args.target_campaign,true);
++          if(demo.owner_id!==uid||demo.wayfarers_version!==1||demo.lifecycle==='archived')throw Error('Select your active demo to leave.');
++          await save('campaigns',{...demo,resume_status:demo.lifecycle,lifecycle:'archived'});
++          return ok({left:true});
++        }
++        case 'babylon_delete_campaign': return await deleteLocalCampaign(uid,args.target_campaign,args.confirmation);
+         case 'babylon_open_wayfarers': return await openWayfarers(uid);
+--- a/js/core/campaigns.js
++++ b/js/core/campaigns.js
+@@ -209,4 +209,49 @@
+    * so there is no modal trap or giant permanent form on the index. */
++  let setting='identity';
++  const groups=[['identity','Campaign details'],['characters','Character rules'],['content','Content & modules'],['requests','Character requests'],['health','Health & Hit Dice'],['status','Status & deletion']];
++  function settingsMenu(){
++    return `<nav class="bc-menu" aria-label="Campaign settings">${groups.map(([k,label])=>`<button type="button" data-v45-action="section" data-section="${k}" aria-pressed="${setting===k}">${label}</button>`).join('')}</nav>`;
++  }
++  function exitControl(c){
++    if(c.owner_id===me()?.id){
++      if(c.wayfarers_version===1&&lifecycle(c)!=='archived')return `<button class="btn ghost" data-v45-action="leave-demo" data-id="${esc(c.id)}">Leave demo</button>`;
++      return '';
++    }
++    return `<button class="btn ghost" data-v45-action="leave" data-id="${esc(c.id)}">Leave campaign</button>`;
++  }
++  function deletePanel(c){
++    if(c.owner_id!==me()?.id)return '';
++    return `<section class="bc-delete"><h3>Delete campaign</h3><p>Permanently removes this campaign, its characters, journal and session records for all profiles in this browser. Archive instead to keep them.</p>
++      <button class="btn ghost" data-v45-action="delete-dialog">Delete campaign…</button>
++      <dialog class="bc-confirm" aria-labelledby="bc-confirm-title"><form method="dialog">
++        <h2 id="bc-confirm-title">Delete this campaign?</h2><p>This cannot be undone. Type <strong>${esc(c.name)}</strong> to confirm.</p>
++        <input aria-label="Campaign name to delete" autocomplete="off" required>
++        <div class="v45-actions"><button class="btn ghost" type="button" data-v45-action="cancel-delete">Cancel</button>
++        <button class="btn primary" type="button" data-v45-action="delete" data-id="${esc(c.id)}">Permanently delete</button></div>
++      </form></dialog></section>`;
++  }
++  async function depart(id,action,confirmation){
++    const demo=action==='leave-demo',destroy=action==='delete';
++    if(!destroy&&!confirm(demo?'Leave the demo? Your local progress will be archived. Rejoin to continue.':'Leave this campaign? You will need an invitation to return.'))return;
++    const next=db.campaign===id?cache.campaigns.find(c=>c.id!==id&&lifecycle(c)!=='archived')?.id:db.campaign;
++    await mutation(async()=>{
++      if(demo){
++        const result=await api().rpc('babylon_leave_demo',{target_campaign:id});
++        if(result.error)throw Error(result.error.message);
++      }
++      else{
++        const result=await api().rpc(destroy?'babylon_delete_campaign':'terravale_leave_campaign',{target_campaign:id,confirmation});
++        if(result.error)throw Error(result.error.message);
++        if(destroy){
++          if(db.rooms)delete db.rooms[id];
++          if(db.notes)db.notes=db.notes.filter(x=>x.campaign!==id);
++        }
++        db.characters=db.characters.filter(x=>x.campaign!==id);
++      }
++      db.campaign=next||'';db.mode=next?'sample':'empty';persist();
++    },destroy?'Campaign deleted.':demo?'Demo saved. Rejoin to continue.':'You left the campaign.',{selectId:next,go:'/campaigns'});
++  }
++  const myDemo=()=>cache.campaigns.find(c=>c.owner_id===me()?.id&&c.wayfarers_version===1&&lifecycle(c)!=='archived')||cache.campaigns.find(c=>c.owner_id===me()?.id&&c.wayfarers_version===1);
+   function renderWayfarers(){
+-    const existing=cache.campaigns.find(c=>c.owner_id===me()?.id&&c.wayfarers_version===1&&lifecycle(c)!=='archived');
++    const existing=myDemo();
+     const presets=window.BabylonWayfarers();
+@@ -214,3 +259,3 @@
+       '<section class="way-table"><header><div><span class="v2-overline">TV5E · PRACTICE CAMPAIGN</span><h1>The Wayfarers’ Table · Demo</h1></div>'+
+-      '<button class="btn primary" data-way-open>'+ (existing?'Resume demo':'Import demo')+'</button></header>'+
++      '<div class="v45-actions"><button class="btn primary" data-way-open>'+ (existing?(lifecycle(existing)==='archived'?'Rejoin demo':'Resume demo'):'Join demo')+'</button>'+(existing?exitControl(existing):'')+'</div></header>'+
+       '<p>'+(existing?'Your copy keeps your changes. The original party is shown below.':'Import seven approved characters into a separate campaign in this browser. You control the table and all seven sheets.')+'</p>'+status()+
+@@ -255,3 +300,3 @@
+         <p>${selected?esc(selected.description||'Return to your selected campaign and the characters within it.'):campaigns.length?'Open a campaign below or join a new table.':'Create a campaign or use an invitation from your DM.'}</p>
+-        <div class="v521-campaign-hero-actions">${selected?link('Open campaign','/campaigns/'+encodeURIComponent(selected.id),true):''}${link('Join campaign','/campaigns/join')}${isDm?link('Create campaign','/campaigns/create',!selected):''}${link('Wayfarers’ demo','/campaigns/wayfarers')}</div>
++        <div class="v521-campaign-hero-actions">${selected?link('Open campaign','/campaigns/'+encodeURIComponent(selected.id),true):''}${link('Join campaign','/campaigns/join')}${isDm?link('Create campaign','/campaigns/create',!selected):''}${link(myDemo()?(lifecycle(myDemo())==='archived'?'Rejoin demo':'Wayfarers’ demo'):'Join demo','/campaigns/wayfarers')+(selected?.wayfarers_version?exitControl(selected):'')}</div>
+       </div><div class="by-landscape" aria-hidden="true"></div></section>
+@@ -355,2 +400,3 @@
+         <section class="v47-join-card"><span class="v2-overline">LOCAL INVITATION</span><h2>Join Campaign</h2>
++          ${link('Join the Wayfarers’ demo','/campaigns/wayfarers')}
+           <p>Enter the code supplied by your DM to join their world. Offline invitation codes only work for local profiles sharing this browser database.</p>
+@@ -367,13 +413,14 @@
+     if(!c)return head('CAMPAIGNS','Campaign not found')+blank('Not in your workspace','This campaign does not exist or the current profile has not joined it.',link('All campaigns','/campaigns'));
+-    if(lastDetailId!==id){lastDetailId=id;tab='overview';feedback='';showPartyCreator=false;}
++    if(lastDetailId!==id){lastDetailId=id;setting='identity';tab='overview';feedback='';showPartyCreator=false;}
+     const mode=lifecycle(c),active=c.id===currentId(),manage=canManage(c.id),count=totals(c.id);
+     const tabs=[['overview','Overview'],['parties','Parties'],['people','People & invites'],['settings','Settings'],['rules','Rules']];
+-    const content=tab==='parties'?renderParties(c,manage):tab==='people'?renderPeople(c,manage):tab==='settings'?renderSettings(c,manage):tab==='rules'?renderRules(c,manage):renderOverview(c,manage);
++    const content=tab==='parties'?renderParties(c,manage):tab==='people'?renderPeople(c,manage):tab==='settings'&&manage?`<div class="bc-settings" data-view="${setting}">${settingsMenu()}${renderSettings(c,manage)}${deletePanel(c)}</div>`:tab==='settings'?renderSettings(c,false):tab==='rules'?renderRules(c,manage):renderOverview(c,manage);
+     return head('YOUR CAMPAIGN','Campaign overview',rulesetName(c.ruleset)+' · '+(ROLES[memberRole(c.id)]||'Member'))+
+       `<a class="v45-back" href="#/campaigns">← All campaigns</a>
+-      <section class="v45-detail-hero"><div><span class="v2-overline">${esc(ROLES[memberRole(c.id)]||'CAMPAIGN MEMBER')} · ${esc(LIFECYCLE[mode].toUpperCase())}</span><h2>${esc(c.name)}</h2><p>${esc(c.description||'A blank chapter, ready for your ideas.')}</p><div class="v45-hero-tags">${badge(rulesetName(c.ruleset),'active')}${badge(LIFECYCLE[mode],mode)}${badge(count.parties+' parties')}</div>
++      <section class="v45-detail-hero"><div><span class="v2-overline">${esc(ROLES[memberRole(c.id)]||'CAMPAIGN MEMBER')} · ${esc(LIFECYCLE[mode].toUpperCase())}</span><h2>${esc(c.name)}</h2><p>${esc(c.description||'A blank chapter, ready for your ideas.')}</p><div class="v45-hero-tags">${badge(rulesetName(c.ruleset),'active')}${badge(LIFECYCLE[mode],mode)}${badge(count.parties+(count.parties===1?' party':' parties'))}</div>
+       <div class="v45-actions">${active?badge('Selected campaign','active'):mode!=='archived'?`<button class="btn primary small" data-v45-action="select" data-id="${esc(c.id)}">Make active campaign</button>`:badge('Archived — restore before selecting','muted')}
+-      ${mode!=='archived' && active?link('Characters','/characters',true)+link('Campaign Session Room','/party'):''}
++      ${mode!=='archived' && active?link('Characters','/characters',true)+link('Session Room','/party'):''}
++      ${exitControl(c)}
+       </div></div><div class="by-landscape" aria-hidden="true"></div></section>
+-      <nav class="v45-tabs" role="tablist" aria-label="Campaign workspace sections">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${tab===key}" class="${tab===key?'selected':''}" data-v45-action="tab" data-tab="${key}">${label}</button>`).join('')}</nav>
++      <nav class="v45-tabs"  role="tablist" aria-label="Campaign workspace sections">${tabs.map(([key,label])=>`<button type="button" role="tab" aria-selected="${tab===key}" class="${tab===key?'selected':''}" data-v45-action="tab" data-tab="${key}">${label}</button>`).join('')}</nav>
+       <div class="v45-tab-content">${content}</div>${status()}`;
+@@ -670,2 +717,17 @@
+     const action=control.dataset.v45Action,id=control.dataset.id;
++    if(action==='section'){
++      setting=control.dataset.section;
++      const box=control.closest('.bc-settings');
++      box.dataset.view=setting;
++      box.querySelectorAll('[data-section]').forEach(b=>b.setAttribute('aria-pressed',String(b===control)));
++      return;
++    }
++    if(action==='delete-dialog'){control.closest('section').querySelector('dialog').showModal();return;}
++    if(action==='cancel-delete'){control.closest('dialog').close();return;}
++    if(action==='delete'){
++      const dialog=control.closest('dialog'),field=dialog.querySelector('input');
++      if(field.value!==presentCampaign(id)?.name){field.setCustomValidity('Enter the exact campaign name.');field.reportValidity();field.oninput=()=>field.setCustomValidity('');return;}
++      dialog.close();return depart(id,action,field.value);
++    }
++    if(action==='leave-demo'||action==='leave')return depart(id,action);
+     if(action==='toggle-party-form'){showPartyCreator=!showPartyCreator;renderPage(false);return;}
+@@ -754,2 +816,3 @@
+     if(type==='join'){
++      if(String(formData.get('code')).trim().toUpperCase()==='TV-DEMO'){navigate('/campaigns/wayfarers');return;}
+       let joined='';
+@@ -793,3 +856,3 @@
+   // refresh() on its normal sync loop; there is no extra window observer.
+-  window.LivingCodexCampaigns={choose,renderWayfarers,renderIndex,renderCreate,renderJoin,renderDetail,refresh,totals,ready,rulesets:RULESETS,
++  window.LivingCodexCampaigns={demoExit:()=>{const c=presentCampaign(currentId());return c?.wayfarers_version===1?exitControl(c):''},choose,renderWayfarers,renderIndex,renderCreate,renderJoin,renderDetail,refresh,totals,ready,rulesets:RULESETS,
+     getCampaign:id=>presentCampaign(id),getRoster:id=>cache.rosters.get(id),getState:()=>({loaded:cache.loaded})};
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -197 +197,37 @@
+ #pageRoot .way-table p{margin:6px 0 18px}
++.bc-menu{display:none}
++#pageRoot .bc-confirm{max-width:480px;padding:28px;border:1px solid var(--edge);border-radius:16px;background:var(--panel);color:var(--ink);margin:auto}
++.bc-confirm::backdrop{background:#000a}
++#pageRoot .bc-confirm input{width:100%;padding:12px;margin:14px 0 20px;background:var(--by-tint);color:var(--ink);border:1px solid var(--edge);border-radius:8px}
++#pageRoot .bc-delete{border-top:1px solid var(--edge);padding:24px 0}
++#pageRoot .bc-delete p{margin:12px 0 18px;color:var(--soft);overflow-wrap:anywhere}
++@media(min-width:1024px){
++ #pageRoot[data-play] .v45-detail-hero{display:block;min-height:0;padding:0;margin:12px 0 18px;background:transparent!important;border:0;box-shadow:none}
++ #pageRoot[data-play] .v45-detail-hero>div:first-child{padding:0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 24px;align-items:center}
++ #pageRoot[data-play] .v45-detail-hero h2{font-size:40px;margin:0;overflow-wrap:anywhere}
++ #pageRoot[data-play] .v45-detail-hero .v45-actions{grid-column:2;grid-row:1/3;margin:0;max-width:600px;justify-content:end}
++ #pageRoot[data-play] .v45-detail-hero :is(.by-landscape,.v2-overline,.v45-actions>.v45-tag.active),#pageRoot[data-play]:has(.bc-settings) .v45-detail-hero p{display:none}
++ #pageRoot[data-play] .v45-detail-hero :is(p,.v45-hero-tags){grid-column:1;margin:0}
++ #pageRoot[data-play] .v45-tabs button{flex:1}
++ #pageRoot .bc-settings{display:grid;grid-template-columns:238px minmax(0,1fr);gap:18px 32px;align-items:start}
++ #pageRoot .bc-menu{display:grid;gap:5px;border-right:1px solid var(--edge);padding-right:16px;grid-column:1;grid-row:1/4;position:sticky;top:106px}
++ #pageRoot .bc-menu button{border:0;background:transparent;color:var(--soft);text-align:left;padding:14px;border-radius:9px;font:600 15px var(--by-font);cursor:pointer}
++ #pageRoot .bc-menu button:is(:hover,[aria-pressed=true]){background:var(--by-tint);color:var(--accent)}
++ #pageRoot .bc-settings .v45-settings-grid{display:contents!important}
++ #pageRoot .bc-settings :is(.v45-panel,.bc-delete){grid-column:2;min-width:0;margin:0;padding:24px 28px}
++ #pageRoot .bc-settings .v45-panel>h3{font:400 29px Georgia,serif;margin:0 0 18px}
++ #pageRoot .bc-settings>.v45-section-title,
++ #pageRoot .bc-settings:not([data-view="identity"]) .v45-panel:has([data-v45-form=edit]),
++ #pageRoot .bc-settings:not([data-view="characters"]) .v45-panel:has([data-v45-form=character-rules]),
++ #pageRoot .bc-settings:not([data-view="content"]) .v45-panel:has([data-v45-form=configuration]),
++ #pageRoot .bc-settings:not([data-view="requests"]) [data-review-campaign],
++ #pageRoot .bc-settings:not([data-view="health"]) [data-health-corrections],
++ #pageRoot .bc-settings:not([data-view="status"]) :is(.v48-lifecycle-bar,.bc-delete){display:none!important}
++ #pageRoot .bc-settings [data-v45-form=character-rules]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}
++ #pageRoot .bc-settings [data-v45-form=character-rules]>:is(strong,p,button,label:has(textarea)){grid-column:1/-1}
++ #pageRoot .bc-settings [data-v45-form=character-rules]>strong{font-size:17px;margin:14px 0 4px}
++ #pageRoot .bc-settings [data-v45-form=character-rules] label:has(input[type=checkbox]){display:flex;align-items:center;gap:12px;min-height:46px;padding:10px 14px;border:1px solid var(--edge);border-radius:9px;color:var(--ink);cursor:pointer;font-size:14px}
++ #pageRoot .bc-settings [data-v45-form=character-rules] input[type=checkbox]{height:18px!important;width:18px!important;min-height:0;flex:none;margin:0;accent-color:var(--accent)}
++ #pageRoot .bc-settings .v45-form>button{justify-self:start}
++ #pageRoot .bc-settings .v45-form p{font-size:14px;line-height:1.55;color:var(--soft)}
++}
