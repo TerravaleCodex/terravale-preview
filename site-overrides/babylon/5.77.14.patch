@@ -1,0 +1,344 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.13</title>
++<title>Babylon · Living Codex V5.77.14</title>
+ <!--
+--- a/css/core/foundation.css
++++ b/css/core/foundation.css
+@@ -935,2 +935,3 @@
+ .page-session .sr-status-campaign strong {font-size:16px;}
++@media(max-width:1023px){
+ .page-session .sr-workspace,
+@@ -967,2 +968,3 @@
+ .page-session .sr-focus-footer {margin-top:8px;padding-top:7px;}
++}
+ .page-session .sr-turn-tools {display:flex;flex-direction:column;gap:0;margin-top:9px;padding:0 12px;background:var(--tv-hex-17121e,#17121e);border:1px solid var(--tv-hex-43364d,#43364d);border-radius:9px;}
+@@ -976,2 +978,3 @@
+ .page-session .sr-turn-tools-body .sr-action-slot {min-height:45px;padding:7px 9px;}
++@media(max-width:1023px){
+ .page-session .sr-workspace > .sr-operations,
+@@ -1077,2 +1080,3 @@
+ 
++}
+ /* The compact status strip doubles as the visual page heading. Retain H1 for assistive technology. */
+--- a/css/core/native-history.css
++++ b/css/core/native-history.css
+@@ -3916,2 +3916,3 @@
+    Dice tab changes never resize chat; messages scroll inside the fixed chat feed. */
++@media(max-width:1023px){
+ .page-session .sr-lower{
+@@ -4004,2 +4005,3 @@
+ 
++}
+ /* V2.70 — Divine Chronicle / character-sheet relationships.
+--- a/js/core/dashboard.js
++++ b/js/core/dashboard.js
+@@ -31,3 +31,6 @@
+     const owned = campaignCharacters.filter(ch => ch.owner === 'You');
+-    const favorite = owned.find(ch => ch.id === state.featuredCharacters?.[selected?.id]) || owned[0] || null;
++    const pins=state.v229Featured?.[selected?.id];
++    const pin=Array.isArray(pins)?pins[0]:state.featuredCharacters?.[selected?.id];
++    const main=campaignCharacters.find(ch=>ch.id===pin&&(ch.owner==='You'||state.role==='dm'));
++    const favorite = main || owned[0] || null;
+     const pending = campaignCharacters.filter(ch => String(ch.status).toLowerCase() === 'pending');
+@@ -37,3 +40,3 @@
+     return {state, campaigns, selected, isDM, activated, classes, ancestries,
+-      readyForCharacters, campaignCharacters, owned, favorite, pending, journals, saved};
++      readyForCharacters, campaignCharacters, owned, favorite, main, pending, journals, saved};
+   }
+@@ -126,2 +129,3 @@
+         ${detail}
++        ${ctx.main&&ctx.isDM?`<a class="bt-home" href="#/characters/${encodeURIComponent(ctx.main.id)}">★ Main character · ${escapeHtml(ctx.main.name)} · Level ${Number(ctx.main.level)||1} →</a>`:''}
+         <div class="by-actions">${actions}</div>
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -293,3 +293,7 @@
+      // never reuse a detached node and never insert duplicate panels.
++     const wasOpen=existing?.matches(':popover-open');
++     const previous=existing?.querySelector('select.bt-who')?.value;
++     const scroll=existing?.scrollTop;
+      if(existing)existing.remove();
++     root.querySelector('.bt-abilities')?.remove();
+      if(!sheetMatch&&!targets.length&&!notice&&window.BabylonRoster?.desktop())return;
+@@ -303,2 +307,17 @@
+      host.append(panel);
++     if(!sheetMatch&&window.BabylonRoster?.desktop()&&host.querySelector('.sr-section-head .v2-actions')){
++       const button=document.createElement('button');
++       button.type='button';button.className='btn ghost small bt-abilities';button.textContent='Abilities';
++       panel.setAttribute('popover','auto');button.setAttribute('popovertarget',panel.id);
++       host.querySelector('.sr-section-head .v2-actions').prepend(button);
++       const close=document.createElement('button');close.textContent='Close ×';close.className='btn ghost small bt-close';close.onclick=()=>panel.hidePopover();
++       panel.prepend(close);
++       const picker=document.createElement('select');picker.className='bt-who';picker.setAttribute('aria-label','Character abilities');
++       for(const c of targets)picker.add(new Option(c.name,c.id));
++       const id=wasOpen?previous:host.querySelector('.sr-combatant[aria-pressed=true]')?.dataset.id;
++       if(targets.some(c=>c.id===id))picker.value=id;
++       picker.onchange=()=>panel.querySelectorAll('.v55-auto-character').forEach(el=>el.hidden=el.dataset.character!==picker.value);
++       panel.querySelector('header').after(picker);picker.onchange();
++       if(wasOpen){panel.showPopover();panel.scrollTop=scroll}
++     }
+    }catch(error){console.warn('[V5.5 class automation]',error)}
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -492,3 +492,3 @@
+ const TURN_ACTIONS=[['action','Action'],['bonus','Bonus action'],['movement','Movement'],['reaction','Reaction']];
+-let roomToolsOpen=false;
++let roomToolsOpen=typeof window!=="undefined"&&!!window.matchMedia?.("(min-width: 1200px) and (min-height: 880px)").matches;
+ function roomTurnCompass(r){
+--- a/js/legacy/021-v229-targeted-logic.js
++++ b/js/legacy/021-v229-targeted-logic.js
+@@ -248,2 +248,3 @@
+    else{toast('Three featured characters maximum. Unfeature one first.');return}
++   db.v230MainFeatured??={};db.v230MainFeatured[db.campaign]=ids[0]||'';
+    db.v229Featured[db.campaign]=ids;db.featuredCharacters??={};db.featuredCharacters[db.campaign]=ids[0]||'';
+--- a/js/legacy/022-v230-enhancements.js
++++ b/js/legacy/022-v230-enhancements.js
+@@ -49,3 +49,3 @@
+    db.featuredCharacters??={};db.featuredCharacters[currentCampaign()]=id;
+-   persist();renderPage(false);toast('Main featured character updated.');
++   persist();renderPage(false);document.querySelector(".bt-stars")?.scrollIntoView({block:"nearest"});toast("Main character updated.");
+  },true);
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -424,3 +424,3 @@
+     if(path==='/campaign-codex/manage'&&dm())return '<a class="btn ghost" href="#/campaign-codex">← Campaign Codex</a>'+chronicle();
+-    const names={...TYPE,spell:'Spells',subclass:'Subclasses',god:'Gods',rule:'Rules'};
++    const names={...TYPE,ancestry:'Ancestries',spell:'Spells',subclass:'Subclasses',god:'Gods',rule:'Rules'};
+     const rows=live().filter(x=>x.campaign_id===c.id&&x.enabled!==false&&
+@@ -441,3 +441,3 @@
+       ['',...types].map(t=>`<button class="btn" data-book-type="${esc(t)}" aria-pressed="${bookState.type===t}"><span>${esc(t?names[t]||t:'All')}</span> <small>${t?rows.filter(r=>r.type===t).length:rows.length}</small></button>`).join('')+
+-      '</nav>'+(widePlay()?'<div class="bp-results">'+search:'')+'<div class="bp-summary"><p role="status"></p><button data-bp-reset>Clear filters</button></div>'+rows.map(r=>`<a data-record="${esc(r.type)}" href="${back}/${encodeURIComponent(r.id)}"><strong>${esc(r.name)}</strong><small>${esc(names[r.type]||r.type)} · ${esc(NAMES[r.edition]||r.edition||'Campaign')}</small></a>`).join('')+(widePlay()?'</div>':'')+'</section>';
++      '</nav>'+(widePlay()?'<div class="bp-results"><label class="bt-find">'+icon('search')+search+'</label>':'')+'<div class="bp-summary"><p role="status"></p><button data-bp-reset>Clear filters</button></div>'+rows.map(r=>`<a data-record="${esc(r.type)}" href="${back}/${encodeURIComponent(r.id)}">${widePlay()?'<i aria-hidden="true">'+icon(({class:'book',ancestry:'user',spell:'star',item:'shield'})[r.type]||'book')+'</i>':''}<strong>${esc(r.name)}</strong><small><span>${esc(names[r.type]||r.type)}</span> <b>${esc(NAMES[r.edition]||r.edition||'Campaign')}</b></small></a>`).join('')+(widePlay()?'</div>':'')+'</section>';
+   }
+@@ -448,5 +448,6 @@
+       a.hidden=!!(bookState.type&&bookState.type!==a.dataset.record)||!a.textContent.toLowerCase().includes(bookState.q.trim().toLowerCase());
++      a.querySelector('small span').hidden=!!bookState.type;
+       if(!a.hidden)count++;
+     }
+-    root.querySelector('[role=status]').textContent=count?count+(count===1?' entry':' entries'):'No matches. Try another category or search.';
++    root.querySelector('[role=status]').textContent=count?(bookState.type?root.querySelector('[data-book-type][aria-pressed=true] span').textContent+' · ':'')+count+(count===1?' entry':' entries'):'No matches. Try another category or search.';
+     root.querySelector('[data-bp-reset]').hidden=!bookState.q&&!bookState.type;
+@@ -490,3 +491,3 @@
+       article.innerHTML=`<div class="bp-person">${ledgerPortrait(c)}<div><h2><a href="${url}">${esc(c.name)}</a></h2><p>Level ${Math.max(1,Number(c.level)||1)} · ${esc(c.ancestry)} · ${esc(c.className)}</p></div></div>
+-        <div class="bp-state">${ledgerStatus(c)}${featured.includes(c.id)?'<span>★ Featured</span>':''}</div>
++        <div class="bp-state">${ledgerStatus(c)}${featured.includes(c.id)?(featured[0]===c.id?'<span>★ Main</span>':'<span>★ Featured</span>'):''}</div>
+         ${c.backstory?'<p class="bp-story">'+esc(c.backstory)+'</p>':''}
+@@ -495,3 +496,3 @@
+         ${dm()&&c.status==='Pending'?`<button type="button" class="btn ghost" data-action="approveCharacter" data-id="${id}">Approve</button>`:''}
+-        ${owned?`<details><summary>Actions</summary><div class="bp-options"><button data-action="ledgerPortrait" data-id="${id}">Portrait</button><button data-action="ledgerExport" data-id="${id}">Export JSON</button></div></details>`:''}</div>`;
++        ${owned||dm()?`<details><summary>Actions</summary><div class="bp-options">${owned?`<button data-action="ledgerPortrait" data-id="${id}">Portrait</button><button data-action="ledgerExport" data-id="${id}">Export JSON</button>`:''}</div></details>`:''}</div>`;
+       decorate(article,c);
+@@ -499,4 +500,6 @@
+     };
++    const pinned=featured.map(id=>all.find(c=>c.id===id)).filter(Boolean);
++    const spotlight=pinned.length&&!ledgerQuery&&ledgerFilter==='all'?`<section class="bt-stars" aria-label="Featured characters">${pinned.map((ch,i)=>`<a href="#/characters/${encodeURIComponent(ch.id)}" class="${i?'':'bt-main'}">${ledgerPortrait(ch)}<div><small>★ ${i?'Featured':'Main character'}</small><strong>${esc(ch.name)}</strong><span>Level ${Number(ch.level)||1} · ${esc(ch.className)} · ${Number(ch.hp)||0}/${Number(ch.maxHp)||0} HP</span></div>${!i?'<b>Open sheet →</b>':''}</a>`).join('')}</section>`:'';
+     const sort=[['featured','Mine first'],['name','Name A–Z'],['level','Highest level'],['status','Pending first']];
+-    return `<section class="bp-directory ledger-archive">${head}
++    return `<section class="bp-directory ledger-archive">${head}${spotlight}
+       <div class="bp-controls"><label>${icon('search')}<input id="ledgerSearch" type="search" placeholder="Search by name, class or ancestry…" aria-label="Search characters" value="${esc(ledgerQuery)}" autocomplete="off"></label>
+@@ -559,2 +562,6 @@
+       bar.innerHTML=playContext(path);bar.prepend(nav);root.prepend(bar);
++      if(path==="/party")for(const entry of root.querySelectorAll(".sr-combatant")){
++        const status=entry.querySelector(".sr-combatant-hp-top small:last-child")?.textContent;
++        if(status?.includes("condition")){entry.dataset.conditions="◆ "+parseInt(status,10);entry.title=status}
++      }
+     }else root.prepend(nav);
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -233 +233,194 @@
+ }
++@media(min-width:1024px){
++#pageRoot .bt-stars{display:flex;gap:14px;margin-bottom:20px}
++#pageRoot .bt-stars a,.bt-home{display:flex;align-items:center;gap:16px;background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:14px;text-decoration:none;padding:16px 20px;flex:1;min-width:0}
++#pageRoot .bt-stars a.bt-main,.bt-home{flex:1.45;border-color:color-mix(in srgb,var(--accent) 54%,transparent);background:linear-gradient(105deg,var(--by-tint),transparent),var(--panel)}
++#pageRoot .bt-stars a:hover,.bt-home:hover{border-color:var(--accent)}
++#pageRoot .bt-stars .ledger-portrait{height:56px;width:56px;flex:none;border-radius:50%;color:var(--accent);background:var(--by-tint)}
++#pageRoot .bt-stars a>div{min-width:0;display:grid;gap:5px}
++#pageRoot .bt-stars small{color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:1.4px;font-weight:700}
++#pageRoot .bt-stars strong{font:24px Georgia;overflow-wrap:anywhere}
++#pageRoot .bt-stars .bt-main strong{font-size:30px}
++#pageRoot .bt-stars span{color:var(--soft);font-size:14px}
++#pageRoot .bt-stars b{margin-left:auto;color:var(--accent);font-size:14px}
++#pageRoot .bt-stars:has(a:nth-child(3)) b{display:none}
++.bt-home{margin:14px 0;color:var(--accent)}
++#pageRoot .bp-adventurer:has(details[open]){z-index:25;position:relative}
++#pageRoot .bp-directory .bp-options{background:linear-gradient(var(--panel),var(--panel)),var(--bg);box-shadow:0 10px 36px #0005;opacity:1}
++#pageRoot .bp-directory .bp-options button{font:600 14px var(--by-font);min-height:36px;padding:9px 12px}
++#pageRoot .bp-directory .bp-options button:disabled{opacity:.7}
++#pageRoot .bp-roster:not(.bp-compact)>.bp-adventurer{padding:18px;gap:12px}
++#pageRoot .bp-adventurer .bp-state>span:last-child:not(:first-child){color:var(--accent)}
++#pageRoot #campaign-book .bt-find{display:flex;align-items:center;gap:12px;padding:0 18px;border-radius:12px;background:var(--panel);border:1px solid var(--edge)}
++#pageRoot #campaign-book .bt-find:focus-within{border-color:var(--accent)}
++#pageRoot #campaign-book .bt-find input{border:0;background:none;padding:0;outline:0;font:16px var(--by-font)}
++#pageRoot #campaign-book svg{width:19px;height:19px;flex:none}
++#pageRoot #campaign-book nav:before{content:'Browse';margin:10px 12px 12px;color:var(--accent);font:700 11px var(--by-font);text-transform:uppercase;letter-spacing:1.6px}
++#pageRoot #campaign-book nav button{font-size:15px}
++#pageRoot #campaign-book .bp-results a[data-record]{display:flex;gap:14px;align-items:center;padding:10px 18px;border-inline:1px solid var(--edge);background:var(--panel)}
++#pageRoot #campaign-book .bp-results a[data-record]:hover{background:var(--by-tint)}
++#pageRoot #campaign-book .bp-results a[data-record] i{display:grid;place-items:center;background:var(--by-tint);color:var(--accent);border-radius:9px;width:36px;height:36px}
++#pageRoot #campaign-book .bp-results a[data-record] strong{margin-right:auto;font-size:16px}
++#pageRoot #campaign-book .bp-results a[data-record] b{display:inline-block;margin-left:10px;border:1px solid var(--edge);border-radius:7px;padding:6px 9px;font-size:12px;color:var(--ink)}
++#pageRoot #campaign-book .bp-results a[data-record]:after{content:'›';font:22px Georgia;color:var(--soft)}
++#pageRoot #campaign-book a:nth-child(1 of a:not([hidden])){border-radius:13px 13px 0 0;border-top:1px solid var(--edge)}
++#pageRoot #campaign-book a:nth-last-child(1 of a:not([hidden])){border-radius:0 0 13px 13px}
++#pageRoot.page-session:has(.sr-workspace){padding:8px 2vw 0;max-width:1920px;margin:0 auto;min-height:0}
++#pageRoot:has(.sr-workspace) .bp-bar{margin:0 auto 10px;padding-bottom:8px;max-width:none}
++#pageRoot:has(.sr-workspace) :is(.sr-statusbar,.sr-offline-note,.v2-foot,.sr-dm-desk.is-closed){display:none!important}
++#pageRoot.page-session .sr-workspace{display:grid!important;grid-template-columns:minmax(0,1fr) clamp(346px,31vw,510px);grid-template-rows:minmax(0,1fr) auto;gap:12px;height:calc(100dvh - 210px);min-height:490px;max-height:1100px;align-items:stretch;padding:0;margin:0}
++#pageRoot.page-session .sr-encounter{grid-column:1;grid-row:1;display:grid;grid-template-columns:clamp(190px,17vw,294px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;gap:12px;padding:14px;min-height:0;overflow:auto;height:auto;margin:0}
++#pageRoot.page-session .sr-section-head{grid-column:1/-1;grid-row:1;margin:0;padding:0;display:flex;align-items:center;justify-content:space-between}
++#pageRoot.page-session .sr-section-head h2{font:24px Georgia;margin:0}
++#pageRoot.page-session .sr-section-head .v2-actions{gap:6px;display:flex;flex-wrap:wrap}
++#pageRoot.page-session .sr-section-head .btn{padding:7px 11px;font-size:13px;min-height:34px}
++#pageRoot.page-session .sr-queue{display:flex!important;flex-direction:column;grid-area:2/1/4/2;gap:6px;overflow:auto;min-height:0;max-height:none;height:auto;margin:0;padding:0 3px 0 0}
++#pageRoot.page-session .sr-combatant{flex:1 0 54px;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto 4px;align-content:center;align-items:center;gap:3px 6px;padding:6px 11px;width:100%;min-width:0;height:auto;min-height:54px;max-height:96px;border-radius:10px;background:var(--panel);border:1px solid var(--edge);color:var(--ink);text-align:left;box-shadow:none;transform:none}
++#pageRoot.page-session .sr-combatant:is(:hover,.is-inspected){background:var(--by-tint);border-color:var(--accent)}
++#pageRoot.page-session .sr-combatant.is-turn{box-shadow:inset 3px 0 var(--accent)}
++#pageRoot.page-session .sr-combatant :is(.sr-portrait,.sr-combatant-meta,svg),#pageRoot.page-session .sr-section-head p{display:none}
++#pageRoot.page-session .sr-combatant-title{grid-area:1/1/2/3;font:600 15px var(--by-font);text-align:left;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++#pageRoot.page-session .sr-combatant-top{grid-area:2/1;margin:0;position:static;gap:3px}
++#pageRoot.page-session .sr-combatant-hp-top{grid-area:2/2;margin:0}
++#pageRoot.page-session .sr-combatant-hp-top small:last-child{display:none}
++#pageRoot.page-session .sr-combatant .sr-hp-track{grid-area:3/1/4/3;margin:0;height:4px}
++#pageRoot.page-session .sr-turn-tag{color:var(--accent);font-size:10px;letter-spacing:.3px}
++#pageRoot.page-session .sr-focus{grid-area:2/2;overflow:auto;min-height:0;max-height:none;margin:0;background:var(--bg);border:1px solid var(--edge)}
++#pageRoot.page-session .sr-focus-body:not([hidden]){grid-template-columns:1fr;grid-template-rows:auto;gap:10px;padding:12px}
++#pageRoot.page-session .sr-focus-body>*{grid-column:1;grid-row:auto;min-width:0}
++#pageRoot.page-session .sr-focus-body .sr-focus-toolbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:0;border:none;gap:6px}
++#pageRoot.page-session .sr-conditions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
++#pageRoot.page-session .sr-quick-actions{margin:0;padding:0}
++#pageRoot.page-session #combatAmount{grid-template-columns:minmax(66px,1fr) auto auto auto;display:grid;align-items:end;gap:6px;margin:0}
++#pageRoot.page-session #combatAmount label{min-width:0;width:auto}
++#pageRoot.page-session #combatAmount input{height:34px;min-height:0;width:100%;padding:4px}
++#pageRoot.page-session .sr-focus-footer{margin:0;padding:0;border:0}
++#pageRoot.page-session .sr-focus-footer>span:last-child{display:none}
++#pageRoot.page-session .sr-turn-tools{grid-area:3/2;max-height:155px;overflow:auto;margin:0}
++#pageRoot.page-session .sr-operations{display:contents!important}
++#pageRoot.page-session .sr-lower{grid-column:2;grid-row:1/-1;display:grid;grid-template-columns:100%;grid-template-rows:minmax(0,1fr) minmax(280px,52%);gap:12px;min-height:0;height:auto;padding:0;margin:0}
++#pageRoot.page-session .sr-lower>:is(.sr-chat-panel,.sr-dice-panel){padding:12px;min-height:0;max-height:none;height:auto;margin:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
++#pageRoot.page-session .sr-panel-head{min-height:0;margin:0;padding:0;flex:none}
++#pageRoot.page-session .sr-panel-head h3{font:22px Georgia;margin:0}
++#pageRoot.page-session .sr-panel-head .v2-overline,#pageRoot.page-session .sr-dice-panel>.sr-panel-head,#pageRoot.page-session .sr-dice-description,#pageRoot.page-session .sr-last-roll.idle{display:none}
++#pageRoot.page-session .sr-chat-feed{flex:1;min-height:0;height:auto;overflow:auto}
++#pageRoot.page-session .sr-chat-placeholder{min-height:0;height:100%}
++#pageRoot.page-session .sr-chat-form{padding:4px 0 0;margin:0;flex:none}
++#pageRoot.page-session .sr-dice-area{min-height:0;overflow:auto;padding:0 3px;margin:0}
++#pageRoot.page-session .tv-v264-room-tabs{margin:0;padding:0;flex:none;gap:4px}
++#pageRoot.page-session .tv-v264-room-tab{font-size:12px;padding:7px 3px}
++#pageRoot.page-session .sr-dice-grid{gap:4px;grid-template-columns:repeat(7,1fr);margin:0 0 6px}
++#pageRoot.page-session .sr-die{padding:5px;min-height:32px;height:34px}
++#pageRoot.page-session .sr-die-symbol{display:none}
++#pageRoot.page-session #diceForm{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0}
++#pageRoot.page-session #diceForm :is(input:not([type=checkbox]),select){min-height:0;height:32px;padding:4px}
++#pageRoot.page-session #diceForm button{min-height:32px;padding:5px}
++#pageRoot.page-session .sr-pulse{grid-area:2/1;margin:0;max-height:180px;overflow:auto}
++#pageRoot.page-session .sr-pulse-head{padding:6px 12px;min-height:34px}
++#pageRoot.page-session .sr-pulse-head .v2-overline{display:none}
++#pageRoot.page-session .sr-dm-desk:not(.is-closed),#pageRoot.page-session #v55-native-class-automation[popover]{position:fixed;inset:0;z-index:1200;margin:auto;width:min(860px,85vw);padding:24px;height:fit-content;max-height:78dvh;overflow:auto;background:linear-gradient(var(--panel),var(--panel)),var(--bg);border:1px solid var(--edge);border-radius:18px;box-shadow:0 16px 90px #0008}
++#pageRoot #v55-native-class-automation[popover]:not(:popover-open),#pageRoot #v55-native-class-automation [hidden]{display:none!important}
++#v55-native-class-automation::backdrop{background:#0007}
++.bt-who{padding:10px 14px;border-radius:8px;background:var(--bg);color:var(--ink);border:1px solid var(--edge)}
++.bt-close{float:right}
++}
++@media(min-width:1024px){
++#pageRoot.page-session .sr-lower>:is(.sr-chat-panel,.sr-dice-panel){align-self:stretch;grid-column:1;grid-row:auto;overflow:hidden}
++#pageRoot.page-session .sr-focus-head{padding:9px 12px;min-height:0}
++#pageRoot.page-session .sr-focus-controls{display:flex;flex-direction:row;gap:6px}
++#pageRoot.page-session .sr-focus-head h3{font-size:22px}
++#pageRoot.page-session .sr-turn-tools-head{display:flex;align-items:center;justify-content:space-between}
++#pageRoot.page-session .sr-turn-tools-label .v2-overline{display:none}
++#pageRoot.page-session .sr-combatant-hp-top small{font-size:11px;color:var(--soft)}
++#pageRoot.page-session .sr-queue .sr-turn-tag{white-space:nowrap}
++#pageRoot.page-session .sr-focus-body{grid-template-areas:none}
++#pageRoot.page-session .sr-focus.is-closed .sr-focus-body{display:none}
++#pageRoot.page-session .sr-chat-form{display:flex;gap:8px}
++#pageRoot.page-session .sr-chat-form input{min-width:0;flex:1}
++#pageRoot.page-session .sr-empty-combat{grid-row:2/-1;grid-column:1/-1}
++#pageRoot.page-session #tv-v251-session-items{overflow:auto;min-height:0}
++#pageRoot.page-session .sr-dice-panel [hidden]{display:none!important}
++#pageRoot.page-session .sr-workspace .sr-pulse{background:var(--panel);border-color:var(--edge)}
++#pageRoot.page-session .sr-workspace .sr-resource{background:var(--panel);border-color:var(--edge)}
++}
++@media(min-width:1024px){
++#pageRoot.page-session .sr-last-roll:not(.idle){display:flex;align-items:center;justify-content:space-between;padding:4px 10px;margin:4px 0;min-height:0}
++#pageRoot.page-session .sr-last-roll>div{display:flex;gap:10px;align-items:center}
++#pageRoot.page-session .sr-last-roll strong{font-size:19px}
++#pageRoot.page-session .sr-resource strong{font-size:24px}
++#pageRoot.page-session .sr-turn-tools{color:var(--ink);background:var(--panel);border-color:var(--edge)}
++#pageRoot.page-session .sr-turn-tools-upnext,#pageRoot.page-session .sr-turn-tools-upnext strong{color:var(--ink);font-size:14px}
++#pageRoot.page-session .sr-queue .sr-combatant:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
++#pageRoot.page-session .sr-combatant-hp-top small:last-child:not(:empty){font-size:11px}
++#pageRoot.page-session .sr-focus-toolbar{margin:0}
++#pageRoot.page-session .sr-quick-actions{border:none}
++#pageRoot.page-session .sr-workspace .sr-chat-feed{padding:6px}
++#pageRoot.page-session .sr-dice-panel .sr-quick-checks{margin-top:6px;padding:4px 0}
++#pageRoot.page-session .sr-workspace .sr-focus .sr-conditions{min-width:0}
++#pageRoot.page-session .sr-encounter .sr-focus .sr-focus-identity{min-width:0;overflow-wrap:anywhere}
++#pageRoot.page-session .sr-workspace .sr-turn-tools .sr-action-slots{grid-template-columns:repeat(4,minmax(0,1fr))}
++#pageRoot.page-session .sr-workspace .sr-turn-tools .sr-action-slot{padding:6px;font-size:12px}
++}
++@media(min-width:1024px) and (max-height:820px){
++#pageRoot.page-session .sr-workspace{gap:8px;height:calc(100dvh - 180px);min-height:470px}
++#pageRoot.page-session .bp-bar{padding:0;margin-bottom:6px}
++#pageRoot.page-session .bp-context{gap:0}
++#pageRoot.page-session .sr-encounter{gap:6px 10px;padding:9px}
++#pageRoot.page-session .sr-queue{gap:4px}
++#pageRoot.page-session .sr-combatant{min-height:48px;flex-basis:48px;padding:4px 9px;gap:1px}
++#pageRoot.page-session .sr-focus-body:not([hidden]){gap:5px;padding:7px}
++#pageRoot.page-session .sr-resource{min-height:0;padding:7px}
++#pageRoot.page-session .sr-resource>small{display:none}
++#pageRoot.page-session .sr-resource strong{font-size:20px}
++#pageRoot.page-session .sr-focus-head{padding:4px 8px}
++#pageRoot.page-session .sr-focus-footer{min-height:0}
++#pageRoot.page-session .sr-lower{gap:8px}
++#pageRoot.page-session .sr-section-head h2{font-size:20px}
++#pageRoot.page-session .sr-lower>:is(.sr-chat-panel,.sr-dice-panel){padding:8px}
++}
++@media(min-width:1024px){
++.app .main-wrap:has(#pageRoot.page-session .sr-workspace){display:flex!important;flex-direction:column;gap:0}
++#pageRoot.page-session .sr-workspace .sr-queue .sr-combatant{position:relative}
++#pageRoot.page-session .sr-workspace .sr-queue .sr-combatant[data-conditions]:after{content:attr(data-conditions);color:var(--accent);position:absolute;right:8px;top:6px;font-size:11px}
++#pageRoot.page-session .sr-workspace .sr-queue [data-conditions] .sr-combatant-title{padding-right:25px}
++#pageRoot.page-session .sr-lower .sr-dice-area .sr-attack summary{padding-block:6px;min-height:0}
++#pageRoot.page-session .sr-lower .sr-dice-area .sr-attack{margin-top:2px}
++#pageRoot.page-session .sr-lower .sr-dice-area .sr-quick-checks{margin:2px 0 0;padding:0}
++#pageRoot.page-session .sr-workspace .sr-queue .sr-combatant .sr-turn-tag{font-size:10px}
++#pageRoot.page-session .sr-workspace .sr-queue .sr-combatant .sr-hp-track{min-height:3px}
++#pageRoot.page-session .sr-workspace .sr-focus .sr-focus-turn.active{color:var(--accent);border-color:var(--accent);background:var(--by-tint)}
++#pageRoot.page-session .sr-workspace :is(.sr-quick-action-row button,.sr-text-button,.btn.ghost,.tv-v264-room-tab,.sr-die){color:var(--ink);background:var(--panel);border-color:var(--edge)}
++#pageRoot.page-session .sr-workspace :is(.sr-quick-action-row button,.sr-text-button,.btn.ghost,.tv-v264-room-tab,.sr-die):hover,#pageRoot.page-session .sr-workspace .tv-v264-room-tab[aria-selected=true]{background:var(--by-tint);color:var(--accent)}
++}
++@media(min-width:1024px) and (max-height:820px){
++#pageRoot.page-session .sr-workspace{height:calc(100dvh - 194px)}
++#pageRoot.page-session .sr-lower{grid-template-rows:minmax(0,1fr) 292px}
++#pageRoot.page-session .sr-workspace .sr-focus .sr-focus-head{padding:5px 8px}
++#pageRoot.page-session .sr-workspace .sr-focus .sr-focus-body{gap:4px}
++#pageRoot.page-session .sr-workspace .sr-queue .sr-combatant{min-height:46px;flex-basis:46px}
++}
++@media(min-width:1024px){
++body:has(.page-session .sr-workspace) :is(.app,.main-wrap){min-height:0!important}
++#pageRoot.page-session .sr-lower .sr-dice-area .sr-attack:not([open]){padding:0}
++#pageRoot.page-session .sr-lower .sr-dice-area .sr-attack:not([open]) summary{min-height:0;padding:4px 0}
++#pageRoot.page-session .sr-workspace .sr-lower .sr-dice-area{padding-bottom:0}
++#pageRoot.page-session .sr-lower .sr-dice-area .sr-quick-checks>.sr-text-button{min-height:26px;padding:4px 0}
++}
++@media(min-width:1024px){
++#pageRoot .bt-stars{scroll-margin-top:110px}
++#pageRoot.page-session .sr-turn-tools-body .sr-turn-tools-caption{margin:0 0 5px}
++#pageRoot.page-session .sr-turn-tools-body{padding:5px 0}
++#pageRoot.page-session .sr-workspace .sr-turn-tools .sr-action-slot{min-height:36px;color:var(--ink);background:var(--panel);border-color:var(--edge)}
++#pageRoot.page-session .sr-workspace .sr-turn-tools .sr-action-slot.spent{background:var(--by-tint);border-color:var(--accent);color:var(--accent)}
++#pageRoot.page-session .sr-focus .sr-focus-controls .sr-text-button{padding:5px;border-radius:6px}
++#pageRoot.page-session .sr-queue .sr-combatant .sr-combatant-title{color:var(--ink)}
++#pageRoot.page-session .sr-focus-head .sr-focus-identity h3{color:var(--ink)}
++#pageRoot.page-session .sr-workspace .sr-focus-head{background:var(--panel)}
++#pageRoot.page-session .sr-workspace .sr-focus .sr-resource span,#pageRoot.page-session .sr-workspace .sr-mini-label{color:var(--soft)}
++#pageRoot.page-session .sr-workspace .sr-combatant .sr-hp-track span{max-width:100%}
++}
++@media(min-width:1200px) and (min-height:880px){
++#pageRoot.page-session .sr-workspace .sr-focus .sr-focus-body{gap:10px}
++#pageRoot.page-session .sr-focus .sr-resource{padding:10px;min-height:0}
++#pageRoot.page-session .sr-focus .sr-conditions{align-items:start}
++}
