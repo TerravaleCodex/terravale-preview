@@ -1,0 +1,313 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.23</title>
++<title>Babylon · Living Codex V5.77.24</title>
+ <!--
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -610,3 +610,4 @@
+     let order=localStorage.getItem(key);
+-    if(!orders.includes(order))order='012';
++    if(!orders.includes(order))order='dock';
++    sheet.classList.toggle('rs-dock',order==='dock');
+     const layout=document.createElement('button');
+@@ -617,4 +618,9 @@
+       dialog.setAttribute('aria-label','Session layout');
+-      dialog.innerHTML='<header><h2>Session layout</h2><button>Cancel</button></header><p>Choose the large panel and the order of the other two.</p><div></div>';
++      dialog.innerHTML='<header><h2>Session layout</h2><button>Cancel</button></header><p>Keep chat open beside the sheet, or arrange three separate panels.</p><div></div>';
+       dialog.querySelector('button').onclick=()=>dialog.close();
++      const dock=document.createElement('button');dock.type='button';dock.dataset.order='dock';
++      dock.textContent='Sheet with dice  ·  Full-height chat';
++      dock.setAttribute('aria-pressed',String(order==='dock'));
++      dock.onclick=()=>{localStorage.setItem(key,'dock');dialog.close();renderPage(false)};
++      dialog.querySelector('p').after(dock);
+       for(const variant of orders){
+@@ -626,3 +632,3 @@
+         }
+-        b.onclick=()=>{order=variant;arrange();localStorage.setItem(key,order);dialog.close()};
++        b.onclick=()=>{localStorage.setItem(key,variant);dialog.close();if(order==='dock')renderPage(false);else{order=variant;arrange()}};
+         dialog.querySelector('div').append(b);
+@@ -635,3 +641,3 @@
+       const marks=slots.map(el=>{const m=document.createComment('panel');el.replaceWith(m);return m});
+-      marks.forEach((m,i)=>m.replaceWith(panels[order[i]]));
++      marks.forEach((m,i)=>m.replaceWith(panels[order==='dock'?i:order[i]]));
+       const feed=chat.querySelector('#chatFeed');if(feed)feed.scrollTop=feed.scrollHeight;
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -9,3 +9,6 @@
+ const levelText=s=>s.level?'Level '+s.level:'Cantrip';
+-function detail(s){if(s?.manual)return `<h3>${e(s.name)} · ${levelText(s)}</h3><p>Primer reference only. Confirm casting time, components, effects and concentration with the DM. Casting here records the resource cost only.</p>`;return s?`<div class="v546-spell-heading"><div><div class="eyebrow">${e(s.source)} · ${e(s.edition)} RULES</div><h2>${e(s.name)}</h2><p>${levelText(s)} · ${e(s.school)}</p></div><span class="v546-level-mark">${s.level||'C'}</span></div><div class="v542-stat">${[['Casting time',s.castingTime],['Range',s.range],['Duration',s.duration],['Components',s.components?.join(', ')],...(s.materials?[['Materials',s.materials]]:[])].map(([k,v])=>`<div><small>${k}</small><strong>${e(v||'Not listed')}</strong></div>`).join('')}</div><div class="v542-chips v546-flags"><span>Ritual: ${s.ritual?'Yes':'No'}</span><span>Concentration: ${s.concentration?'Yes':'No'}</span></div><section class="v546-spell-section"><h3>${s.oracleSummary?'Play summary':'Spell description'}</h3>${s.oracleSummary?'<p>Use the DM-approved wording for exceptions and edge cases.</p>':''}${s.description?`<div class="v542-description">${e(s.description)}</div>`:`<p class="v542-note">Full rules text is missing from this packaged reference. The source bundle must be completed at build time.</p>`}</section><section class="v546-spell-section"><h3>Available to</h3><div class="v542-chips">${s.classes.map(c=>`<span>${e(c)}</span>`).join('')}</div></section><footer class="v546-spell-ref"><span><b>Reference ID</b> <code>${e(s.id)}</code></span><small>Read-only spell reference · No material inventory tracking</small></footer>`:'<p>No spells match these filters.</p>'}
++function rulesText(value){
++ return e(value).replace(/^#{1,6}\s+(.+)$/gm,'<strong>$1</strong>').replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>').replace(/\*([^*\n]+)\*/g,'<em>$1</em>');
++}
++function detail(s){if(s?.manual)return `<h3>${e(s.name)} · ${levelText(s)}</h3><p>Primer reference only. Confirm casting time, components, effects and concentration with the DM. Casting here records the resource cost only.</p>`;return s?`<div class="v546-spell-heading"><div><div class="eyebrow">${e(s.source)} · ${e(s.edition)} RULES</div><h2>${e(s.name)}</h2><p>${levelText(s)} · ${e(s.school)}</p></div><span class="v546-level-mark">${s.level||'C'}</span></div><div class="v542-stat">${[['Casting time',s.castingTime],['Range',s.range],['Duration',s.duration],['Components',s.components?.join(', ')],...(s.materials?[['Materials',s.materials]]:[])].map(([k,v])=>`<div><small>${k}</small><strong>${e(v||'Not listed')}</strong></div>`).join('')}</div><div class="v542-chips v546-flags"><span>Ritual: ${s.ritual?'Yes':'No'}</span><span>Concentration: ${s.concentration?'Yes':'No'}</span></div><section class="v546-spell-section"><h3>${s.oracleSummary?'Play summary':'Spell description'}</h3>${s.oracleSummary?'<p>Use the DM-approved wording for exceptions and edge cases.</p>':''}${s.description?`<div class="v542-description">${rulesText(s.description)}</div>`:`<p class="v542-note">Full rules text is missing from this packaged reference. The source bundle must be completed at build time.</p>`}</section><section class="v546-spell-section"><h3>Available to</h3><div class="v542-chips">${s.classes.map(c=>`<span>${e(c)}</span>`).join('')}</div></section><footer class="v546-spell-ref"><span><b>Reference ID</b> <code>${e(s.id)}</code></span><small>Read-only spell reference · No material inventory tracking</small></footer>`:'<p>No spells match these filters.</p>'}
+ const publicSpells=ed=>ed==='authored'?authoredPublic().sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name)):ed==='tv5e'?(window.LivingCodexCatalogue?.terravaleSpells||[]).filter(s=>s.visibility!=='private').concat(cat().oracleReferences()).sort((a,b)=>a.level-b.level||a.name.localeCompare(b.name)):cat().list(ed);
+@@ -316,2 +319,68 @@
+ // Keep the combat form mounted while browsing the same character.
++let roomSection={};
++function inventoryRows(host,c,items){
++ const profiles=weaponProfiles(c);
++ const signed=n=>n>=0?'+'+n:String(n);
++ for(const equipped of [true,false]){
++   const subset=items.filter(i=>(i.location==='equipped')===equipped);
++   if(!subset.length)continue;
++   const section=document.createElement('section');
++   section.innerHTML='<h4>'+(equipped?'Equipped':'Backpack')+' <small>'+subset.length+'</small></h4>';
++   host.append(section);
++   for(const i of subset){
++     const p=c.dmItemProperties?.[i.id]||{},weapon=profiles.find(w=>w.id===i.id);
++     const card=document.createElement('details'),slot={main:'Main hand',off:'Off hand',chest:'Armour'}[i.slot]||i.slot;
++     const stats=[p.damage_dice&&[p.damage_dice,p.damage_type].filter(Boolean).join(' '),p.ac_bonus&&'AC '+signed(Number(p.ac_bonus)),p.attack_bonus&&'Attack '+signed(Number(p.attack_bonus)),p.max_charges&&(p.charges??p.max_charges)+' / '+p.max_charges+' charges',p.attunement&&(p.attuned?'Attuned':'Requires attunement'),p.rarity,i.rarity,i.weight&&i.weight+' lb'].filter(Boolean);
++     const text=[...new Set([i.description,p.description,p.notes,p.effect].filter(x=>typeof x==='string'&&x.trim()))];
++     card.innerHTML='<summary><strong>'+e(i.name)+'</strong><span>'+e(equipped?slot:i.kind)+' · ×'+e(i.quantity??i.qty??1)+'</span></summary><p>'+[...stats,...text].map(rulesText).join(' · ')+(!stats.length&&!text.length?'No stats recorded.':'')+'</p>';
++     section.append(card);
++     const actions=document.createElement('div');actions.className='ri-buttons';card.append(actions);
++     function button(label,fn){
++       const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;actions.append(b);return b;
++     }
++     function roll(faces,mod,count,label){
++       if(roomCurrentFocus()?.id!==c.id||!roomCanManage(roomCurrentFocus()))return;
++       roomSection.item=i.id;
++       roomRoll(faces,mod,count,c.name+' · '+i.name+' · '+label,true,null,c);
++     }
++     if(weapon&&weapon.count<=12&&Math.abs(weapon.bonus)<=30&&Math.abs(weapon.damageMod)<=30){
++       button('Attack '+signed(weapon.bonus),()=>roll(20,weapon.bonus,1,'Attack'));
++       button('Damage '+weapon.count+'d'+weapon.faces+signed(weapon.damageMod),()=>roll(weapon.faces,weapon.damageMod,weapon.count,'Damage '+weapon.type));
++     }
++     if(p.max_charges>0&&p.resource_tracker!==false){
++       const cost=Math.max(1,Number(p.charge_cost)||1);
++       const b=button('Use '+cost+' charge'+(cost>1?'s':''),()=>{roomSection.item=i.id});
++       Object.assign(b.dataset,{tvItemAction:'use',itemId:i.id,characterId:c.id});
++       b.disabled=(p.attunement&&!p.attuned)||(p.charges??p.max_charges)<cost;
++     }
++     if(window.TerravaleV263Inspector?.open)button('Inspect',()=>window.TerravaleV263Inspector.open(c.id,i.id));
++     if(!i.id)continue;
++     const key='babylon-item-roll:'+JSON.stringify([c.campaign,c.id,i.id]);
++     const editor=document.createElement('div');editor.className='ri-editor';editor.hidden=true;
++     editor.innerHTML='<input aria-label="Action name" maxlength="45" placeholder="Action name"><input aria-label="Dice formula" maxlength="12" placeholder="2d6+3"><button type="button">Save roll</button><button type="button">Remove</button><small>Local shortcut · Roll only. Spend charges separately.</small>';
++     card.append(editor);
++     const [name,dice]=editor.querySelectorAll('input'),[save,remove]=editor.querySelectorAll('button');
++     const parse=s=>/^([1-9]|1[0-2])d(4|6|8|10|12|20|100)([+-](?:[0-9]|[12][0-9]|30))?$/i.exec(String(s).replace(/\s/g,''));
++     let saved;
++     try{saved=JSON.parse(localStorage.getItem(key))}catch{}
++     const quick=button('',()=>{const m=parse(saved.dice);if(m)roll(+m[2],Number(m[3]||0),+m[1],saved.name)});
++     const edit=button('',()=>{editor.hidden=!editor.hidden;if(!editor.hidden)name.focus()});
++     function refresh(){
++       if(!saved?.name||!parse(saved.dice))saved=null;
++       name.value=saved?.name||'';dice.value=saved?.dice||'';
++       remove.hidden=quick.hidden=!saved;
++       quick.textContent=saved?saved.name+' · '+saved.dice:'';
++       edit.textContent=saved?'Edit roll':'+ Quick roll';
++       editor.hidden=true;
++     }
++     save.onclick=()=>{
++       if(!name.value.trim()||!parse(dice.value))return toast('Enter an action name and dice such as 1d20+4 or 2d6. Use 1–12 dice and a modifier up to ±30.');
++       saved={name:name.value.trim(),dice:dice.value.trim()};localStorage.setItem(key,JSON.stringify(saved));refresh();
++     };
++     remove.onclick=()=>{localStorage.removeItem(key);saved=null;refresh()};
++     refresh();
++     card.open=roomSection.id===c.id&&roomSection.item===i.id;
++   }
++ }
++}
+ function roomSheet(strip,seat,row,magic,rules){
+@@ -351,3 +420,3 @@
+      el.append(line);
+-     if(description){const text=document.createElement('p');text.textContent=description;el.append(text)}
++     if(description){const text=document.createElement('p');text.innerHTML=rulesText(description);el.append(text)}
+      section.append(el);
+@@ -356,6 +425,3 @@
+  }
+- for(const equipped of [true,false]){
+-   group(inventory,equipped?'Equipped':'Backpack',items.filter(i=>(i.location==='equipped')===equipped)
+-     .map(i=>[i.name,[(equipped?({main:'Main hand',off:'Off hand',chest:'Armour'}[i.slot]||i.slot):i.kind),'×'+(i.quantity??i.qty??1)].filter(Boolean).join('  ·  '),i.description]));
+- }
++ inventoryRows(inventory,c,items);
+  if(!items.length)inventory.textContent='No items carried.';
+@@ -364,3 +430,4 @@
+    for(const [key,title] of [['normal',c.className+' abilities'],['subclass','Subclass'],['feats','Feats']]){
+-     group(abilities,title,data[key].map(f=>{
++     const setup=/^(?:expertise|bard college|feat(?:\s*\/\s*(?:asi|ability score improvement))?|ability score improvement|spellcasting|spellbook|jack of all trades|arcane tradition|subclass|class path)(?:\s*[—–-]\s*level.*)?$/i;
++     group(abilities,title,data[key].filter(f=>key==='feats'||!setup.test(f.name.trim())).map(f=>{
+        const tpl=document.createElement('template');tpl.innerHTML=f.html||'';
+@@ -369,2 +436,11 @@
+      }));
++   }
++   if(c.classAutomation?.hasJack){
++     const section=document.createElement('section');
++     section.innerHTML='<h4>Passives</h4><label class="ri-jack"><input type="checkbox"> Jack of All Trades</label><p></p>';
++     const toggle=section.querySelector('input');
++     toggle.checked=localStorage.getItem(jackKey(c))!=='off';
++     section.querySelector('p').textContent=toggle.checked?'+'+jackBonus(c)+' to untrained ability checks and eligible initiative rolls.':'Automatic bonus off.';
++     toggle.onchange=()=>{localStorage.setItem(jackKey(c),toggle.checked?'on':'off');renderPage(false)};
++     abilities.append(section);
+    }
+@@ -387,2 +463,3 @@
+      }
++     roomSection={id:c.id,label,item:label==='Inventory'?roomSection.item:null};
+      view.scrollTop=0;
+@@ -395,4 +472,12 @@
+  tab('Abilities & feats',abilities);
++ if(strip.classList.contains('rs-dock')){
++   const dice=document.querySelector('#pageRoot .sr-dice-panel');
++   if(dice){
++     dice.parentElement.classList.add('ri-chat');
++     tab('Dice & checks',dice);
++   }
++ }
+  view.home=()=>home.click();
+- home.click();
++ const previous=roomSection.id===c.id&&[...pages.keys()].find(b=>b.textContent===roomSection.label&&b!==magic);
++ (previous||home).click();
+ }
+@@ -406,3 +491,22 @@
+  const seat=inspected();
+- if(!seat||seat.npc)return;
++ if(!seat)return;
++ if(seat.npc){
++   const body=strip.querySelector('.sr-focus-body'),dice=root.querySelector('.sr-dice-panel');
++   if(!body||!dice||!strip.classList.contains('rs-dock'))return;
++   strip.classList.add('rs-sheet');
++   const tabs=document.createElement('div'),view=document.createElement('div');
++   tabs.className='rs-tabs';view.className='rs-view';
++   dice.parentElement.classList.add('ri-chat');
++   body.before(tabs,view);view.append(body,dice);
++   for(const [page,label] of [[body,'Health & stats'],[dice,'Dice & checks']]){
++     const b=document.createElement('button');tabs.append(b);b.textContent=label;
++     b.onclick=()=>{
++       body.hidden=page!==body;dice.hidden=page!==dice;
++       for(const button of tabs.children)button.setAttribute('aria-pressed',String(button===b));
++       roomSection={id:seat.id,label};
++     };
++   }
++   (roomSection.id===seat.id&&roomSection.label==='Dice & checks'?tabs.lastChild:tabs.firstChild).click();
++   return;
++ }
+  const c=characters.find(row=>row.id===seat.id&&row.campaign_id===db.campaign&&row.status==='approved');
+@@ -591,2 +695,17 @@
+     }
++    if(canEdit&&ready.length){
++      const tray=document.createElement('details');tray.className='ri-cast';
++      tray.innerHTML='<summary>Cast from overview</summary>';
++      for(const spell of ready){
++        const row=document.createElement('div');row.innerHTML='<strong>'+e(spell.name)+'</strong>'+castButtons(x,spell,true,null);
++        const cast=row.querySelectorAll('[data-v542=cast],[data-v542=free],[data-v542=overcast]');
++        if(!cast.length)continue;
++        const controls=document.createElement('div');controls.append(...cast);row.replaceChildren(row.firstChild,controls);
++        for(const b of cast)b.logCast=(result,args)=>{
++          if(db.campaign===c.campaign_id&&getRoom().queue.some(p=>p.id===c.id))recordCast(c,spell,args.cast_level,args.free,result,new Set(),x);
++        };
++        tray.append(row);
++      }
++      shortcuts.append(tray);
++    }
+     if(!ready.length)shortcuts.querySelector('div').textContent='Open Spellbook to learn or prepare spells.';
+@@ -619,3 +738,3 @@
+ else if(a==='invoke'){if(!confirm(b.textContent+'? '+b.dataset.rule+'. Confirm conditions and any change of concentration.')){b.disabled=false;return}rpc='living_codex_invoke';args.choice_key=b.dataset.key;args.confirmed=true}
+-else if(a==='ritual-cast'){rpc='living_codex_ritual';args.spell_id=b.parentElement.querySelector('select').value;if(!confirm('Record the completed ritual and end any previous concentration?')){b.disabled=false;return}}else if(a==='grant-add'||a==='grant-remove'){rpc='living_codex_warlock_grant';args.choice_key=b.dataset.key;args.add=a==='grant-add';if(args.add)args.spell_id=b.parentElement.querySelector('select').value;if(args.add&&args.choice_key==='inscribed'&&!confirm('Confirm the DM permitted this ritual and all transcription time and costs were paid.')){b.disabled=false;return}if(!args.spell_id){b.disabled=false;return}}else if(a==='designate'){if(!confirm(b.textContent+'? '+b.dataset.rule)){b.disabled=false;return}rpc='living_codex_wizard_designate';args.choice_key=b.dataset.key;args.confirmed=true}else if(a==='add'||a==='remove')args.add=a==='add';else if(a==='prepare'||a==='unprepare'){rpc='living_codex_spellbook_prepare';args.add=a==='prepare'}else if(a==='arcanum-choose'||a==='arcanum-cast'){rpc=a==='arcanum-choose'?'living_codex_arcanum_choose':'living_codex_arcanum_cast';args.cast_level=+b.dataset.level;if(a==='arcanum-choose'){args.spell_id=b.parentElement.querySelector('select')?.value;if(!args.spell_id||!confirm('Confirm this Mystic Arcanum selection?')){b.disabled=false;return}}}else if(a==='cast'||a==='free'||a==='overcast'){if(a==='overcast'&&!confirm('Overcast? '+b.dataset.preview+' Backlash is resolved by the DM.')){b.disabled=false;return}args.overcast=a==='overcast';rpc='living_codex_spell_cast';args.cast_level=a==='free'?Number(b.dataset.level||1):+b.dataset.level;args.free=a==='free';args.metamagic_id=metaChoice||null}else if(a==='end')rpc='living_codex_spell_end_concentration';else if(a==='rest'){rpc='living_codex_class_recover';args.trigger='long-rest'}else return;try{const r=await store().rpc(rpc,args);if(r.error)throw Error(r.error.message);if(!r.data?.pending)b.logCast?.(r,args);if(r.data?.expired?.length||a==='focus'||a==='end')await window.TerravaleV2Bridge?.syncCharacters?.();if(a==='cast'||a==='free'||a==='overcast')metaChoice='';notice=r.data?.pending?'Awaiting DM review · '+r.data.summary:a==='oracle'?r.data.oracle.last:a==='focus'?`Concentration ${r.data.focus_result.success?'held':'lost'} · d20 [${r.data.focus_result.rolls.join(', ')}] · ${r.data.focus_result.total} vs DC ${r.data.focus_result.dc}`:a==='invoke'?'Invocation recorded without spending a slot.':a==='ritual-cast'?'Ritual recorded. No spell resource spent.':a==='arcanum-cast'?'Mystic Arcanum cast recorded.':a==='arcanum-choose'?'Mystic Arcanum selected.':a==='overcast'?`Stability ${r.data.spell_overcast_result.total} vs DC ${r.data.spell_overcast_result.dc} · ${r.data.spell_overcast_result.outcome} · +${r.data.spell_overcast_result.gain} strain`:a==='cast'||a==='free'?'Cast recorded. '+(r.data.spell_metamagic?'Metamagic: −'+r.data.spell_metamagic.cost+' Sorcery Points. ':'')+'Resolve its effects at the table.':a==='rest'?'Long rest recorded.':'Spellbook updated.'}catch(err){notice=err.message}await rerender();},true);
++else if(a==='ritual-cast'){rpc='living_codex_ritual';args.spell_id=b.parentElement.querySelector('select').value;if(!confirm('Record the completed ritual and end any previous concentration?')){b.disabled=false;return}}else if(a==='grant-add'||a==='grant-remove'){rpc='living_codex_warlock_grant';args.choice_key=b.dataset.key;args.add=a==='grant-add';if(args.add)args.spell_id=b.parentElement.querySelector('select').value;if(args.add&&args.choice_key==='inscribed'&&!confirm('Confirm the DM permitted this ritual and all transcription time and costs were paid.')){b.disabled=false;return}if(!args.spell_id){b.disabled=false;return}}else if(a==='designate'){if(!confirm(b.textContent+'? '+b.dataset.rule)){b.disabled=false;return}rpc='living_codex_wizard_designate';args.choice_key=b.dataset.key;args.confirmed=true}else if(a==='add'||a==='remove')args.add=a==='add';else if(a==='prepare'||a==='unprepare'){rpc='living_codex_spellbook_prepare';args.add=a==='prepare'}else if(a==='arcanum-choose'||a==='arcanum-cast'){rpc=a==='arcanum-choose'?'living_codex_arcanum_choose':'living_codex_arcanum_cast';args.cast_level=+b.dataset.level;if(a==='arcanum-choose'){args.spell_id=b.parentElement.querySelector('select')?.value;if(!args.spell_id||!confirm('Confirm this Mystic Arcanum selection?')){b.disabled=false;return}}}else if(a==='cast'||a==='free'||a==='overcast'){if(a==='overcast'&&!confirm('Overcast? '+b.dataset.preview+' Backlash is resolved by the DM.')){b.disabled=false;return}args.overcast=a==='overcast';rpc='living_codex_spell_cast';args.cast_level=a==='free'?Number(b.dataset.level||1):+b.dataset.level;args.free=a==='free';args.metamagic_id=metaChoice||null}else if(a==='end')rpc='living_codex_spell_end_concentration';else if(a==='rest'){rpc='living_codex_class_recover';args.trigger='long-rest'}else return;try{const r=await store().rpc(rpc,args);if(r.error)throw Error(r.error.message);if(!r.data?.pending)b.logCast?.(r,args);if(r.data?.expired?.length||a==='focus'||a==='end')await window.TerravaleV2Bridge?.syncCharacters?.();if(a==='cast'||a==='free'||a==='overcast')metaChoice='';notice=r.data?.pending?'Awaiting DM review · '+r.data.summary:a==='oracle'?r.data.oracle.last:a==='focus'?`Concentration ${r.data.focus_result.success?'held':'lost'} · d20 [${r.data.focus_result.rolls.join(', ')}] · ${r.data.focus_result.total} vs DC ${r.data.focus_result.dc}`:a==='invoke'?'Invocation recorded without spending a slot.':a==='ritual-cast'?'Ritual recorded. No spell resource spent.':a==='arcanum-cast'?'Mystic Arcanum cast recorded.':a==='arcanum-choose'?'Mystic Arcanum selected.':a==='overcast'?`Stability ${r.data.spell_overcast_result.total} vs DC ${r.data.spell_overcast_result.dc} · ${r.data.spell_overcast_result.outcome} · +${r.data.spell_overcast_result.gain} strain`:a==='cast'||a==='free'?'Cast recorded. '+(r.data.spell_metamagic?'Metamagic: −'+r.data.spell_metamagic.cost+' Sorcery Points. ':'')+'Resolve its effects at the table.':a==='rest'?'Long rest recorded.':'Spellbook updated.'}catch(err){notice=err.message}if(b.closest('.ri-cast'))toast(notice);await rerender();},true);
+ document.addEventListener('input',async ev=>{if(ev.target.id==='v542-search'){filter.q=ev.target.value;refreshList()}else if(ev.target.id==='v542-sheet-search'){sheetQuery=ev.target.value;const c=(await store().from('characters').select('*')).data?.find(x=>x.id===activeCharacter);if(c){const campaign=await store().get('campaigns',c.campaign_id);const host=document.getElementById('v542-sheet-options');if(host)host.innerHTML=options(eng().context(c,campaign,c.character_state||{}))}}});
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -61,2 +61,27 @@
+ }
++function jackKey(c){return 'babylon-jack:'+c.campaign+':'+c.id}
++function jackBonus(c,proficient=false){
++ if(!c?.classAutomation?.hasJack||proficient||localStorage.getItem(jackKey(c))==='off')return 0;
++ return Math.floor((2+Math.floor((Number(c.level)-1)/4))/2);
++}
++function checkTotal(c,a){return Math.floor((Number(c[a])-10)/2)+jackBonus(c)}
++function tableSkill(c,name){
++ const attr=SHEET_V220_SKILLS[name],base=sheetV221SkillValue(c,name,attr);
++ const trained=base.trained||[...(c.skills||[]),...(c.classAutomation?.skill_proficiencies||[])].some(s=>String(s).toLowerCase()===name.toLowerCase());
++ const raw=c.rulesV217?.skillMods?.[name],recorded=raw!=null&&Number.isFinite(Number(raw));
++ const ability=Math.floor((Number(c[attr])-10)/2);
++ const bonus=jackBonus(c,trained||base.value-ability>=sheetV220Prof(c));
++ return {trained,bonus,value:base.value+bonus+(trained&&!base.trained&&!recorded?sheetV220Prof(c):0)};
++}
++function tableSkills(c){
++ return '<div class="ri-skills">'+Object.keys(SHEET_V220_SKILLS).map(name=>{
++   const {value,trained,bonus}=tableSkill(c,name);
++   return '<button type="button" data-action="rollTableSkill" data-skill="'+safe(name)+'" title="'+(trained?'Trained':bonus?'Jack of All Trades +'+bonus:'Untrained')+'">'+safe(name)+'<b>'+(value>=0?'+':'')+value+'</b></button>';
++ }).join('')+'</div>';
++}
++function initiativeTotal(c){
++ const dex=Math.floor(((Number(c.dex)||10)-10)/2),base=Number(c.initiative??dex),extra=Number(c.classAutomation?.initiative_bonus||0);
++ const pb=2+Math.floor((Number(c.level)-1)/4);
++ return base+extra+jackBonus(c,c.initiativeProficient||base-dex===pb||extra===pb);
++}
+ function orderInitiative(r,roll){
+@@ -66,3 +91,3 @@
+      if(!c)continue;
+-     const bonus=Number(c.initiative??Math.floor(((Number(c.dex)||10)-10)/2))+Number(c.classAutomation?.initiative_bonus||0);
++     const bonus=initiativeTotal(c);
+      p.init=1+Math.floor(Math.random()*20)+bonus;
+@@ -184,3 +209,3 @@
+ function roomEvent(type,text,who='Table',cast=null){const r=getRoom();r.events.push({id:key('event'),type,text,who,round:r.round,...(cast?{cast}:{})});r.events=r.events.slice(-60);persist()}
+-function roomRoll(faces=20,mod=0,count=1,label='Dice roll',share=true,attack=null){
++function roomRoll(faces=20,mod=0,count=1,label='Dice roll',share=true,attack=null,source=null){
+  const n=Math.max(2,Math.min(100,Number(faces)||20)),m=Math.max(-30,Math.min(30,Number(mod)||0)),q=Math.max(1,Math.min(12,Number(count)||1));
+@@ -188,3 +213,3 @@
+  const expr=`${q}d${n}${m>=0?' + '+m:' − '+Math.abs(m)}`;
+- const seat=tableDesktop()&&location.hash.startsWith('#/party')&&window.BabylonTable.actor();
++ const seat=source||(tableDesktop()&&location.hash.startsWith('#/party')&&window.BabylonTable.actor());
+  if(seat&&!label.startsWith(seat.name+' · '))label=seat.name+' · '+label;
+@@ -531,3 +556,3 @@
+  ${r.lastDice?`<div class="sr-last-roll"><span>LAST ROLL · ${safe(r.lastDice.label||'Dice roll')}</span><div><strong>${r.lastDice.total}</strong><small>${safe(r.lastDice.expr)} · ${safe(r.lastDice.raw)}</small></div></div>`:`<div class="sr-last-roll idle"><span>YOUR NEXT ROLL</span><strong>—</strong><small>Fate is waiting for you.</small></div>`}
+- <div class="sr-quick-checks"><button type="button" data-action="toggleQuickChecks" class="sr-text-button" aria-expanded="${roomQuickOpen}">Character quick checks ${icon('chevron')}</button>${roomQuickOpen&&tableDesktop()&&!rollChar?(seat?.npc?`<div class="sr-quick-inner"><label>Creature check modifier <input id="bt-mod" type="number" min="-30" max="30" value="0"></label><button class="btn ghost" data-action="creatureCheck">Roll d20</button></div>`:'<p>No character selected.</p>'):roomQuickOpen?`<div class="sr-quick-inner"><label class="v2-field">Roll as <select id="quickCharacter">${(tableDesktop()?chars.filter(c=>c.id===rollChar?.id):chars.filter(c=>db.role==='dm'||c.owner==='You')).map(c=>`<option value="${safe(c.id)}" ${rollChar?.id===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select></label><div class="sr-ability-grid">${[['STR','str'],['DEX','dex'],['CON','con'],['INT','int'],['WIS','wis'],['CHA','cha']].map(([name,attr])=>`<button type="button" data-action="quickCheck" data-ability="${attr}" aria-label="Roll ${name} ability check"><strong>${name}</strong><small>d20</small></button>`).join('')}</div><small>Ability-score modifiers only. Proficiency and class-specific bonuses are not simulated.</small></div>`:''}</div>
++ <div class="sr-quick-checks"><button type="button" data-action="toggleQuickChecks" class="sr-text-button" aria-expanded="${roomQuickOpen}">Character quick checks ${icon('chevron')}</button>${roomQuickOpen&&tableDesktop()&&!rollChar?(seat?.npc?`<div class="sr-quick-inner"><label>Creature check modifier <input id="bt-mod" type="number" min="-30" max="30" value="0"></label><button class="btn ghost" data-action="creatureCheck">Roll d20</button></div>`:'<p>No character selected.</p>'):roomQuickOpen?`<div class="sr-quick-inner"><label class="v2-field">Roll as <select id="quickCharacter">${(tableDesktop()?chars.filter(c=>c.id===rollChar?.id):chars.filter(c=>db.role==='dm'||c.owner==='You')).map(c=>`<option value="${safe(c.id)}" ${rollChar?.id===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select></label><div class="sr-ability-grid">${[['STR','str'],['DEX','dex'],['CON','con'],['INT','int'],['WIS','wis'],['CHA','cha']].map(([name,attr])=>`<button type="button" data-action="quickCheck" data-ability="${attr}" aria-label="Roll ${name} ability check"><strong>${name}</strong><small>d20 ${rollChar?(checkTotal(rollChar,attr)>=0?'+':'')+checkTotal(rollChar,attr):''}</small></button>`).join('')}</div><small>${rollChar&&jackBonus(rollChar)?'Includes Jack of All Trades +'+jackBonus(rollChar)+'.':'Untrained ability checks.'}</small>${tableDesktop()&&rollChar?tableSkills(rollChar):''}</div>`:''}</div>
+  <details class="sr-attack"><summary>Attack against AC / damage <span>+</span></summary><form id="attackForm" class="sr-attack-form">${gearAttackField(r)}<label class="v2-field">TARGET (OPTIONAL)<select name="target" id="attackTarget"><option value="">Manual target AC below</option>${r.queue.filter(p=>!(p.npc&&p.hiddenAC&&db.role!=='dm')).map(p=>`<option value="${safe(p.id)}">${safe(p.name)} · AC ${roomHP(p).ac}</option>`).join('')}</select></label><label class="v2-field">Attack roll<select name="rollMode"><option value="normal">Normal</option><option value="conditions">Use active combatant and target conditions</option><option value="advantage">Advantage</option><option value="disadvantage">Disadvantage</option></select></label>
+@@ -657,3 +682,9 @@
+  case 'creatureCheck':if(db.role==='dm'&&getRoom().queue[0]?.npc)roomRoll(20,Number($('bt-mod').value),1,'Creature check',true);break;
+- case 'quickCheck':{const selected=$('quickCharacter')?.value;let c=db.characters.find(ch=>ch.id===selected),a=el.dataset.ability;if(!c||!(a in c)||!(db.role==='dm'||c.owner==='You'))return;const mod=Math.floor((Number(c[a])-10)/2);roomRoll(20,mod,1,c.name+' · '+a.toUpperCase()+' check',true);roomQuickOpen=true;break}
++ case 'rollTableSkill':{
++  const c=roomCharacter(window.BabylonTable.actor()),skill=el.dataset.skill;
++  if(!c||!Object.hasOwn(SHEET_V220_SKILLS,skill)||!(db.role==='dm'||c.owner==='You'))return;
++  const {value,bonus}=tableSkill(c,skill);
++  roomRoll(20,value,1,c.name+' · '+skill+(bonus?' · Jack +'+bonus:''),true);break
++ }
++ case 'quickCheck':{const selected=$('quickCharacter')?.value;let c=db.characters.find(ch=>ch.id===selected),a=el.dataset.ability;if(!c||!(a in c)||!(db.role==='dm'||c.owner==='You'))return;const mod=checkTotal(c,a);roomRoll(20,mod,1,c.name+' · '+a.toUpperCase()+' check'+(jackBonus(c)?' · Jack +'+jackBonus(c):''),true);roomQuickOpen=true;break}
+  case 'toggleAds':{if(db.role!=='dm')return;db.adsEnabled=!db.adsEnabled;persist();renderPage(false);toast('Offline test ads '+(db.adsEnabled?'enabled':'disabled'));break}
+--- a/js/legacy/034-v246-real-characters.js
++++ b/js/legacy/034-v246-real-characters.js
+@@ -55,3 +55,3 @@
+      speed:(Number(c.speed)||30)+Number(automation.speed_bonus||0),
+-     classAutomation:automation,
++     classAutomation:{...automation,hasJack:!!rules&&!!window.LivingCodexClassProgression?.unlockedFeatures?.(rules,Number(row.approved_build?.level||c.level||1)).some(f=>/^Jack of All Trades$/i.test(f.name?.trim()))},
+      classResources:row.character_state?.class_resources||[],
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -900 +900,31 @@
+ }
++
++@media(min-width:1024px){
++ #pageRoot.page-session .sr-workspace .sr-lower.ri-chat{grid-template-rows:minmax(0,1fr);height:100%}
++ #pageRoot.page-session .rs-view>.sr-dice-panel:not([hidden]){display:flex;flex-direction:column;gap:10px;margin:0;border:0;max-height:none;height:auto;padding:14px;overflow:visible}
++ #pageRoot.page-session .rs-view .sr-dice-area{overflow:visible;max-height:none}
++ #pageRoot .rs-view .ri-buttons,#pageRoot .rs-view .ri-editor:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}
++ #pageRoot .ri-buttons button,#pageRoot .ri-editor button,#pageRoot .ri-editor input{border:1px solid var(--edge);background:var(--bg);color:var(--ink);border-radius:7px;font:600 12px var(--by-font);padding:8px;max-width:100%;overflow-wrap:anywhere}
++ #pageRoot .ri-editor input{width:120px;flex:1 1 100px;min-width:0}
++ #pageRoot .ri-buttons button,#pageRoot .ri-editor button,#pageRoot .ri-cast summary{color:var(--accent);cursor:pointer}
++ #pageRoot .ri-buttons button:hover,#pageRoot .ri-editor button:hover{background:var(--by-tint)}
++ #pageRoot .ri-editor small{color:var(--soft);width:100%}
++ #pageRoot .ri-jack{display:flex;gap:8px;align-items:center;font-weight:bold;padding:10px 0}
++ #pageRoot .ri-jack input{width:16px;height:16px;accent-color:var(--accent)}
++ #pageRoot .rs-list .ri-jack+p{padding-left:24px;color:var(--soft)}
++ #pageRoot .bt-arrange [data-order=dock]{width:100%;padding:10px}
++ #pageRoot .ri-cast{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
++ #pageRoot .ri-cast summary{font-weight:bold}
++ #pageRoot .bk-shortcuts .ri-cast>div{display:block;padding-top:8px}
++ #pageRoot .ri-cast button,#pageRoot .rs-view .bt-book [data-room-cast]:enabled,#pageRoot .sheet20 .bk .bk-actions button[data-v542=cast]:enabled{color:white;background:var(--primary,#9e2033);border-color:var(--accent)}
++ #pageRoot .rs-view .bt-library article>.v542-pills:first-child,#pageRoot .bk .bk-read>.bk-actions{position:sticky;top:0;z-index:2;background:var(--surface);padding-block:7px}
++ #pageRoot .rs-view .bt-library article>.v542-pills:first-child{top:-14px}
++ #pageRoot .bk .bk-read>.bk-actions{top:-18px}
++ #pageRoot .v542-description strong{color:var(--accent)}
++}
++@media(min-width:1024px){
++ #pageRoot .ri-skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-top:10px}
++ #pageRoot .ri-skills button{display:flex;justify-content:space-between;gap:4px;padding:9px;background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:7px;cursor:pointer;font-size:12px}
++ #pageRoot .ri-skills button:hover{background:var(--by-tint)}
++ #pageRoot .ri-skills b{color:var(--accent)}
++}

@@ -75,6 +75,9 @@ subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],
 patch=root/'site-overrides/babylon/5.77.23.patch'
 assert hashlib.sha256(patch.read_bytes()).hexdigest()=='56aa53a7714286d05a2a3c1841656b80d731ad5745a6bb7a277e6dd745da49e4'
 subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
+patch=root/'site-overrides/babylon/5.77.24.patch'
+assert hashlib.sha256(patch.read_bytes()).hexdigest()=='c27d63c819b7998349b9cffe0973413a2e2d1ab2bc9b28ec184c85def5fc3524'
+subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
 files=[p for p in dest.rglob('*') if p.is_file()]
 assert len(files)==161
 for path in files:
@@ -113,7 +116,7 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
 html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
-assert html.count('id="tv-preview"')==1 and 'V5.77.23' in html
+assert html.count('id="tv-preview"')==1 and 'V5.77.24' in html
 # Keep data independent of interface changes, with stable cache keys.
 def bundle(paths,kind):
     chunks=[(dest/p).read_bytes() for p in paths]
@@ -155,4 +158,4 @@ scripts_on_page=''.join((dest/name).read_text() for name in re.findall(r'src="\.
 for marker in ('LivingCodexSpellUI?.mountRoom','dataset.roomCast','bt-arrange','bt-effects'):
     assert marker in scripts_on_page, 'Missing Session Room control: '+marker
 entry.write_text(html)
-print('Babylon V5.77.23 · local-only preview assembled')
+print('Babylon V5.77.24 · local-only preview assembled')

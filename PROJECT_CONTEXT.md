@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root now offers both workspaces. Preserve V2 hash links and authentication callbacks. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.23 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.24 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -102,3 +102,7 @@ Desktop Session Room adds character tabs for health and stats, spells, inventory
 ## Babylon V5.77.23
 
 Desktop character health controls preview damage absorption, capped healing and temporary HP replacement. Presets and the stepper only set the amount. The three actions use the existing combat transaction and permissions.
+
+## Babylon V5.77.24
+
+Desktop Session Room defaults to full-height chat with dice inside the sheet. Layout keeps previous preferences and includes the integrated option. Overview has direct spell casting. Inventory shows recorded properties and supports local named dice shortcuts. Jack of All Trades is automatic for eligible untrained checks and rolled initiative, with a local per-character toggle. Manual initiative scores stay unchanged.
