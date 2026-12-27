@@ -81,6 +81,9 @@ subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],
 patch=root/'site-overrides/babylon/5.77.25.patch'
 assert hashlib.sha256(patch.read_bytes()).hexdigest()=='4a1eda9b67a32a94fc7a838289c817fe0bf499971137b6f5e1b5a057ef0f0472'
 subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
+patch=root/'site-overrides/babylon/5.77.26.patch'
+assert hashlib.sha256(patch.read_bytes()).hexdigest()=='f31ecbca09b47f0bf9f7db49bf15e63203fe83ef183d58188cc66129898d8b90'
+subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
 files=[p for p in dest.rglob('*') if p.is_file()]
 assert len(files)==161
 for path in files:
@@ -118,8 +121,8 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 #tv-preview a{color:#ffda98;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
-html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
-assert html.count('id="tv-preview"')==1 and 'V5.77.25' in html
+html=html.replace('<body>','''<body><div id="tv-preview"><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
+assert html.count('id="tv-preview"')==1 and 'V5.77.26' in html
 # Keep data independent of interface changes, with stable cache keys.
 def bundle(paths,kind):
     chunks=[(dest/p).read_bytes() for p in paths]
@@ -161,4 +164,4 @@ scripts_on_page=''.join((dest/name).read_text() for name in re.findall(r'src="\.
 for marker in ('LivingCodexSpellUI?.mountRoom','dataset.roomCast','rs-config','rs-charges','rs-levels','bt-effects'):
     assert marker in scripts_on_page, 'Missing Session Room control: '+marker
 entry.write_text(html)
-print('Babylon V5.77.25 · local-only preview assembled')
+print('Babylon V5.77.26 · local-only preview assembled')

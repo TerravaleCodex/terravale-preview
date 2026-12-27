@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#100f15">
+<meta name="referrer" content="no-referrer">
+<title>Living Codex · Out of service</title>
+<meta name="robots" content="noindex">
+<script>
+if (/(?:^|[?&#])(?:code|error|access_token|refresh_token|token_hash)=/i.test(location.search+location.hash)) location.replace('/terravale-preview/veiled-codex/archive.html'+location.search+location.hash);
+</script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;color:#faf4e7;background:radial-gradient(ellipse at 16% 52%,#34213d73,transparent 57%),radial-gradient(ellipse at 90% 55%,#41271b68,transparent 56%),#0e0d12;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1060px,91vw);padding:clamp(32px,6vh,80px) 0;text-align:center}
+.crest{display:flex;align-items:center;gap:18px;justify-content:center;color:#d8b67d}
+.crest:before,.crest:after{content:"";width:105px;height:1px;background:linear-gradient(90deg,transparent,#c1975d)}
+.crest:after{transform:rotate(180deg)}
+h1,h2,p{margin:0}h1{font:400 clamp(41px,6.3vw,79px)/1.18 Georgia,serif;letter-spacing:.14em;padding-left:.14em;margin:9px 0 10px}
+header p{color:#cabfc0;font-size:17px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:left;margin-top:clamp(28px,5vh,60px)}
+a{--tone:#d8bcff;--bg:#201b29;--edge:#594666;display:flex;flex-direction:column;color:inherit;text-decoration:none;overflow:hidden;position:relative;background:var(--bg);border:1px solid var(--edge);border-radius:22px;transition:transform .2s,border-color .2s;box-shadow:0 20px 50px #0003}
+a+a{--tone:#ffcf89;--bg:#251d1c;--edge:#674b38}
+a:hover,a:focus-visible{border-color:var(--tone);transform:translateY(-4px)}a:focus-visible{outline:3px solid var(--tone);outline-offset:5px}
+img{display:block;width:100%;height:clamp(185px,26vh,290px);object-fit:cover;object-position:50% 48%;mask-image:linear-gradient(black 54%,transparent)}
+a:first-child img{filter:hue-rotate(20deg) saturate(.82)}
+.copy{padding:0 clamp(22px,2.6vw,35px) 28px;margin-top:-28px;position:relative;display:flex;flex:1;flex-direction:column;align-items:start}
+b{font-size:11px;letter-spacing:.15em;color:var(--tone);text-transform:uppercase;display:flex;align-items:center;gap:9px}
+b:before{content:"";width:7px;height:7px;transform:rotate(45deg);background:currentColor}
+h2{font:400 clamp(33px,3.7vw,48px)/1.16 Georgia,serif;margin:10px 0}
+.copy p{color:#dfd6d5;margin-bottom:25px;max-width:39ch}
+.action{display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 0 0;border-top:1px solid var(--edge);font-weight:600;color:var(--tone);margin-top:auto}
+.action svg{width:23px;height:23px}
+@media(max-width:700px){main{max-width:490px;padding:22px 0}nav{grid-template-columns:1fr;gap:15px;margin-top:20px}img{height:118px}h1{font-size:clamp(27px,8vw,40px)}header p{font-size:15px}.copy{padding:0 20px 17px;margin-top:-20px}.copy p{font-size:14px;margin-bottom:13px}h2{font-size:30px;margin:5px 0}.action{padding-top:10px;font-size:14px}.crest svg{height:28px}}
+@media(prefers-reduced-motion:reduce){a{transition:none}a:hover,a:focus-visible{transform:none}}
+
+main{max-width:520px}nav{display:block;margin-top:25px}h1{font-size:clamp(32px,6vw,50px);letter-spacing:.015em}nav a{--tone:#ffcf89;--bg:#251d1c;--edge:#674b38}img{height:195px}
+</style></head><body><main><header><h1>Living Codex</h1><p>Out of service while we move to Babylon</p></header><nav><a href="/terravale-preview/babylon/">
+<img src="/terravale-preview/babylon/art/campaign.webp" alt="">
+<div class="copy"><b>New home</b><h2>Babylon</h2><p>Saves stay in this browser. Your Living Codex characters and campaigns have not moved yet.</p>
+<span class="action">Open Babylon <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12h19m-8-8 8 8-8 8"/></svg></span></div></a>
+</nav></main></body></html>

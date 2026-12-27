@@ -6,11 +6,12 @@ const launch=fs.readFileSync('site-overrides/launch-home.html','utf8');
 const workflow=fs.readFileSync('.github/workflows/deploy.yml','utf8');
 const oauth=fs.readFileSync('site-overrides/v2-discord-auth.mjs','utf8');
 const V2='/terravale-preview/veiled-codex/';
-assert.match(launch,/<title>Terravale — Choose your workspace<\/title>/);
-assert.ok(launch.includes('href="'+V2+'"'),'Manual Enter button resolves to existing app');
+assert.ok(launch.includes('<title>Babylon · Terravale</title>'));
+const notice=fs.readFileSync('site-overrides/codex-maintenance.html','utf8');
+assert.ok(notice.includes('Out of service')&&notice.includes('href="/terravale-preview/babylon/"'));
 const fallback=fs.readFileSync('site-overrides/legacy-entry.html','utf8');
 assert.ok(fallback.includes('<noscript><meta http-equiv="refresh"'),'Legacy routes still forward');
-assert.ok(!launch.includes('http-equiv="refresh"'),'No-JavaScript visitors keep the chooser');
+assert.ok(!launch.includes('http-equiv="refresh"'),'No-JavaScript visitors keep a link');
 assert.ok(launch.includes('href="/terravale-preview/babylon/"'));
 assert.ok(launch.includes('Saves stay in this browser'));
 assert.ok(!launch.includes('WE ARE EXPERIENCING'));
@@ -36,7 +37,7 @@ for(const [query,hash] of [
  const locations=[];
  const loc={search:query,hash,replace(url){locations.push(url)}};
  vm.runInNewContext(script[1],{location:loc,window:{location:loc}});
- assert.deepEqual(locations,page===launch&&!query&&!hash?[]:[V2+query+(hash||'#/')],'OAuth and explicit SPA routes must be preserved; fresh visits open the chooser');
+ assert.deepEqual(locations,page===launch&&!/code=|error=/.test(query)?['/terravale-preview/babylon/'+hash]:[V2+query+(hash||'#/')],'OAuth and explicit SPA routes must be preserved; fresh visits open Babylon');
 }
 }
 assert.ok(!workflow.includes('Verify live technical difficulties page'));
@@ -51,4 +52,4 @@ if(fs.existsSync('published/index.html')){
  const root=fs.readFileSync('published/index.html','utf8');
  assert.equal(root,launch,'Launched root page should match reviewed source');
 }
-console.log('PASS: chooser, legacy redirect, OAuth and V2 links');
+console.log('PASS: Babylon, legacy redirect, OAuth and V2 links');

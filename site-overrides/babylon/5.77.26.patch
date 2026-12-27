@@ -1,0 +1,246 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.25</title>
++<title>Babylon · Living Codex V5.77.26</title>
+ <!--
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -268,3 +268,7 @@
+   * any original sheet panels or existing resource widgets. */
+- async function mount(path){
++ async function preparePlay(){
++   const [[characters,copies],campaigns]=await Promise.all([readCurrent(),store().from('campaigns').select('*')]);
++   return {characters,copies,campaigns:campaigns.data||[]};
++ }
++ async function mount(path,prepared){
+    activeRoute=path;
+@@ -274,3 +278,3 @@
+    try{
+-     const [characters,copies]=await readCurrent();
++     const {characters,copies,campaigns}=prepared||await preparePlay();
+      if(token!==renderIndex || activeRoute!==path)return;
+@@ -288,3 +292,2 @@
+      if(!host)return;
+-     const campaigns=(await store().from('campaigns').select('*')).data||[];
+      if(token!==renderIndex||activeRoute!==path)return;
+@@ -449,3 +452,3 @@
+  },true);
+- window.LivingCodexNativeAutomation=Object.freeze({mount,card,pinned,describePassive});
++ window.LivingCodexNativeAutomation=Object.freeze({preparePlay,mount,card,pinned,describePassive});
+ })();
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -553,3 +553,3 @@
+     const q=getRoom().queue;
+-    if(db.role==='dm')return q[0];
++    if(db.role==='dm')return roomCurrentFocus();
+     const own=seats(),id=localStorage.getItem(seatKey());
+@@ -580,3 +580,3 @@
+     }
+-    if(db.role==='dm'&&focus&&focus.id!==actor?.id){
++    if(db.role==='dm'&&focus&&focus.id!==getRoom().queue[0]?.id){
+       const follow=document.createElement('button');follow.className='btn ghost small';follow.textContent='Follow turn';
+@@ -904,3 +904,20 @@
+     window.BabylonBooks.scope(document.getElementById('pageRoot'),p);
+-    oldRender(scroll);
++    const oldRoot=document.getElementById('pageRoot');
++    const same=oldRoot.dataset.stableRoute===p;
++    oldRoot.dataset.stableRoute=p;
++    const room=p==='/party', key=room?roomCurrentFocus()?.id:p;
++    const keep=same&&oldRoot.dataset.stableSeat===String(key);
++    oldRoot.dataset.stableSeat=String(key);
++    const offsets=keep?['.rs-view','.sr-focus-body','.sr-order','.sr-combatants','.sheet20-content','.bt-book article','.rs-list'].map(q=>[q,oldRoot.querySelector(q)?.scrollTop||0]):[];
++    const y=window.scrollY,opened=keep?[...oldRoot.querySelectorAll('.rs-view details[open]')].map(d=>d.querySelector('summary')?.textContent):[];
++    const amount=keep&&oldRoot.querySelector('#combatAmount input[name=amount]')?.value;
++    const ticket=oldRoot.renderTicket=(oldRoot.renderTicket||0)+1;
++    // Keep the complete sheet visible during IndexedDB reads. Commit the
++    // prepared data only if this is still the latest render for this route.
++    if(keep&&widePlay()&&(room||p.startsWith('/characters/'))&&window.LivingCodexNativeAutomation?.preparePlay)
++      return window.LivingCodexNativeAutomation.preparePlay().then(paint,()=>paint());
++    return paint();
++    function paint(prepared){
++    if(ticket!==oldRoot.renderTicket||route()!==p)return;
++    oldRender(scroll&&!keep);
+     document.getElementById('pageRoot')?.classList.remove('v525-boot-pending');
+@@ -933,7 +950,14 @@
+       const finish=widePlay()&&p!=='/party'&&prepareSheet(nativeRoot,decodeURIComponent(p.split('/')[2]));
+-      setTimeout(async()=>{
+-        if(route()!==p)return;
+-        try{await window.LivingCodexNativeAutomation?.mount(p)}
+-        finally{if(finish)requestAnimationFrame(finish)}
+-      },0);
++      const restore=()=>{
++        if(ticket!==nativeRoot.renderTicket||route()!==p)return;
++        if(finish)finish();
++        if(!keep)return;
++        for(const d of nativeRoot.querySelectorAll('.rs-view details'))
++          if(opened.includes(d.querySelector('summary')?.textContent))d.open=true;
++        const input=nativeRoot.querySelector('#combatAmount input[name=amount]');
++        if(input&&amount!==undefined&&amount!==false){input.value=amount;input.dispatchEvent(new Event('input'))}
++        for(const [q,n] of offsets){const node=nativeRoot.querySelector(q);if(node&&n)node.scrollTop=n}
++        if(window.scrollY!==y)window.scrollTo({top:y,behavior:'instant'});
++      };
++      Promise.resolve(window.LivingCodexNativeAutomation?.mount(p,prepared)).finally(restore);
+     }
+@@ -943,2 +967,3 @@
+     window.LivingCodexOfflineUI?.mount();
++    }
+   };
+@@ -961,8 +986,4 @@
+   });
+-  window.addEventListener('terravale-characters-synced', () => {
+-    nav();
+-    const p=typeof route==='function'?route():'';
+-    if(p==='/party'||/^\/characters\/[^/]+/.test(p))
+-      window.LivingCodexNativeAutomation?.mount(p);
+-  });
++  // syncCharacters already calls renderPage before dispatching this event.
++  window.addEventListener('terravale-characters-synced',()=>nav());
+   document.addEventListener('click',e=>{
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -430,6 +430,2 @@
+  if(actions&&toolbar)actions.after(toolbar);
+- const skills=Array.isArray(c.skills)?c.skills.filter(v=>typeof v==='string'):[];
+- const trained=document.createElement('section');trained.className='rs-trained';
+- trained.innerHTML='<h4>Skill proficiencies</h4>'+skills.map(v=>'<span>'+e(v)+'</span>').join('');
+- if(skills.length)body.querySelector('.bt-scores')?.after(trained);
+  const inventory=document.createElement('section'),abilities=document.createElement('section');
+@@ -503,6 +499,27 @@
+    if(checks){
+-     checks.querySelector('[data-action=toggleQuickChecks]')?.remove();
+-     const who=dice.querySelector('.bt-roller')?.textContent;
+-     const label=document.createElement('h4');label.textContent=who||'Ability checks';checks.prepend(label);
+-     tab('Checks',checks);
++     const stats=body.querySelector('.bt-scores'),select=checks.querySelector('#quickCharacter');
++     if(select){select.hidden=true;body.append(select)}
++     if(stats){
++       const boxes=[...stats.children];
++       stats.classList.add('rs-stats');
++       for(const [i,roll] of [...checks.querySelectorAll('[data-ability]')].entries()){
++         const attr=roll.dataset.ability,box=boxes[i],card=document.createElement('details');
++         const summary=document.createElement('summary');
++         summary.innerHTML=box.innerHTML;card.append(summary);
++         const list=document.createElement('div');list.className='ri-skills';
++         const signed=v=>(v>=0?'+':'')+v;
++         roll.innerHTML='Check <b>'+signed(checkTotal(c,attr))+'</b>';
++         if(jackBonus(c))roll.title='Includes Jack of All Trades +'+jackBonus(c);
++         const save=document.createElement('button');save.type='button';
++         const mod=sheetV221Saving(c,attr).value;
++         save.innerHTML='Save <b>'+signed(mod)+'</b>';
++         save.onclick=()=>roomRoll(20,mod,1,c.name+' · '+attr.toUpperCase()+' save',true,null,c);
++         list.append(roll,save);
++         for(const skill of checks.querySelectorAll('[data-skill]'))
++           if(SHEET_V220_SKILLS[skill.dataset.skill]===attr)list.append(skill);
++         card.append(list);box.replaceWith(card);
++       }
++       const caption=document.createElement('h4');caption.textContent='Ability checks & saves';stats.before(caption);
++       checks.remove();
++     }
+    }
+@@ -514,19 +531,44 @@
+  const configure=document.createElement('button');configure.type='button';configure.className='rs-config';configure.textContent='Tabs';configure.title='Choose visible tabs';
+- const options=document.createElement('div');options.className='rs-options';options.hidden=true;
+- tabs.after(options);tabs.append(configure);
+- configure.onclick=()=>{options.hidden=!options.hidden;configure.setAttribute('aria-expanded',String(!options.hidden))};
+- for(const button of pages.keys()){
+-   if(button===home)continue;
+-   const text=button.textContent;
+-   button.hidden=hidden.includes(text);
+-   const label=document.createElement('label'),input=document.createElement('input');
+-   input.type='checkbox';input.checked=!button.hidden;
+-   input.onchange=()=>{
+-     if(!input.checked&&button.getAttribute('aria-pressed')==='true')home.click();
+-     button.hidden=!input.checked;
+-     hidden=[...pages.keys()].filter(b=>b.hidden).map(b=>b.textContent);
+-     localStorage.setItem(key,JSON.stringify(hidden));
++ const defaults=[...pages.keys()];
++ let order=[];
++ try{const saved=JSON.parse(localStorage.getItem(key+':order'));if(Array.isArray(saved))order=saved}catch{}
++ function arrange(){
++   const rank=b=>{const i=order.indexOf(b.textContent);return i<0?order.length+defaults.indexOf(b):i};
++   for(const b of [...defaults].sort((a,b)=>rank(a)-rank(b))){
++     b.hidden=b!==home&&hidden.includes(b.textContent);tabs.append(b);
++   }
++   tabs.append(configure);
++   if(defaults.some(b=>b.hidden&&b.getAttribute('aria-pressed')==='true'))home.click();
++ }
++ arrange();
++ configure.setAttribute('aria-haspopup','dialog');
++ configure.onclick=()=>{
++   const dlg=document.createElement('dialog');dlg.className='rs-wizard';dlg.setAttribute('aria-labelledby','rs-title');
++   dlg.innerHTML='<small>SESSION ROOM</small><h2 id="rs-title">Customise tabs</h2><p>Choose and order the tabs for '+e(c.name)+'. Health & stats stays available.</p><div class="rs-options"></div><footer><button>Reset</button><button>Cancel</button><button class="btn primary">Save tabs</button></footer>';
++   const list=dlg.querySelector('.rs-options');
++   let draft=[...tabs.children].filter(b=>pages.has(b)).map(b=>({b,on:!b.hidden}));
++   function draw(){
++     list.replaceChildren();
++     draft.forEach((row,i)=>{
++       const line=document.createElement('div'),label=document.createElement('label'),input=document.createElement('input');
++       input.type='checkbox';input.checked=row.on;input.disabled=row.b===home;input.onchange=()=>row.on=input.checked;
++       label.append(input,row.b.textContent);line.append(label);
++       for(const delta of [-1,1]){
++         const btn=document.createElement('button');btn.textContent=delta<0?'↑':'↓';
++         btn.setAttribute('aria-label','Move '+row.b.textContent+(delta<0?' up':' down'));btn.disabled=!draft[i+delta];
++         btn.onclick=()=>{draft.splice(i,1);draft.splice(i+delta,0,row);draw();list.children[i+delta].querySelector('input:not(:disabled),button:not(:disabled)')?.focus()};
++         line.append(btn);
++       }
++       list.append(line);
++     });
++   }
++   const [reset,cancel,save]=dlg.querySelectorAll('footer button');
++   reset.onclick=()=>{draft=defaults.map(b=>({b,on:true}));draw()};
++   cancel.onclick=()=>dlg.close();
++   save.onclick=()=>{
++     order=draft.map(x=>x.b.textContent);hidden=draft.filter(x=>!x.on).map(x=>x.b.textContent);
++     localStorage.setItem(key,JSON.stringify(hidden));localStorage.setItem(key+':order',JSON.stringify(order));arrange();dlg.close();
+    };
+-   label.append(input,text);options.append(label);
+- }
++   dlg.onclose=()=>dlg.remove();document.body.append(dlg);draw();dlg.showModal();
++ };
+  view.home=()=>home.click();
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -682,3 +682,3 @@
+  case 'roll':roomRoll(Number(el.dataset.faces),0,1,'d'+el.dataset.faces,true);break;
+- case 'creatureCheck':if(db.role==='dm'&&getRoom().queue[0]?.npc)roomRoll(20,Number($('bt-mod').value),1,'Creature check',true);break;
++ case 'creatureCheck':if(db.role==='dm'&&roomCurrentFocus()?.npc)roomRoll(20,Number($('bt-mod').value),1,'Creature check',true);break;
+  case 'rollTableSkill':{
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -976 +976,33 @@
+ }
++/* Session sheet controls */
++#pageRoot.page-session :is(.sr-workspace,.sr-workspace *),#pageRoot.page-session,.sheet20,.sheet20 .sheet20-panel{animation:none!important;scroll-behavior:auto}
++#pageRoot.page-session .rs-view{overflow-anchor:none;scrollbar-gutter:stable}
++#pageRoot.page-session .bt-scores.rs-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:start}
++#pageRoot .rs-stats details{border:1px solid var(--edge);border-radius:9px;background:var(--panel);padding:0;min-width:0}
++#pageRoot .rs-stats summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:11px;list-style:none;color:var(--accent)}
++#pageRoot .rs-stats summary small{margin-right:auto;color:var(--soft);font-weight:bold}
++#pageRoot .rs-stats summary strong{font-size:20px}
++#pageRoot .rs-stats summary:after{content:'⌄';color:var(--soft)}
++#pageRoot .rs-stats details[open] summary:after{transform:rotate(180deg)}
++#pageRoot .rs-stats .ri-skills{grid-template-columns:1fr;padding:0 7px 7px;margin:0;gap:4px}
++#pageRoot .rs-stats .ri-skills button{padding:7px;text-align:left}
++#pageRoot .rs-stats .ri-skills button[title=Trained]{border-left:2px solid var(--accent)}
++#pageRoot .rs-sheet h4:has(+.rs-stats){font:18px Georgia;margin:14px 0 8px}
++#pageRoot.page-session .sr-turn-tools .sr-action-slot{min-height:36px;border-radius:7px;font-weight:600}
++#pageRoot.page-session .sr-action-indicator{width:14px;height:14px;display:grid;place-items:center;border-radius:4px;border:1px solid var(--soft);font-size:0}
++#pageRoot.page-session .spent .sr-action-indicator{background:var(--accent);color:var(--bg);font-size:11px}
++.rs-wizard{background:var(--panel,#241f20);color:var(--ink,#fff);border:1px solid var(--edge);border-radius:16px;width:min(430px,92vw);max-height:90vh;padding:24px;margin:auto;box-shadow:0 20px 70px #0008}
++.rs-wizard::backdrop{background:#09070acf}
++.rs-wizard small{color:var(--accent);font-weight:bold;letter-spacing:.12em}
++.rs-wizard h2{font:28px Georgia;margin:8px 0}
++.rs-wizard p{font-size:14px;line-height:1.5;color:var(--soft);margin:0 0 16px}
++.rs-wizard .rs-options>div,.rs-wizard footer,.rs-wizard label{display:flex;align-items:center;gap:8px}
++.rs-wizard .rs-options>div{padding:8px 0;border-top:1px solid var(--edge)}
++.rs-wizard label{flex:1;cursor:pointer;font-size:14px}
++.rs-wizard button:not(.primary){border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px 12px;cursor:pointer}
++.rs-wizard button:hover:not(:disabled){border-color:var(--accent)}
++.rs-wizard button:disabled,.rs-wizard input:disabled{opacity:.4}
++.rs-wizard footer{margin-top:16px}.rs-wizard footer button:first-child{margin-right:auto}
++:is(.rs-wizard,#pageRoot.page-session,.sheet20) input[type=checkbox]{appearance:none!important;display:inline-grid!important;place-items:center;width:17px!important;height:17px!important;min-height:0!important;flex:none;border-radius:5px!important;border:1px solid var(--soft)!important;background:var(--bg)!important;padding:0!important;cursor:pointer}
++:is(.rs-wizard,#pageRoot.page-session,.sheet20) input[type=checkbox]:checked{background:var(--accent)!important;border-color:var(--accent)!important}
++:is(.rs-wizard,#pageRoot.page-session,.sheet20) input[type=checkbox]:checked:after{content:'';width:5px;height:9px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}

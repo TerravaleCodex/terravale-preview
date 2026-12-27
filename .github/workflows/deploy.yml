@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/deploy.yml"
       - "site-overrides/launch-home.html"
+      - "site-overrides/codex-maintenance.html"
       - "site-overrides/legacy-entry.html"
       - "site-overrides/babylon/**"
       - "tools/build-babylon.py"
@@ -426,7 +427,7 @@ jobs:
           entry=Path("published/index.html").read_text(encoding="utf-8")
           fallback=Path("published/404.html").read_text(encoding="utf-8")
           assert 'href="/terravale-preview/babylon/"' in entry
-          assert 'href="/terravale-preview/veiled-codex/"' in entry
+          assert 'location.replace' in entry
           assert 'http-equiv="refresh"' not in entry
           assert "connect-src 'none'" in Path("published/babylon/index.html").read_text()
           for marker in (
@@ -481,7 +482,7 @@ jobs:
           assert 'data-source="v273-boon-archive-import.js"' in html, "Divine workspace missing"
           assert "Terravale Codex V2.87" in html, "Latest V2 implementation missing"
           assert "sb_secret_" not in html
-          print("PASS: public root offers the complete V2 Dashboard and Babylon")
+          print("PASS: public root build has both the V2 archive and Babylon")
           print("PASS: OAuth callback query and native SPA route are both preserved")
           print("PASS: signed-in site and 283+36 lore access structure remain unchanged")
           PY
@@ -495,6 +496,11 @@ jobs:
         run: node tests/neon-native-v287-read-client.cjs
       - name: Browser-test original V2.87 native sheet with synthetic Neon snapshot and no network
         run: node tests/neon-native-v287-browser.cjs
+      - name: Keep the authenticated archive and serve the maintenance notice
+        run: |
+          mv published/veiled-codex/index.html published/veiled-codex/archive.html
+          cp site-overrides/codex-maintenance.html published/veiled-codex/index.html
+          grep -Fq 'href="/terravale-preview/babylon/"' published/veiled-codex/index.html
       - name: Upload safe GitHub Pages site
         uses: actions/upload-pages-artifact@v3
         with:
@@ -526,11 +532,11 @@ jobs:
               --output /tmp/terravale-home.html --write-out '%{http_code}' \
               "$base/?launch=$GITHUB_SHA-$attempt" || true)"
             if [ "$status" = "200" ] &&
-               grep -q 'Terravale — Choose your workspace' /tmp/terravale-home.html &&
+               grep -q 'Babylon · Terravale' /tmp/terravale-home.html &&
                grep -Fq '/terravale-preview/babylon/' /tmp/terravale-home.html &&
                grep -q '/terravale-preview/veiled-codex/' /tmp/terravale-home.html &&
                ! grep -q 'SOME TECHNICAL DIFFICULTIES' /tmp/terravale-home.html; then
-              echo "PASS: the public URL offers both workspaces."
+              echo "PASS: the public URL opens Babylon."
               break
             fi
             if [ "$attempt" -eq 12 ]; then
@@ -543,7 +549,7 @@ jobs:
             status="$(curl --silent --show-error --location --max-time 30 \
               --header 'Cache-Control: no-cache' \
               --output /tmp/terravale-v2-live.html --write-out '%{http_code}' \
-              "$base/veiled-codex/?launch=$GITHUB_SHA-$attempt" || true)"
+              "$base/veiled-codex/archive.html?launch=$GITHUB_SHA-$attempt" || true)"
             if [ "$status" = "200" ] &&
                grep -q 'data-source="v2.css"' /tmp/terravale-v2-live.html &&
                grep -q 'data-source="v2-discord-auth.mjs"' /tmp/terravale-v2-live.html &&
@@ -591,6 +597,7 @@ jobs:
           curl -fsSL --retry 4 --retry-all-errors --max-time 40 "$base/babylon/?release=$GITHUB_SHA" -o /tmp/babylon.html
           grep -Fq 'id="tv-preview"' /tmp/babylon.html
           grep -Fq "connect-src 'none'" /tmp/babylon.html
+          curl -fsSL --retry 4 --retry-all-errors "$base/veiled-codex/?release=$GITHUB_SHA" | grep -Fq 'Out of service'
           for path in "/404.html" "/party/" "/session-room/" "/session-room-v2/" "/characters/sheet-live/" "/bloodforger-tree-v2/" "/rules-recovery-mobile/" "/codex.json"; do
             status="$(curl --silent --show-error --location --max-time 15 \
               --output /tmp/terravale-fallback.html --write-out '%{http_code}' \
