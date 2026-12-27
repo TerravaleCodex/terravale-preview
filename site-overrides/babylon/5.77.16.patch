@@ -1,0 +1,258 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.15</title>
++<title>Babylon · Living Codex V5.77.16</title>
+ <!--
+--- a/js/legacy/053-v270-divine-workspace.js
++++ b/js/legacy/053-v270-divine-workspace.js
+@@ -711,2 +711,3 @@
+  sheet.lastContent=content;
++ if(sheet.open&&tabs.querySelector('[data-v542=tab][aria-selected=true]')){sheet.open=false;restoreSheet()}
+  if(ready()&&!sheet.cache.has(c.id)&&!sheet.loading.has(c.id))fetchSheet(c.id);
+@@ -721,3 +722,3 @@
+   tab.setAttribute('aria-label','Divine');tab.setAttribute('role','tab');
+-  tab.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();sheet.open=true;renderSheet();fetchSheet(c.id,true)});
++  tab.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();tabs.querySelector('[data-v542=tab]')?.setAttribute('aria-selected','false');sheet.open=true;renderSheet();fetchSheet(c.id,true)});
+   tabs.append(tab);
+@@ -727,3 +728,3 @@
+   tabs.addEventListener('click',e=>{
+-   if(e.target.closest('[data-value]')){
++   if(e.target.closest('[data-value],[data-v542=tab]')){
+     sheet.open=false;restoreSheet();
+@@ -746,3 +747,3 @@
+  content.style.display='none';pane.hidden=false;tab.classList.add('active');tab.setAttribute('aria-selected','true');
+- for(const native of tabs.querySelectorAll('[data-value]')){native.classList.remove('active','selected');native.setAttribute('aria-selected','false')}
++ for(const native of tabs.querySelectorAll('[data-value],[data-v542=tab]')){native.classList.remove('active','selected');native.setAttribute('aria-selected','false')}
+  // Native SPA mutation observers must not repaint this pane in a loop.
+--- a/js/legacy/018-native-v2.js
++++ b/js/legacy/018-native-v2.js
+@@ -35,3 +35,3 @@
+      const note=tmp.content.querySelector('section.sheet20-panel p.sheet20-note');
+-     if(note)note.textContent='Equipped and empty slots keep the same height. Two-handed items occupy both hands. All original Backpack, Move, Edit and drag actions remain available.';
++     if(note)note.textContent='Drag gear to a compatible slot or choose Move. Two-handed gear occupies both hands.';
+      return tmp.innerHTML;
+--- a/js/legacy/019-terravale-v228-patch.js
++++ b/js/legacy/019-terravale-v228-patch.js
+@@ -175,2 +175,13 @@
+  }
++ // The reader and the charge controls use the same saved class version.
++ let savedRules=null;
++ window.BabylonSheetRules=(id,features,path,subclass)=>{
++   savedRules={id,features,path,subclass};
++   const reader=document.querySelector('#pageRoot .sheet228-reader');
++   const c=db.characters.find(x=>x.id===id);
++   if(!reader||!c||reader.dataset.tv259Character!==id||reader.dataset.savedRules==='true')return;
++   const field=reader.querySelector('#sheet228-search'),typing=document.activeElement===field,pos=field?.selectionStart;
++   reader.outerHTML=readerPage(c);
++   if(typing){const input=document.getElementById('sheet228-search');input?.focus();input?.setSelectionRange(pos,pos)}
++ };
+  function readerPage(c){
+@@ -178,2 +189,15 @@
+    const data=makeEntries(c);
++   const saved=window.BabylonRoster?.desktop()&&savedRules?.id===c.id?savedRules:null;
++   if(saved){
++     function unlocks(rows,kind){
++       return rows.filter(f=>f.type!=='advancement'&&Number(f.unlock_level||1)<=c.level).map((f,i)=>{
++         const level=Number(f.unlock_level||1),name=f.name||'Class feature';
++         const old=data[kind].find(x=>x.level===level&&cleanName(x.name)===cleanName(name));
++         const text=f.description||f.summary;
++         return {...old,key:'saved-'+kind+'-'+i,name,level,html:text?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':old?.html||'<p>The saved rules list this unlock without a description.</p>'};
++       }).sort((a,b)=>a.level-b.level);
++     }
++     if(saved.features.length)data.normal=unlocks(saved.features,'normal');
++     data.subclass=unlocks(saved.subclass,'subclass');
++   }
+     const assigned=window.TerravaleV258Feats?.getEntries?.(c.id,c.campaign)||[];
+@@ -191,4 +215,4 @@
+    const visible=category.filter(x=>!view.query||(x.name+' '+(x.parent||'')+' '+(x.level||'')).toLowerCase().includes(view.query.toLowerCase()));
+-   const selected=category.find(x=>x.key===view.key)||category[0];
+-   const headingLabel=view.mode==='feats'?'FEATS · '+c.ancestry:view.mode==='deep'?'DETAILED CLASS RULES · '+c.className:view.mode==='subclass'?'SUBCLASS · '+v226SpecName(c):'CLASS ABILITIES · '+c.className;
++   const selected=visible.find(x=>x.key===view.key)||visible[0];
++   const headingLabel=view.mode==='feats'?'FEATS · '+c.ancestry:view.mode==='deep'?'DETAILED CLASS RULES · '+c.className:view.mode==='subclass'?'SUBCLASS · '+(saved?.path||v226SpecName(c)):'CLASS ABILITIES · '+c.className;
+    const tabs=[['class','Class abilities',data.normal.length],...(data.subclass.length?[['subclass','Subclass abilities',data.subclass.length]]:[]),['feats','Feats',data.feats.length],...(hasDeep?[['deep',c.className==='Seal-Maintainer'?'Sealcraft':'Detailed rules',data.deep.length]]:[])];
+@@ -202,4 +226,4 @@
+    const readable=selected?stripTitle(selected.html,selected.name):'';
+-   const body=selected?`<div class="sheet227-rule-heading"><span class="v2-overline">${esc(selected.custom?'DM-GRANTED FEAT':headingLabel)}${selected.level?' · LEVEL '+selected.level:''}</span><h3>${esc(selected.name)}</h3>${view.mode==='class'?`<div class="sheet228-status">Unlocked · Level ${selected.level} &nbsp;·&nbsp; Player Primer ${esc(v226Class(c.className)?.sourceVersion||'')}</div>`:''}</div><div class="sheet228-rule-prose">${readable}</div>${selected.complex?`<div class="sheet228-deep-prompt"><span>This ability contains ${selected.partCount} detailed rules topics, separated for easier reading.</span><button class="btn ghost small" type="button" data-v228-jump="${esc(selected.deepKey)}">Read ${esc(selected.name)} by topic →</button></div>`:''}`:`<p class="sheet22-empty-features">No abilities recorded for this section.</p>`;
+-   return `<section class="sheet20-panel sheet227-reader sheet228-reader" data-tv259-character="${esc(c.id)}"><div class="sheet20-panel-heading"><span>CHARACTER SHEET · FEATURES & FEATS</span><span>LEVEL ${Number(c.level)||1} · ${esc(c.className)}</span></div><h3>Your abilities and feats</h3><p class="sheet20-note">Class abilities, ancestry feats and DM-granted custom feats appear together here. Select one to read its rules.</p><nav class="sheet227-reader-tabs" role="tablist" aria-label="Ability categories">${tabHtml}</nav><div class="sheet227-reader-body"><aside class="sheet227-reader-index"><label class="v2-overline" for="sheet228-search">FIND ${view.mode==='deep'?'A RULES TOPIC':view.mode==='feats'?'A FEAT':'AN ABILITY'}</label><input type="search" id="sheet228-search" value="${esc(view.query)}" placeholder="Search ${view.mode==='deep'?'rules topics':'abilities and levels'}…"><small class="sheet227-reader-count">${visible.length} of ${category.length} displayed</small><div class="sheet227-reader-entries">${menu||'<p class="sheet22-empty-features">No matching entries.</p>'}</div></aside><article class="sheet227-reader-detail">${body}</article></div><footer class="sheet227-reader-footer">${lnk('/classes/'+classSlug(c.className),'Read full '+esc(c.className)+' class rules ↗','v2-link')}<small>Reference rules only; resource spending and conditional effects use normal sheet and DM controls.</small></footer></section>`;
++   const body=selected?`<div class="sheet227-rule-heading"><span class="v2-overline">${esc(selected.custom?'DM-GRANTED FEAT':headingLabel)}${selected.level?' · LEVEL '+selected.level:''}</span><h3>${esc(selected.name)}</h3>${view.mode==='class'?`<div class="sheet228-status">Unlocked · Level ${selected.level} &nbsp;·&nbsp; ${saved?'Saved class rules':'Player Primer '+esc(v226Class(c.className)?.sourceVersion||'')}</div>`:''}</div><div class="sheet228-rule-prose">${readable}</div>${selected.complex?`<div class="sheet228-deep-prompt"><span>This ability contains ${selected.partCount} detailed rules topics, separated for easier reading.</span><button class="btn ghost small" type="button" data-v228-jump="${esc(selected.deepKey)}">Read ${esc(selected.name)} by topic →</button></div>`:''}`:`<p class="sheet22-empty-features">No abilities recorded for this section.</p>`;
++   return `<section class="sheet20-panel sheet227-reader sheet228-reader" data-tv259-character="${esc(c.id)}" data-saved-rules="${!!saved}"><div class="sheet20-panel-heading"><span>CHARACTER SHEET · FEATURES & FEATS</span><span>LEVEL ${Number(c.level)||1} · ${esc(c.className)}</span></div><h3>Your abilities and feats</h3><p class="sheet20-note">Class abilities, ancestry feats and DM-granted custom feats appear together here. Select one to read its rules.</p><nav class="sheet227-reader-tabs" role="tablist" aria-label="Ability categories">${tabHtml}</nav><div class="sheet227-reader-body"><aside class="sheet227-reader-index"><label class="v2-overline" for="sheet228-search">FIND ${view.mode==='deep'?'A RULES TOPIC':view.mode==='feats'?'A FEAT':'AN ABILITY'}</label><input type="search" id="sheet228-search" value="${esc(view.query)}" placeholder="Search ${view.mode==='deep'?'rules topics':'abilities and levels'}…"><small class="sheet227-reader-count">${visible.length} of ${category.length} displayed</small><div class="sheet227-reader-entries">${menu||'<p class="sheet22-empty-features">No matching entries.</p>'}</div></aside><article class="sheet227-reader-detail">${body}</article></div><footer class="sheet227-reader-footer">${lnk('/classes/'+classSlug(c.className),'Read full '+esc(c.className)+' class rules ↗','v2-link')}<small>Reference rules only; resource spending and conditional effects use normal sheet and DM controls.</small></footer></section>`;
+  }
+--- a/js/legacy/052-v263-compact-equipment-preview.js
++++ b/js/legacy/052-v263-compact-equipment-preview.js
+@@ -55,3 +55,4 @@
+  for(const card of cards){
+-  if(card.dataset.tv263ItemId&&(card.querySelector('.tv263-inspect-item')||card.closest('.sheet22-slot')?.querySelector('.tv263-inspect-item')))continue;
++  if(card.matches('.sheet22-equipped')&&card.closest('.sheet21-gear-slot.has-item'))continue;
++  if(card.querySelector('.tv263-inspect-item')||card.closest('.sheet22-slot')?.querySelector('.tv263-inspect-item'))continue;
+   const item=matchItem(c,card);
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -291,2 +291,12 @@
+      if(sheetMatch&&targets[0]&&window.LivingCodexSpellUI&&await window.LivingCodexSpellUI.mount(targets[0],campaigns.find(x=>x.id===targets[0].campaign_id),mutable(targets[0])))return;
++     const sheet=sheetMatch&&window.BabylonRoster?.desktop();
++     const mode=root.querySelector('.sheet20-tabs [aria-selected=true]')?.dataset.value;
++     if(sheet&&targets.length){
++       const row=targets[0],definition=pinned(row,copies),path=row.approved_build?.selected_class_path;
++       if(definition){
++         const lv=level(row);
++         window.BabylonSheetRules?.(row.id,calc().unlockedFeatures(definition,lv),path?.name,
++           calc().unlockedPathFeatures?.(definition,lv,path?.id)||[]);
++       }
++     }
+      const existing=root.querySelector('#v55-native-class-automation');
+@@ -298,2 +308,3 @@
+      if(existing)existing.remove();
++     if(sheet&&!['overview','resources'].includes(mode)){notice='';return}
+      root.querySelector('.bt-abilities')?.remove();
+@@ -307,2 +318,34 @@
+        '<p class="v55-auto-subtle">No campaign characters with a readable class record yet.</p>'}`;
++     if(sheet){
++       notice='';
++       if(mode==='overview'){
++         panel.hidden=true;
++         panel.replaceChildren(...panel.querySelectorAll('.v55-auto-resource'));
++       }else{
++         panel.querySelector(':scope > header')?.remove();
++         panel.querySelectorAll('.v55-auto-identity,.v58-feature-disclosure,.v59-sheet-path-details').forEach(el=>el.remove());
++         const choice=panel.querySelector('.v58-subclass-choice');
++         if(choice){
++           const note=choice.querySelector(':scope > small');
++           if(note)note.textContent='Read unlocked abilities in Features & feats.';
++           const buttons=choice.querySelector('.v58-path-buttons');
++           if(buttons?.querySelector('button:disabled')){
++             const edit=document.createElement('details');edit.innerHTML='<summary>Change subclass</summary>';
++             buttons.replaceWith(edit);edit.append(buttons);
++           }
++         }
++         const settings=document.createElement('details');
++         settings.className='bs-settings';settings.innerHTML='<summary>Class choices & passive bonuses</summary>';
++         for(const el of panel.querySelectorAll('.v55-auto-character > :is(.v58-subclass-choice,.v512-sheet-choices,.v520-sheet-choice-groups,.v55-auto-effects)')){
++           if(el.previousElementSibling?.tagName==='H4')settings.append(el.previousElementSibling);
++           settings.append(el);
++         }
++         if(settings.childElementCount>1){
++           settings.open=!!choice?.matches('.v552-path-due');
++           panel.append(settings);
++         }
++         const head=document.createElement('h3');head.textContent='Actions & recovery';
++         panel.prepend(head);
++       }
++     }
+      host.append(panel);
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -107,2 +107,3 @@
+  <label class="v2-field">Amount<input name="amount" type="number" min="1" max="9999" value="1" required></label>
++ ${typeof tableDesktop==='function'&&tableDesktop()?`<div class="bs-amount" role="group" aria-label="Set HP amount">${[1,5,10,20].map(n=>`<button type="button" class="btn ghost small" data-action="setHPAmount" data-value="${n}">${n}</button>`).join('')}</div>`:''}
+  <button class="btn ghost small" type="submit" value="damage">Damage</button>
+@@ -492,3 +493,3 @@
+  <div class="sr-focus-toolbar"><div class="sr-conditions"><span class="sr-mini-label">CONDITIONS</span><div class="sr-condition-list">${states.map(name=>`<button type="button" class="sr-condition-chip" data-action="conditionInfo" data-id="${safe(name)}" title="${safe(CONDITIONS[name]||'Custom demo condition')}">${safe(conditionCaption(trackedItems(c,p).find(x=>x.name===name)||{name}))} ${icon('help')}</button>`).join('')||'<span class="sr-no-conditions">None affecting this combatant</span>'}</div></div>${db.role==='dm'?`<div class="sr-inspector-actions"><button type="button" class="btn ghost small" data-action="editConditions" data-id="${safe(p.id)}">Conditions</button><button type="button" class="btn ghost small" data-action="editInitiative" data-id="${safe(p.id)}">Initiative</button>${p.npc?`<button type="button" class="btn ghost small" data-action="toggleCreatureHP" data-id="${safe(p.id)}">${p.hiddenHP?'Reveal HP':'Conceal HP'}</button>`:''}<button type="button" class="sr-remove" data-action="removeCombatant" data-id="${safe(p.id)}" title="Remove from this offline initiative order">Remove</button></div>`:''}</div>
+- ${mayControl&&!hidden?`<div class="sr-quick-actions"><span class="sr-mini-label">HEALTH CONTROLS</span><div class="sr-quick-action-row"><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="-5">− 5 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="-1">− 1 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="1">+ 1 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="5">+ 5 HP</button></div>${storedCombatant(c)?combatFields(c,p):""}</div>`:''}
++ ${mayControl&&!hidden?`<div class="sr-quick-actions"><span class="sr-mini-label">HEALTH CONTROLS</span>${tableDesktop()&&storedCombatant(c)?'':`<div class="sr-quick-action-row"><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="-5">− 5 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="-1">− 1 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="1">+ 1 HP</button><button data-action="roomHP" data-id="${safe(p.id)}" data-delta="5">+ 5 HP</button></div>`}${storedCombatant(c)?combatFields(c,p):""}</div>`:''}
+  ${h.hp===0&&!hidden?`<div class="sr-death"><div><strong>${death.fail>=3?'Three failed saves':death.stable?'Stabilised':'Unconscious · 0 HP'}</strong><p>${c?'Three successes or a natural 20 restore 1 HP. A natural 1 counts twice.':'Three successes stabilise this creature. A natural 20 restores 1 HP.'}</p></div><div class="sr-death-record"><span>Successes <strong>${'●'.repeat(death.success)}${'○'.repeat(3-death.success)}</strong></span><span>Failures <strong>${'●'.repeat(death.fail)}${'○'.repeat(3-death.fail)}</strong></span></div>${mayControl?`<button class="btn ghost small" data-action="deathSave" data-id="${safe(p.id)}" ${death.stable||death.fail>=3?'disabled':''}>Roll death save</button>`:''}</div>`:''}
+@@ -649,2 +650,5 @@
+  case 'editConditions':{if(db.role!=='dm')return;const p=getRoom().queue.find(x=>x.id===id);if(p)trackedEditor(roomCharacter(p),p,el);break}
++ case 'setHPAmount':{
++   const input=el.form.elements.amount;input.value=el.dataset.value;input.focus();input.select();break
++ }
+  case 'roomHP':{let p=getRoom().queue.find(x=>x.id===id);if(!p)return;if(!roomCanManage(p)){toast('DM or character owner required');return}const c=roomCharacter(p),n=Number(el.dataset.delta);if(storedCombatant(c)){await sendCombat(c,n<0?'damage':'heal',Math.abs(n));break}roomSetHealth(p,n||0);renderPage(false);if(roomHP(p).hp===0)toast(p.name+' is at 0 HP');break}
+@@ -799,3 +803,3 @@
+  let areas='';for(const [k,label] of slots){if(k==='main'&&twoHand){areas+=slot('main',label,twoHand,true);continue}if(k==='off'&&twoHand)continue;areas+=slot(k,label,equipped.find(i=>i.slot===k));}
+- return `<div class="sheet20-columns sheet21-equipment-columns sheet22-equipment-columns"><section class="sheet20-panel"><div class="sheet20-panel-heading"><span>ON YOUR PERSON</span><span class="sheet20-source">${equipped.length} EQUIPPED</span></div><h3>Equipped gear</h3><p class="sheet20-note">Every slot has the same row height, whether occupied or empty. Two-handed weapons and tools span both hands. Drag items to compatible slots or use Move.</p><div class="sheet20-slots sheet21-gear-slots sheet226-gear-slots">${areas}</div></section><section class="sheet20-panel"><div class="sheet20-panel-heading"><span>UNEQUIPPED INVENTORY</span><span class="sheet20-source">${carried.length} IN BACKPACK · ${items.length} TOTAL</span></div><div class="sheet21-backpack-heading"><h3>Backpack</h3>${can?`<div class="sheet21-backpack-buttons"><button class="btn primary small" data-action="sheetAddGear" data-id="${safe(c.id)}">+ Add item</button>${db.role==='dm'?`<button class="btn ghost small" data-action="sheetDMGear" data-id="${safe(c.id)}">DM starting gear</button>`:''}</div>`:''}</div><div class="sheet21-backpack-zone" data-sheet-slot="" data-character-id="${safe(c.id)}"><span class="sheet21-drop-label">BACKPACK · DROP EQUIPMENT HERE TO UNEQUIP</span>${carried.length?`<div class="sheet20-item-list">${carried.map(i=>sheetV221GearItem(c,i)).join('')}</div>`:'<div class="sheet22-backpack-empty">Your backpack is empty. Equipped items are shown on your person, not duplicated here.</div>'}</div><div class="sheet20-source-note">The DM decides starting gear and mechanical effects. Inventory remains fully interactive in this offline preview.</div></section></div>`;};
++ return `<div class="sheet20-columns sheet21-equipment-columns sheet22-equipment-columns"><section class="sheet20-panel"><div class="sheet20-panel-heading"><span>ON YOUR PERSON</span><span class="sheet20-source">${equipped.length} EQUIPPED</span></div><h3>Equipped gear</h3><p class="sheet20-note">Drag gear to a compatible slot or choose Move. Two-handed gear occupies both hands.</p><div class="sheet20-slots sheet21-gear-slots sheet226-gear-slots">${areas}</div></section><section class="sheet20-panel"><div class="sheet20-panel-heading"><span>UNEQUIPPED INVENTORY</span><span class="sheet20-source">${carried.length} IN BACKPACK · ${items.length} TOTAL</span></div><div class="sheet21-backpack-heading"><h3>Backpack</h3>${can?`<div class="sheet21-backpack-buttons"><button class="btn primary small" data-action="sheetAddGear" data-id="${safe(c.id)}">+ Add item</button>${db.role==='dm'?`<button class="btn ghost small" data-action="sheetDMGear" data-id="${safe(c.id)}">DM starting gear</button>`:''}</div>`:''}</div><div class="sheet21-backpack-zone" data-sheet-slot="" data-character-id="${safe(c.id)}"><span class="sheet21-drop-label">BACKPACK · DROP EQUIPMENT HERE TO UNEQUIP</span>${carried.length?`<div class="sheet20-item-list">${carried.map(i=>sheetV221GearItem(c,i)).join('')}</div>`:'<div class="sheet22-backpack-empty">Your backpack is empty. Equipped items are shown on your person, not duplicated here.</div>'}</div><div class="sheet20-source-note">The DM decides starting gear and mechanical effects. Inventory remains fully interactive in this offline preview.</div></section></div>`;};
+ // Full class article source in the existing class pages, with separate accordions per level and specialisation.
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -624,3 +624,7 @@
+   }
++  // The two page frames have different gutters. Snap the shared bar to
++  // the same viewport pixel even when the parent width is fractional.
++  let playObserver;
+   function playFrame(root,path){
++    playObserver?.disconnect();
+     if(!root)return;
+@@ -644,2 +648,11 @@
+       bar.innerHTML=playContext(path);bar.prepend(nav);root.prepend(bar);
++      if(typeof ResizeObserver!=='undefined'){
++        const align=()=>{
++          if(!bar.isConnected)return;
++          const rect=bar.getBoundingClientRect();
++          const offset=Math.round((document.documentElement.clientWidth-rect.width)/2)-rect.left;
++          if(Math.abs(offset)>.001)bar.style.setProperty('--bar-offset',((parseFloat(bar.style.getPropertyValue('--bar-offset'))||0)+offset)+'px');
++        };
++        playObserver=new ResizeObserver(align);playObserver.observe(root);align();
++      }
+       if(path==="/party")arrangeRoom(root);
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -492 +492,68 @@
+ }
++
++@media(min-width:1024px){
++ #pageRoot>.bp-bar .bp-context{grid-template-rows:36px 18px;gap:2px!important;align-items:center}
++ #pageRoot>.bp-bar .bp-context label{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,76%);gap:4px;line-height:16px;white-space:nowrap;align-items:center;margin:0;padding:0}
++ #pageRoot>.bp-bar .bp-context label select{width:100%!important;box-sizing:border-box;margin:0}
++ #pageRoot>.bp-bar .bp-context span{line-height:18px;margin:0}
++ #pageRoot .sheet20{--sheet-line:1px solid var(--edge);color:var(--ink)}
++ #pageRoot .sheet20 .sheet20-hero{background:var(--panel);border:var(--sheet-line);box-shadow:none}
++ #pageRoot .sheet20 .sheet20-hero .sheet20-hero-copy{display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;row-gap:4px}
++ #pageRoot .sheet20 .sheet20-hero-copy>*{grid-column:1/-1;margin:0}
++ #pageRoot .sheet20 .sheet20-hero-copy h2{font:36px/1.12 Georgia,serif}
++ #pageRoot .sheet20 .sheet20-hero-copy .sheet20-badges{margin-top:4px}
++ #pageRoot .sheet20 :is(.sheet226-hero-actions,.sheet227-hero-actions){display:grid!important;grid-template-columns:repeat(2,minmax(138px,1fr));width:auto;align-items:center;gap:8px}
++ #pageRoot .sheet20 :is(.sheet20-hero,.sheet20-content) :is(.btn.ghost,.sheet226-more summary,.tv263-inspect-item,.sheet22-slot-actions button,.tv287-card-actions button,.tv287-jump,.v55-auto-rest button){background:var(--panel)!important;color:var(--ink)!important;border:var(--sheet-line)!important;border-radius:8px;box-shadow:none;font:600 13px var(--by-font);padding:7px 10px}
++ #pageRoot .sheet20 .sheet20-tabs button{font:600 14px var(--by-font);color:var(--soft)}
++ #pageRoot .sheet20 .sheet20-tabs button[aria-selected=true]{background:var(--by-tint);color:var(--accent);border-color:transparent;box-shadow:none}
++ #pageRoot .sheet20 :is(.sheet227-reader-index label,.sheet228-list-label,.sheet227-rule-heading .v2-overline,.tv287-eyebrow,.tv287-star[aria-pressed=true]){color:var(--accent)!important}
++ #pageRoot .sheet20 .sheet227-reader-detail{padding:22px 26px;line-height:1.6}
++ #pageRoot .sheet20 .sheet227-entry.is-active{background:var(--by-tint);color:var(--accent);border-color:var(--accent)}
++ #pageRoot .sheet20 .sheet228-rule-prose p{font:15px/1.65 var(--by-font);max-width:80ch;white-space:pre-line}
++ #pageRoot .sheet20 .sheet226-gear-slots{grid-auto-rows:auto!important;align-items:stretch;gap:9px}
++ #pageRoot .sheet20 .sheet226-gear-slots>.sheet226-slot{min-height:0!important;height:auto!important;padding:12px;gap:6px;background:var(--panel);border-color:var(--edge)}
++ #pageRoot .sheet20 .sheet22-slot-actions{flex-wrap:wrap;gap:4px}
++ #pageRoot .sheet20 .sheet22-slot-actions button{font-size:12px;padding:6px}
++ #pageRoot .sheet20 .sheet21-equipment-columns{align-items:start}
++ #pageRoot .sheet20 .sheet21-equipment-columns>.sheet20-panel{height:auto!important}
++ #pageRoot .sheet20-content .tv287-catalog-grid{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
++ #pageRoot .sheet20-content #v55-native-class-automation{padding:20px;background:var(--panel);border:var(--sheet-line)}
++ #pageRoot .sheet20-content #v55-native-class-automation>h3{font:26px Georgia;margin:0 0 14px}
++ #pageRoot .sheet20-content .v55-auto-character{margin:0;border:0;padding:0}
++ #pageRoot .sheet20-content .v513-rage-panel{display:grid;grid-template-columns:1fr;gap:8px;padding:14px;border:var(--sheet-line);background:var(--bg);margin:0 0 12px}
++ #pageRoot .sheet20-content .v513-rage-panel :is(h4,p){margin:0}
++ #pageRoot .sheet20-content .v55-auto-character>.v55-auto-subtle:last-child{display:none}
++ #pageRoot .sheet20-content .bs-settings{margin-top:16px;border-top:var(--sheet-line);padding-top:14px}
++ #pageRoot .sheet20-content .bs-settings summary{font:600 14px var(--by-font);color:var(--accent);cursor:pointer;padding-block:5px}
++ #pageRoot .sheet20-content .bs-settings>div{margin:12px 0}
++ #pageRoot.page-session .sr-workspace .sr-quick-actions:has(#combatAmount){display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
++ #pageRoot.page-session .sr-workspace #combatAmount{grid-column:1/-1;grid-row:2;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
++ #pageRoot.page-session .sr-workspace #combatAmount label{display:flex;align-items:center;gap:6px;flex:1;min-width:110px}
++ #pageRoot.page-session .sr-workspace #combatAmount input{min-width:55px;max-width:95px;font-size:15px;text-align:center}
++ #pageRoot.page-session #combatAmount .bs-amount{display:flex;gap:3px;margin-right:auto}
++ #pageRoot.page-session .sr-workspace #combatAmount .btn{height:34px;min-height:0;padding:5px 9px;border-radius:7px}
++ #pageRoot.page-session .sr-workspace #combatAmount button[value=damage]{color:#ef8984}
++ #pageRoot.page-session .sr-workspace #combatAmount button[value=heal]{color:#73c49c}
++ #pageRoot.page-session .sr-workspace #combatFocus{grid-column:1/-1}
++}
++@media(min-width:1024px){
++ #pageRoot .sheet20 .sheet20-hero.sheet227-hero .sheet226-hero-actions.sheet227-hero-actions{grid-template-columns:repeat(2,minmax(140px,1fr))!important;grid-template-rows:auto auto!important;align-self:center!important;width:304px!important;max-width:none!important}
++ #pageRoot .sheet20 .sheet20-hero .sheet227-header-action{grid-column:auto!important;width:100%!important;border-radius:8px!important}
++ #pageRoot .sheet20 .sheet20-hero .sheet227-header-action.btn{font-family:var(--by-font),sans-serif!important}
++ #pageRoot .sheet20 .sheet226-gear-slots.sheet21-gear-slots>.sheet226-slot.sheet22-slot:not(.has-item){height:auto!important;min-height:66px!important}
++ #pageRoot.page-session .sr-workspace .sr-quick-actions:has(#combatAmount){row-gap:2px}
++}
++@media(min-width:1024px) and (max-height:820px){
++ #pageRoot.page-session .sr-workspace .sr-focus-body:not([hidden]){padding:3px 6px;row-gap:2px!important}
++}
++@media(min-width:1024px){
++ #pageRoot .sheet20 .sheet20-hero.sheet227-hero{display:grid!important;grid-template-columns:minmax(0,1fr) 304px!important;gap:18px}
++}
++@media(min-width:1024px){
++ #pageRoot>.bp-bar.bp-bar{width:min(91vw,1460px)!important;transform:translateX(calc(-50% + var(--bar-offset,0px)))}
++ #pageRoot>.bp-bar .by-play-nav{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))}
++ #pageRoot>.bp-bar .by-play-nav:not(:has(a:nth-child(4))){grid-template-columns:repeat(3,minmax(0,1fr))}
++ #pageRoot>.bp-bar .by-play-nav a{display:flex!important;align-items:center;justify-content:center}
++ #pageRoot.page-session .sr-workspace #combatAmount button[value=damage]{color:var(--ink);border-left:3px solid #d06f6f}
++ #pageRoot.page-session .sr-workspace #combatAmount button[value=heal]{color:var(--ink);border-left:3px solid #71af89}
++}
