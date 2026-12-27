@@ -1,0 +1,341 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.16</title>
++<title>Babylon · Living Codex V5.77.17</title>
+ <!--
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -115,4 +115,64 @@
+ return `<div class="v542-sheet"><section class="panel v542-filter"><div class="eyebrow">CHARACTER SHEET · SPELLBOOK</div><h2>${e(x.name)} · ${x.pact?'Pact Magic':x.mode==='points'?'Spell points':'Spell slots'}</h2>${x.pendingGifts?.length?'<p role="status">Pending subclass spells · '+e(x.pendingGifts.join(' · '))+'</p>':''}${x.missingGrants?.length?'<p role="status">Resolve these granted choir spells with your DM. The offline catalogue lacks entries for '+e(x.missingGrants.join(', '))+'.</p>':''}<p>${campaign?.ruleset==='tv5e'?(x.reconstructedTV?'Tv5e · Choose an approved spell edition':'Tv5e · 2014 SRD reference baseline'):e(x.edition||'Custom')+' rules'} · Max spell level ${x.maxLevel} · ${x.known.filter(id=>lookup(x,id)?.level===0).length} / ${x.cantrips} cantrips · ${counts}${x.learningCap!=null?' / '+x.learningCap:''} ${x.wizard?'learned':x.prepMode} levelled spells${x.wizard?' · '+x.prepared.length+' / '+x.limit+' prepared':''}</p>${x.saveDC!=null?`<div class="v542-chips"><span>${e(x.ability)} casting</span><span>Save DC ${x.saveDC}</span><span>Spell attack ${x.attackBonus>=0?'+':''}${x.attackBonus}</span></div>`:''}${x.pathCasting?.progression_source?`<p class="v55-auto-subtle">${e(x.pathCasting.progression_source)}</p>`:''}${x.provisional?'<p class="v542-note">Tv5e capacities use a provisional 2024 progression baseline until authored class-specific values are verified.</p>':''}${x.mismatched?'<p class="v542-note">Pinned class and campaign edition mismatch: the spell list is locked pending migration.</p>':''}${x.mode==='points'?`<div class="v542-points"><strong>${x.remaining} / ${x.pointMax} SP</strong><progress max="${x.pointMax||1}" value="${x.remaining}"></progress>${campaign?.ruleset==='tv5e'?`<small>Arcane Strain: ${x.strain}/6 · ${['No penalties','−1 Stability','−2 Stability','−3 Stability · 25% reduced max SP','−3 Stability · concentration disadvantage','No overcasting · reduced max SP','No levelled spells · reduced max SP'][x.strain]}</small>`:''}</div>`:`<div class="v542-chips">${x.slots.map(p=>`<span>Level ${p.spell_level}: ${p.current}/${p.max}</span>`).join('')}</div>`}<p>Concentration: ${e(x.concentration==='oracle:pressure'?'Shape the Pressure · '+x.oracle?.pressure:lookup(x,x.concentration)?.name||'None')} ${canEdit&&x.concentration?'<button data-v542="end" class="btn ghost small">End concentration</button>':''}</p>${canEdit?'<button data-v542="rest" class="btn ghost small">Long rest · restore casting resources</button>':''}<p role="status">${e(notice)}</p></section>${sorceryPanel(x,canEdit)}${canEdit&&x.ritualIds.length?`<section class="panel v542-filter"><h3>Ritual casting</h3><p>Base level · no slot or points. Add 10 minutes unless marked normal time. Confirm access to any required book or focus. Starting a ritual ends current concentration.</p><select aria-label="Ritual spell">${x.ritualIds.map(id=>`<option value="${e(id)}">${e(lookup(x,id).name)} · ${e(lookup(x,id).edition)}${x.fastRituals.includes(id)?' · normal time':''}</option>`).join('')}</select><button data-v542="ritual-cast" ${x.strain>=6?'disabled':''}>Complete ritual</button></section>`:''}${x.name==='Oracle of the Two Waters'?'<p class="v542-note">Search by spell or altar · Tyrian, Kalman or Confluence. Choir spells are always prepared and cost no preparation picks. '+(x.lv>=9?'Ritual Voice allows unprepared rituals with an appropriate focus.':'Prepare a ritual before using it.')+'</p>':''}${oraclePanel(x,canEdit)}${extraControls(x,canEdit,c.character_state?.focus_queue||[])}${grantControls(x,canEdit)}${arcanumPanel(x,canEdit)}<section class="panel v542-filter"><h3>${x.wizard?'Learned spellbook':x.prepMode==='known'?'Known spells':'Selected / prepared spells'}</h3>${selected.map(s=>`<article class="v542-sheet-row"><details><summary><strong>${e(s.name)}</strong>${x.liturgies[s.id]?' · '+e(x.liturgies[s.id]):''}${x.liturgies[s.id]&&x.always.includes(s.id)?' · Choir':''} · ${s.level?'Level '+s.level:'Cantrip'} ${x.automatic.includes(s.id)?' · Always prepared':x.always.includes(s.id)?(x.prepMode==='known'?' · Always known':' · Always prepared'):x.wizard&&s.level>0?(x.prepared.includes(s.id)?' · Prepared':' · Not prepared'):''}</summary>${detail(s)}</details>${actions(s)}</article>`).join('')||'<p>No spells selected. Choose from your eligible class list below.</p>'}</section>${canEdit?`<section class="panel v542-filter"><h3>Choose spells</h3><p>Only spells in the campaign edition, class list and unlocked levels are available. ${x.wizard?'Learn spells first, then prepare them separately. Extra spells copied from scrolls and preparation timing are not automated.':'Special grants and preparation timing remain table-managed.'}</p><input type="search" id="v542-sheet-search" placeholder="Search eligible spells…" value="${e(sheetQuery)}"><div id="v542-sheet-options" class="v542-scroll">${options(x)}</div></section>`:''}</div>`}
+-function options(x){return x.eligible.filter(s=>!x.known.includes(s.id)&&!x.always.includes(s.id)&&(!x.reconstructedTV||!x.always.some(id=>lookup(x,id)?.name===s.name))&&(s.name+' '+(x.liturgies[s.id]||'')).toLowerCase().includes(sheetQuery.toLowerCase())).map(s=>`<div class="v542-option"><span><strong>${e(s.name)}</strong><small>${x.liturgies[s.id]?e(x.liturgies[s.id])+' · ':''}${s.level?'Level '+s.level:'Cantrip'} · ${e(s.school)} · ${e(s.edition)}${x.secretEligible?.(s)?' · Magical Secret':''}</small></span><button data-v542="add" data-value="${e(s.id)}" ${s.level===0&&x.cantrips!=null&&x.known.filter(k=>lookup(x,k).level===0).length>=x.cantrips||s.level>0&&(x.secretEligible?.(s)?x.known.filter(k=>x.secretEligible(lookup(x,k))).length>=x.secretCap:x.learningCap!=null&&x.known.filter(k=>lookup(x,k).level>0&&!x.secretEligible?.(lookup(x,k))).length>=x.learningCap)?'disabled':''}>Select</button></div>`).join('')||'<p>No additional eligible spells.</p>'}
+-async function mount(c,campaign,canEdit){const root=document.getElementById('pageRoot'),tabs=root?.querySelector('.sheet20-tabs'),host=root?.querySelector('.sheet20-content');if(!tabs||!host)return false;const x=eng().context(c,campaign,c.character_state||{});if(!x.maxLevel&&!x.eligible.length&&!x.pendingGifts?.length)return false;const id=c.id;if(activeCharacter!==id){activeCharacter=id;activeTab=null;sheetQuery='';notice='';metaChoice=''};let tab=tabs.querySelector('[data-v542="tab"]');if(!tab){tab=document.createElement('button');tab.type='button';tab.setAttribute('role','tab');tab.dataset.v542='tab';tab.textContent='Spellbook';tabs.append(tab)}tab.setAttribute('aria-selected',String(activeTab===id));tab.classList.toggle('active',activeTab===id);if(activeTab!==id)return false;for(const b of tabs.querySelectorAll('button:not([data-v542="tab"])')){b.classList.remove('active');b.setAttribute('aria-selected','false')}host.innerHTML=spellbook(c,campaign,canEdit);return true}
++let spellKind='all',levelPick='all',editionPick='all',knownQuery='';
++function options(x){
++ if(window.BabylonRoster?.desktop()){
++   const groups=new Map();
++   for(const s of x.eligible){
++     if(x.known.includes(s.id)||x.always.includes(s.id)||x.reconstructedTV&&x.always.some(id=>lookup(x,id)?.name===s.name))continue;
++     if(spellKind!=='all'&&!s[spellKind])continue;
++     if(levelPick!=='all'&&String(s.level)!==levelPick||editionPick!=='all'&&s.edition!==editionPick)continue;
++     if(![s.name,s.school,x.liturgies[s.id]].join(' ').toLowerCase().includes(sheetQuery.trim().toLowerCase()))continue;
++     const key=s.name.toLowerCase()+'|'+s.level;
++     if(!groups.has(key))groups.set(key,[]);
++     groups.get(key).push(s);
++   }
++   const roots=x.known.map(id=>lookup(x,id)).filter(Boolean);
++   return Array.from(groups.values()).map(variants=>{
++     const first=variants[0];
++     return `<details class="by-spell"><summary><strong>${e(first.name)}</strong><small>${levelText(first)} · ${e(first.school)} ${e(x.liturgies[first.id]||'')}</small></summary>${variants.map(s=>{
++       const secret=x.secretEligible?.(s);
++       const capped=s.level===0?x.cantrips!=null&&roots.filter(k=>!k.level).length>=x.cantrips:secret?roots.filter(k=>x.secretEligible(k)).length>=x.secretCap:x.learningCap!=null&&roots.filter(k=>k.level&&!x.secretEligible?.(k)).length>=x.learningCap;
++       return `<section><button data-v542="add" data-value="${e(s.id)}" ${capped?'disabled':''}>${capped?'Limit reached':x.wizard&&s.level?'Learn':'Select'} · ${e(s.edition||s.source)}${secret?' · Magical Secret':''}</button>${detail(s)}</section>`;
++     }).join('')}</details>`;
++   }).join('')||'<p>No matching spells available.</p>';
++ }
++ return x.eligible.filter(s=>!x.known.includes(s.id)&&!x.always.includes(s.id)&&(!x.reconstructedTV||!x.always.some(id=>lookup(x,id)?.name===s.name))&&(s.name+' '+(x.liturgies[s.id]||'')).toLowerCase().includes(sheetQuery.toLowerCase())).map(s=>`<div class="v542-option"><span><strong>${e(s.name)}</strong><small>${x.liturgies[s.id]?e(x.liturgies[s.id])+' · ':''}${s.level?'Level '+s.level:'Cantrip'} · ${e(s.school)} · ${e(s.edition)}${x.secretEligible?.(s)?' · Magical Secret':''}</small></span><button data-v542="add" data-value="${e(s.id)}" ${s.level===0&&x.cantrips!=null&&x.known.filter(k=>lookup(x,k).level===0).length>=x.cantrips||s.level>0&&(x.secretEligible?.(s)?x.known.filter(k=>x.secretEligible(lookup(x,k))).length>=x.secretCap:x.learningCap!=null&&x.known.filter(k=>lookup(x,k).level>0&&!x.secretEligible?.(lookup(x,k))).length>=x.learningCap)?'disabled':''}>Select</button></div>`).join('')||'<p>No additional eligible spells.</p>'}
++function organiseBook(host,x){
++ const book=host.querySelector('.v542-sheet');
++ const search=book.querySelector('#v542-sheet-search');
++ const learned=Array.from(book.children).find(b=>['Learned spellbook','Known spells','Selected / prepared spells'].includes(b.querySelector(':scope > h3')?.textContent));
++ const rail=document.createElement('div');rail.className='by-casting';
++ for(const node of Array.from(book.children))if(node!==learned&&node!==search?.parentElement)rail.append(node);
++ book.prepend(rail);
++ if(learned){
++   learned.classList.add('by-learned');
++   const rows=Array.from(learned.querySelectorAll('.v542-sheet-row'));
++   if(rows.length){
++     const find=document.createElement('input');find.type='search';find.placeholder='Find a spell in your book';find.setAttribute('aria-label',find.placeholder);find.value=knownQuery;
++     find.oninput=()=>{knownQuery=find.value;for(const row of rows)row.hidden=!row.querySelector('summary').textContent.toLowerCase().includes(knownQuery.toLowerCase())};
++     learned.querySelector('h3').after(find);find.oninput();
++   }
++ }
++ if(!search)return;
++ const chooser=search.parentElement;chooser.classList.add('by-choose');
++ const controls=document.createElement('div');controls.className='by-spell-filters';search.before(controls);controls.append(search);
++ const results=book.querySelector('#v542-sheet-options');
++ function filterMenu(text,values,value,update){
++   const select=document.createElement('select');select.setAttribute('aria-label',text);select.add(new Option(text,'all'));
++   for(const v of values)select.add(new Option(typeof v==='number'?levelText({level:v}):v,v));
++   select.value=value;select.onchange=()=>{update(select.value);results.innerHTML=options(x)};
++   controls.append(select);
++ }
++ filterMenu('All levels',[...new Set(x.eligible.map(s=>s.level))].sort((a,b)=>a-b),levelPick,v=>levelPick=v);
++ filterMenu('All editions',[...new Set(x.eligible.map(s=>s.edition).filter(Boolean))],editionPick,v=>editionPick=v);
++ const kinds=document.createElement('div');kinds.className='by-spell-kinds';controls.after(kinds);
++ for(const [key,title] of [['all','All spells'],['ritual','Ritual'],['concentration','Concentration']]){
++   const b=document.createElement('button');b.type='button';b.textContent=title;
++   b.setAttribute('aria-pressed',String(key===spellKind));
++   b.onclick=()=>{spellKind=key;for(const el of kinds.children)el.setAttribute('aria-pressed',String(el===b));results.innerHTML=options(x)};
++   kinds.append(b);
++ }
++ search.addEventListener('input',ev=>{ev.stopPropagation();sheetQuery=search.value;results.innerHTML=options(x)});
++}
++async function mount(c,campaign,canEdit){const root=document.getElementById('pageRoot'),tabs=root?.querySelector('.sheet20-tabs'),host=root?.querySelector('.sheet20-content');if(!tabs||!host)return false;const x=eng().context(c,campaign,c.character_state||{});if(!x.maxLevel&&!x.eligible.length&&!x.pendingGifts?.length){tabs.querySelector('[data-v542=tab]')?.remove();return false;}const id=c.id;if(activeCharacter!==id){activeCharacter=id;activeTab=null;spellKind=levelPick=editionPick='all';knownQuery='';sheetQuery='';notice='';metaChoice=''};let tab=tabs.querySelector('[data-v542="tab"]');if(!tab){tab=document.createElement('button');tab.type='button';tab.setAttribute('role','tab');tab.dataset.v542='tab';tab.textContent='Spellbook';tabs.append(tab)}tab.setAttribute('aria-selected',String(activeTab===id));tab.classList.toggle('active',activeTab===id);if(activeTab!==id)return false;for(const b of tabs.querySelectorAll('button:not([data-v542="tab"])')){b.classList.remove('active');b.setAttribute('aria-selected','false')}host.innerHTML=spellbook(c,campaign,canEdit);if(window.BabylonRoster?.desktop())organiseBook(host,x);return true}
+ async function rerender(){if(typeof route==='function'&&/^\/characters\//.test(route()))await window.LivingCodexNativeAutomation.mount(route())}
+--- a/js/legacy/058-v278-character-approvals.js
++++ b/js/legacy/058-v278-character-approvals.js
+@@ -181,3 +181,14 @@
+      const search=el('input','');search.type='search';search.placeholder='Search eligible spells';search.setAttribute('aria-label','Search advancement spells');const list=el('div','v512-choice-options');list.style.maxHeight='240px';list.style.overflowY='auto';const count=el('small','tv278-status');
+-     function draw(){list.replaceChildren();for(const spell of options.filter(s=>s.name.toLowerCase().includes(search.value.toLowerCase()))){const picked=selectedSpells.includes(spell.id);const b=button(spell.name+' · '+(spell.level?'L'+spell.level:'Cantrip')+(picked?' ✓':''),()=>{selectedSpells=picked?selectedSpells.filter(id=>id!==spell.id):[...selectedSpells,spell.id];draw()});b.setAttribute('aria-pressed',String(picked));if(!picked){try{engine.advanceSelection(next,[...selectedSpells,spell.id])}catch{b.disabled=true}}list.append(b)}count.textContent=selectedSpells.length+' spell choices selected';}
++     const groups=new Map();
++     for(const s of options){
++       const key=s.name.toLowerCase()+'|'+s.level;
++       if(!groups.has(key))groups.set(key,[]);
++       groups.get(key).push(s);
++     }
++     function draw(){list.replaceChildren();for(const variants of groups.values()){
++       const first=variants[0];if(!first.name.toLowerCase().includes(search.value.toLowerCase()))continue;
++       const group=window.BabylonRoster?.desktop()?el('div','by-spell-choice'):list;if(group!==list){
++       group.append(el('strong','',first.name),el('small','',first.level?'Level '+first.level:'Cantrip'));
++       list.append(group);}
++       for(const spell of variants){const picked=selectedSpells.includes(spell.id);const b=button((group===list?spell.name+' · '+(spell.level?'L'+spell.level:'Cantrip'):spell.edition||spell.source||'Select')+(picked?' ✓':''),()=>{selectedSpells=picked?selectedSpells.filter(id=>id!==spell.id):[...selectedSpells,spell.id];draw()});b.setAttribute('aria-pressed',String(picked));if(!picked){try{engine.advanceSelection(next,[...selectedSpells,spell.id])}catch{b.disabled=true}}b.title=spell.name+' · '+(spell.edition||spell.source||'Select');group.append(b)}}count.textContent=selectedSpells.length+' spell choices selected';}
+      search.addEventListener('input',draw);box.append(search,count,list);draw();controls.after(box);
+--- a/js/legacy/053-v270-divine-workspace.js
++++ b/js/legacy/053-v270-divine-workspace.js
+@@ -969,3 +969,3 @@
+ });
+-window.TerravaleV270Divine={renderDM,refresh:()=>{dm.data=null;loadDM()},
++window.TerravaleV270Divine={renderSheet,renderDM,refresh:()=>{dm.data=null;loadDM()},
+  refreshSheet:(id)=>fetchSheet(id,true),
+--- a/js/legacy/019-terravale-v228-patch.js
++++ b/js/legacy/019-terravale-v228-patch.js
+@@ -192,2 +192,14 @@
+      function unlocks(rows,kind){
++       // Some older snapshots embed the entire progression in the first rule.
++       const parts=new Map(),texts=new Map();
++       for(const row of rows){
++         const raw=String(row.description||row.summary||'').trim();
++         const headings=[...raw.matchAll(/^([^\n]{1,95}?)\s*[—–-]\s*levels?\s+\d+(?:[ ,/\d–-]*)\s*$/gim)];
++         const first=headings[0]?.index;
++         texts.set(row,headings.length?raw.slice(0,first).trim():raw);
++         headings.forEach((h,i)=>{
++           const body=raw.slice(h.index+h[0].length,headings[i+1]?.index??raw.length).trim();
++           if(body)parts.set(cleanName(h[1]),body);
++         });
++       }
+        return rows.filter(f=>f.type!=='advancement'&&Number(f.unlock_level||1)<=c.level).map((f,i)=>{
+@@ -195,3 +207,3 @@
+          const old=data[kind].find(x=>x.level===level&&cleanName(x.name)===cleanName(name));
+-         const text=f.description||f.summary;
++         const text=parts.get(cleanName(name))||texts.get(f);
+          return {...old,key:'saved-'+kind+'-'+i,name,level,html:text?'<p>'+esc(text).replace(/\n/g,'<br>')+'</p>':old?.html||'<p>The saved rules list this unlock without a description.</p>'};
+--- a/js/core/native-class-automation.js
++++ b/js/core/native-class-automation.js
+@@ -348,2 +348,13 @@
+          panel.prepend(head);
++         const wizard=panel.querySelector('.v513-rage-panel:has([data-mode="arcane-recovery"])');
++         if(wizard){
++           wizard.querySelector('h4').textContent='Arcane Recovery';
++           wizard.querySelector('p').textContent='After studying outside combat, choose one spell level below or split the recovery between levels.';
++           for(const b of wizard.querySelectorAll('button[data-mode="arcane-recovery"]'))if(+b.dataset.level)b.textContent='Level '+b.dataset.level;
++           const field=wizard.querySelector('[data-recovery-levels]');
++           if(field){
++             const split=document.createElement('details');split.innerHTML='<summary>Split recovery</summary>';
++             split.append(field.parentElement);wizard.append(split);
++           }
++         }
+        }
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -812,5 +812,7 @@
+ // Use a clean, compact hero and focus important actions. Leave Portrait and Export available under More.
+-renderSheetV220=function(id){if(sheetV220LastId!==id){sheetV220LastId=id;sheetV220Tab='overview';}const c=db.characters.find(x=>x.id===id);if(!c)return pageHeader('CHARACTER RECORD','Not found','')+empty('Unknown character','This record is not available.','/characters','Back to characters');const sections=[['overview','Overview'],['resources','Resources'],['abilities','Abilities & skills'],['features','Features & feats'],['equipment','Equipment'],['chronicle','Chronicle & review']];const tab=sections.some(x=>x[0]===sheetV220Tab)?sheetV220Tab:'overview',species=c.className==='Shaman'?'shaman':c.className==='Bloodforger'?'bloodforger':'general',path=v226SpecName(c),hasPaths=v226SpecOptions(c).length>0;let status=c.status==='Pending'?'Awaiting DM approval':'Approved record';
++renderSheetV220=function(id){if(sheetV220LastId!==id){sheetV220LastId=id;sheetV220Tab='overview';}const c=db.characters.find(x=>x.id===id);if(!c)return pageHeader('CHARACTER RECORD','Not found','')+empty('Unknown character','This record is not available.','/characters','Back to characters');const sections=[['overview','Overview'],['resources','Resources'],['abilities','Abilities & skills'],['features','Features & feats'],['equipment','Equipment'],['chronicle',window.BabylonRoster?.desktop()?'Advancement':'Chronicle & review']];
++ if(window.BabylonRoster?.desktop()&&window.BabylonTabs?.prefs(c.id).story)sections.push(['story','Backstory']);
++ const tab=sections.some(x=>x[0]===sheetV220Tab)?sheetV220Tab:'overview',species=c.className==='Shaman'?'shaman':c.className==='Bloodforger'?'bloodforger':'general',path=v226SpecName(c),hasPaths=v226SpecOptions(c).length>0;let status=c.status==='Pending'?'Awaiting DM approval':'Approved record';
+  let pathLabel=path?`<strong>Path:</strong> ${safe(path)}`:hasPaths?'<strong>Specialisation:</strong> Not yet selected':c.className==='Bloodforger'?'<strong>Discipline trees:</strong> See Features & feats':'<strong>Class progression:</strong> See Features & feats';
+- return `<div class="sheet20" data-sheet-class="${species}">${pageHeader('THE ADVENTURER’S RECORD','Character Sheet','Your character, ready for the table.')}<section class="sheet20-hero sheet226-hero"><div class="sheet20-hero-left">${ledgerPortrait(c,true)}<div class="sheet20-hero-copy"><div class="sheet226-classline">${safe(c.ancestry)} <span aria-hidden="true">·</span> ${safe(c.className)}</div><h2>${safe(c.name)}</h2><div class="sheet226-pathline">${pathLabel}</div><p>${c.pronouns?safe(c.pronouns)+' · ':''}${c.concept?safe(c.concept):'Level '+Number(c.level||1)+' adventurer'}</p><div class="sheet20-badges"><span class="sheet20-badge">LEVEL ${Math.max(1,Number(c.level)||1)}</span><span class="sheet20-badge ${c.status==='Pending'?'pending':'approved'}">${safe(status)}</span><span class="sheet20-badge">${safe(db.campaigns.find(x=>x.id===c.campaign)?.name||'Campaign')}</span></div></div></div><div class="sheet226-hero-actions">${lnk('/characters','← Ledger','btn ghost small')}${lnk('/party','Session Room ↗','btn primary small')}${sheetV220CanEdit(c)?`<button data-v226-edit="${safe(c.id)}" type="button" class="btn ghost small">Edit character</button><details class="sheet226-more"><summary>More ···</summary><div class="sheet226-more-items"><button data-action="ledgerPortrait" data-id="${safe(c.id)}">Change portrait</button><button data-action="ledgerExport" data-id="${safe(c.id)}">Export character JSON</button></div></details>`:''}</div></section><div class="sheet20-tabs" role="tablist" aria-label="Character sheet sections">${sections.map(([key,name])=>`<button role="tab" aria-selected="${key===tab}" class="${key===tab?'active':''}" data-action="sheetTab" data-value="${key}">${name}</button>`).join('')}</div><div class="sheet20-content">${tab==='abilities'?sheetV220Abilities(c):tab==='features'?sheetV222FeaturesPage(c):tab==='equipment'?sheetV220Equipment(c):tab==='chronicle'?sheetV220Chronicle(c):tab==='resources'?sheetV220ResourcesPanel(c):sheetV220Overview(c)}</div><p class="sheet20-footer-note">Character records are saved online to your verified campaign. Some reference rules remain text-only pending the final import.</p></div>${foot()}`;};
++ return `<div class="sheet20" data-sheet-class="${species}">${pageHeader('THE ADVENTURER’S RECORD','Character Sheet','Your character, ready for the table.')}<section class="sheet20-hero sheet226-hero"><div class="sheet20-hero-left">${ledgerPortrait(c,true)}<div class="sheet20-hero-copy"><div class="sheet226-classline">${safe(c.ancestry)} <span aria-hidden="true">·</span> ${safe(c.className)}</div><h2>${safe(c.name)}</h2><div class="sheet226-pathline">${pathLabel}</div><p>${c.pronouns?safe(c.pronouns)+' · ':''}${c.concept?safe(c.concept):'Level '+Number(c.level||1)+' adventurer'}</p><div class="sheet20-badges"><span class="sheet20-badge">LEVEL ${Math.max(1,Number(c.level)||1)}</span><span class="sheet20-badge ${c.status==='Pending'?'pending':'approved'}">${safe(status)}</span><span class="sheet20-badge">${safe(db.campaigns.find(x=>x.id===c.campaign)?.name||'Campaign')}</span></div></div></div><div class="sheet226-hero-actions">${lnk('/characters','← Ledger','btn ghost small')}${lnk('/party','Session Room ↗','btn primary small')}${sheetV220CanEdit(c)?`<button data-v226-edit="${safe(c.id)}" type="button" class="btn ghost small">Edit character</button><details class="sheet226-more"><summary>More ···</summary><div class="sheet226-more-items"><button data-action="ledgerPortrait" data-id="${safe(c.id)}">Change portrait</button><button data-action="ledgerExport" data-id="${safe(c.id)}">Export character JSON</button></div></details>`:''}</div></section><div class="sheet20-tabs" role="tablist" aria-label="Character sheet sections">${sections.map(([key,name])=>`<button role="tab" aria-selected="${key===tab}" class="${key===tab?'active':''}" data-action="sheetTab" data-value="${key}">${name}</button>`).join('')}</div><div class="sheet20-content">${tab==='abilities'?sheetV220Abilities(c):tab==='features'?sheetV222FeaturesPage(c):tab==='equipment'?sheetV220Equipment(c):(tab==='chronicle'||tab==='story')?sheetV220Chronicle(c):tab==='resources'?sheetV220ResourcesPanel(c):sheetV220Overview(c)}</div><p class="sheet20-footer-note">Character records are saved online to your verified campaign. Some reference rules remain text-only pending the final import.</p></div>${foot()}`;};
+ // Edit character form with two explicit HP methods instead of a dropdown.
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -627,2 +627,104 @@
+   let playObserver;
++  const tabKey=id=>'babylon-sheet:'+JSON.stringify([identity()?.id,id]);
++  const tabId=b=>b.dataset.value||(b.hasAttribute('data-tv270-divine-tab')?'divine':'spells');
++  function prefs(id){
++    try{const p=JSON.parse(localStorage.getItem(tabKey(id)));if(Array.isArray(p?.order))return p}catch{}
++    return {order:[],story:false};
++  }
++  window.BabylonTabs={prefs};
++  function editTabs(tabs,id){
++    const dlg=document.createElement('dialog');dlg.className='by-tabs-editor';
++    const p=prefs(id),list=Array.from(tabs.querySelectorAll('button[role=tab]'),b=>[tabId(b),b.textContent]);
++    if(!list.some(([k])=>k==='story'))list.push(['story','Backstory']);
++    dlg.innerHTML='<h2>Arrange sheet tabs</h2><p>Saved for this character in this browser.</p><div></div><label><input type="checkbox"> Show Backstory as a separate tab</label><footer><button>Reset</button><button>Cancel</button><button class="btn primary">Save layout</button></footer>';
++    const box=dlg.querySelector('div'),check=dlg.querySelector('input');
++    check.checked=p.story;
++    function draw(){
++      box.replaceChildren();
++      list.forEach(([k,name],i)=>{
++        const row=document.createElement('div');row.textContent=name;
++        for(const step of [-1,1]){
++          const b=document.createElement('button');b.textContent=step<0?'↑':'↓';
++          b.setAttribute('aria-label','Move '+name+(step<0?' left':' right'));b.disabled=!list[i+step];
++          b.onclick=()=>{list.splice(i+step,0,list.splice(i,1)[0]);draw();box.children[i+step].querySelector('button:not(:disabled)')?.focus()};
++          row.append(b);
++        }
++        box.append(row);
++      });
++    }
++    draw();
++    const [reset,cancel,save]=dlg.querySelectorAll('footer button');
++    cancel.onclick=()=>dlg.close();
++    reset.onclick=()=>{check.checked=false;const keys=['overview','resources','abilities','features','bloodtree','equipment','chronicle','divine','spells','story'];list.sort((a,b)=>keys.indexOf(a[0])-keys.indexOf(b[0]));draw()};
++    save.onclick=()=>{
++      localStorage.setItem(tabKey(id),JSON.stringify({order:list.map(x=>x[0]),story:check.checked}));
++      dlg.close();
++      if(!check.checked&&sheetV220Tab==='story')sheetV220Tab='overview';
++      renderPage(false);
++    };
++    dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal();
++  }
++  function prepareSheet(root,id){
++    const tabs=root.querySelector('.sheet20-tabs'),sheet=tabs?.closest('.sheet20');
++    if(!sheet)return;
++    window.TerravaleV270Divine?.renderSheet?.();
++    const p=prefs(id),content=sheet.querySelector('.sheet20-content');
++    const current=tabs.querySelector('[aria-selected=true]')?.dataset.value;
++    if(current==='story'||current==='chronicle'){
++      const columns=content.querySelector('.sheet20-columns');
++      if(columns){
++        if(current==='story'){
++          columns.lastElementChild.remove();columns.classList.add('by-story');
++        }else{
++          const history=columns.firstElementChild;
++          const record=document.createElement('details');record.className='by-record';
++          record.innerHTML='<summary>Starting record & review notes</summary>';
++          record.append(columns.lastElementChild);
++          columns.replaceWith(record);
++          if(!p.story){
++            const story=document.createElement('details');story.className='by-record';
++            story.innerHTML='<summary>Backstory</summary>';story.append(history);record.before(story);
++          }
++        }
++      }
++    }
++    const arrange=document.createElement('button');arrange.type='button';arrange.className='by-arrange';
++    arrange.textContent='⇄';arrange.title='Arrange sheet tabs';arrange.setAttribute('aria-label',arrange.title);
++    arrange.onclick=()=>editTabs(tabs,id);
++    tabs.after(arrange);
++    const order=()=>{
++      const rank=b=>{const i=p.order.indexOf(tabId(b));return i<0?99:i};
++      const nodes=Array.from(tabs.querySelectorAll('button[role=tab]')),sorted=[...nodes].sort((a,b)=>rank(a)-rank(b));
++      if(nodes.some((n,i)=>n!==sorted[i]))tabs.append(...sorted);
++    };
++    order();
++    const observer=new MutationObserver(order);observer.observe(tabs,{childList:true});
++    // Preserve the previous tab bar geometry until the class-specific tabs exist.
++    const prior=lastTabs?.id===id?lastTabs.node:null;
++    // Keep the spell tab present across consecutive renders for this same
++    // character. A second mount may supersede the first after a class choice.
++    const spell=prior?.querySelector('[data-v542=tab]');
++    if(spell&&!tabs.querySelector('[data-v542=tab]')){
++      const button=spell.cloneNode(true);
++      button.classList.remove('active');button.setAttribute('aria-selected','false');
++      tabs.append(button);order();
++    }
++    if(!prior){const reserve=document.createElement('div');reserve.className='by-prior';reserve.setAttribute('aria-hidden','true');tabs.before(reserve);tabs.hidden=true}
++    if(prior){
++      const copy=prior.cloneNode(true);copy.className='by-prior';copy.inert=true;copy.setAttribute('aria-hidden','true');
++      for(const b of copy.children){
++        const key=tabId(b);for(const attr of Object.keys(b.dataset))delete b.dataset[attr];
++        b.removeAttribute('role');b.className='';b.setAttribute('aria-selected',String(key===current));
++      }
++      tabs.before(copy);tabs.hidden=true;
++    }
++    const done=()=>{
++      if(!tabs.isConnected)return;
++      order();tabs.hidden=false;sheet.querySelector('.by-prior')?.remove();
++      lastTabs={id,node:tabs};sheet.classList.remove('by-loading');
++    };
++    sheet.classList.add('by-loading');
++    return done;
++  }
++  let lastTabs;
+   function playFrame(root,path){
+@@ -830,3 +932,10 @@
+     if (p==='/party' || /^\/characters\/[^/]+/.test(p))
+-      setTimeout(()=>window.LivingCodexNativeAutomation?.mount(p),0);
++    {
++      const finish=widePlay()&&p!=='/party'&&prepareSheet(nativeRoot,decodeURIComponent(p.split('/')[2]));
++      setTimeout(async()=>{
++        if(route()!==p)return;
++        try{await window.LivingCodexNativeAutomation?.mount(p)}
++        finally{if(finish)requestAnimationFrame(finish)}
++      },0);
++    }
+     // V4.5 owns the campaign overview/ruleset banner and creation form.
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -559 +559,68 @@
+ }
++
++@media(min-width:1024px){
++ #pageRoot .sheet20{position:relative}
++ #pageRoot .sheet20 :is(.sheet20-tabs,.by-prior){width:calc(100% - 56px)!important;box-sizing:border-box;display:flex!important;gap:3px;padding:5px;border:1px solid var(--edge);background:var(--panel);height:54px;align-items:stretch;border-radius:12px;margin:0 0 14px}
++ #pageRoot .sheet20 :is(.sheet20-tabs,.by-prior)>button{flex:1 1 0;min-width:0;padding:3px!important;line-height:16px;white-space:normal;text-align:center;border:0;font:600 14px var(--by-font);background:transparent;color:var(--soft);border-radius:8px}
++ #pageRoot .sheet20 :is(.sheet20-tabs,.by-prior)>button[aria-selected=true]{color:var(--accent);background:var(--by-tint)}
++ #pageRoot .sheet20 .sheet20-tabs[hidden]{display:none!important}
++ #pageRoot .sheet20.by-loading :is(.sheet20-content,.tv270-divine-sheet){visibility:hidden}
++ #pageRoot .by-arrange{position:absolute;right:0;margin-top:-68px;width:48px;height:54px;border-radius:12px;background:var(--panel);border:1px solid var(--edge);color:var(--accent);font-size:24px;cursor:pointer}
++ .by-tabs-editor{background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-radius:16px;padding:24px;width:410px;max-height:88vh;overflow:auto}
++ .by-tabs-editor::backdrop{background:#0008}
++ .by-tabs-editor>div>div,.by-tabs-editor footer{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--edge)}
++ .by-tabs-editor button{cursor:pointer;color:inherit;background:var(--by-tint);border:1px solid var(--edge);border-radius:8px;padding:6px 12px}
++ .by-tabs-editor button:first-child{margin-left:auto}
++ .by-tabs-editor button:disabled{opacity:.35}
++ .by-tabs-editor label{display:flex;align-items:center;gap:9px;margin:16px 0}
++ .by-tabs-editor input{width:18px;height:18px}
++ #pageRoot .sheet20 .by-story{display:block;max-width:850px;margin:auto}
++ #pageRoot .by-story .sheet20-story{white-space:pre-wrap;font:17px/1.75 Georgia}
++ #pageRoot .by-record{border:1px solid var(--edge);border-radius:10px;background:var(--panel);padding:14px 18px}
++ #pageRoot .by-record summary,#pageRoot .v513-rage-panel summary{color:var(--accent);font-weight:600;cursor:pointer}
++ #pageRoot .tv278-player-level .v45-form{display:grid;grid-template-columns:1fr 1fr 2fr;gap:14px;align-items:start}
++ #pageRoot .sheet20 :is(.v542-sheet,.tv278-player-level,.v513-rage-panel) :is(input:not([type=checkbox]),select){border:1px solid var(--edge);background:var(--bg);color:var(--ink);padding:8px 12px;min-height:38px;border-radius:8px;max-width:100%}
++ #pageRoot .tv278-player-level label{display:grid;gap:6px}
++ #pageRoot .tv278-player-level .v543-advance-spells{padding-block:14px}
++ #pageRoot .v543-advance-spells input{width:50%;margin:10px 14px 10px 0}
++ #pageRoot .v543-advance-spells .v512-choice-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px}
++ #pageRoot .by-spell-choice{display:flex;align-items:center;gap:6px;background:var(--bg);padding:8px;border-radius:8px}
++ #pageRoot .by-spell-choice strong{flex:1;font-size:14px}
++ #pageRoot .by-spell-choice button{font-size:12px;padding:6px}
++ #pageRoot .sheet20 .v542-sheet{display:grid;grid-template-columns:minmax(300px,32%) minmax(0,1fr);gap:14px;align-items:start}
++ #pageRoot .by-casting{grid-column:1;grid-row:1/4;display:grid;gap:12px;min-width:0}
++ #pageRoot .v542-sheet :is(.by-learned,.by-choose){grid-column:2}
++ #pageRoot .sheet20 .v542-sheet .panel{border:1px solid var(--edge);border-radius:14px;background:var(--panel);padding:18px;margin:0;min-width:0}
++ #pageRoot .sheet20 .v542-sheet h2{font:26px Georgia;margin:8px 0}
++ #pageRoot .sheet20 .v542-sheet h3{font:23px Georgia;margin:0 0 10px}
++ #pageRoot .v542-sheet .by-spell-filters{display:grid;grid-template-columns:1fr auto auto;gap:7px;margin:12px 0}
++ #pageRoot .v542-sheet #v542-sheet-options{max-height:46vh;overflow:auto;display:block}
++ #pageRoot .v542-sheet .by-spell{border-bottom:1px solid var(--edge);padding:10px}
++ #pageRoot .by-spell summary{cursor:pointer}
++ #pageRoot .by-spell summary small{float:right;color:var(--soft)}
++ #pageRoot .by-spell section{padding:14px 0}
++ #pageRoot .by-spell button{float:right;color:var(--accent)}
++ #pageRoot .v542-sheet .v542-sheet-row[hidden]{display:none!important}
++ #pageRoot .v542-sheet .by-learned{max-height:44vh;overflow:auto}
++ #pageRoot .sheet20 .v55-auto-rest{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
++ #pageRoot .sheet20 .v55-auto-rest small{flex-basis:100%}
++ #pageRoot .v513-rage-panel details>span{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
++}
++@media(min-width:1024px){
++ #pageRoot .sheet20 .tv278-player-level .tv278-actions{display:grid!important;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
++ #pageRoot .sheet20 .tv278-actions>.btn{justify-self:start}
++ #pageRoot .sheet20 .tv278-actions .v45-form{width:100%;grid-template-columns:180px 200px 1fr;align-items:start}
++ #pageRoot .sheet20 .tv278-actions .v543-advance-spells{padding:12px 0;border-top:1px solid var(--edge);min-width:0}
++ #pageRoot .sheet20 .tv278-actions .v543-advance-spells h4{font:21px Georgia;margin:0}
++ #pageRoot .by-record+.by-record{margin-top:8px}
++ #pageRoot .sheet20 .by-record:has(~.tv278-player-level){margin-top:8px}
++ #pageRoot .v542-sheet .by-spell section{display:flow-root}
++ #pageRoot .v542-sheet .by-spell .v546-spell-heading{display:block}
++ #pageRoot .v542-sheet .by-spell :is(.v546-level-mark,.v546-spell-ref){display:none}
++ #pageRoot .v542-sheet .by-spell .v542-stat{grid-template-columns:1fr 1fr}
++ #pageRoot .by-spell-kinds{display:flex;gap:6px;margin-bottom:12px}
++ #pageRoot .by-spell-kinds button[aria-pressed=true]{background:var(--by-tint);color:var(--accent)}
++ #pageRoot .sheet20-content .v55-auto-character .v513-rage-panel>.v59-spend-group{display:flex;gap:6px;flex-wrap:wrap}
++ #pageRoot .sheet20-content .v513-rage-panel .v59-spend-group button{background:var(--by-tint);color:var(--accent);border:1px solid var(--edge);border-radius:8px}
++ #pageRoot .sheet20-content .v513-rage-panel .v59-spend-group button:disabled{opacity:.55}
++}
