@@ -1,0 +1,195 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.19</title>
++<title>Babylon · Living Codex V5.77.20</title>
+ <!--
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -114,4 +114,104 @@
+ // Session casting is scoped to the seat, independently of sheet navigation and DM inspection.
++// Keep the cast and its adjudication separate. Only the DM can commit health changes.
++function mountEffects(root){
++ const bar=root.querySelector('.sr-pulse-head');
++ if(!bar)return;
++ bar.querySelector('.bt-effects')?.remove();
++ const r=getRoom(),campaign=db.campaign;
++ const casts=r.events.filter(event=>event.type==='spell'&&event.cast?.name).reverse();
++ if(db.role!=='dm'||!casts.length||!r.queue.length)return;
++ const launch=document.createElement('button');
++ launch.className='bt-effects';launch.type='button';launch.textContent='Spell effects';
++ bar.lastElementChild.before(launch);
++ launch.onclick=()=>{
++   if(db.role!=='dm'||campaign!==db.campaign)return;
++   const d=document.createElement('dialog');d.className='bt-book bt-resolution';d.setAttribute('aria-label','Spell effects');
++   d.innerHTML=`<header><div><small>Dungeon Master · Round ${Number(r.round)}</small><h2>Spell effects</h2></div><button data-close>Close ×</button></header>
++   <div class="br-grid"><aside><h3>Recent casts</h3><nav></nav></aside>
++   <section><div class="br-cast"></div><h3>Choose a target</h3><div class="br-targets"></div>
++   <form><div class="br-mode"><button type="button" data-effect="damage">Damage</button><button type="button" data-effect="heal">Heal</button></div>
++   <label>Amount or dice<input aria-label="Amount or dice" required maxlength="20" placeholder="12 or 2d6+3" autocomplete="off"></label>
++   <button type="button" data-roll>Roll</button><output></output><div class="br-preview" role="status"></div>
++   <button type="submit" data-apply disabled>Apply</button></form></section></div>
++   <footer>Enter the final amount after saves and resistances. Each target can receive one HP change per cast.</footer>`;
++   root.append(d);d.onclose=()=>d.remove();
++   const q=s=>d.querySelector(s),field=q('input'),apply=q('[data-apply]'),preview=q('.br-preview');
++   let event,seat,mode='damage',rolled=null,busy=false;
++   const valid=()=>d.open&&d.isConnected&&route()==='/party'&&db.role==='dm'&&db.campaign===campaign&&getRoom()===r&&r.events.includes(event)&&r.queue.includes(seat);
++   const spent=p=>event.cast.results.find(v=>v.id===p.id);
++   const amount=()=>rolled??(/^\d+$/.test(field.value.trim())?Number(field.value):0);
++   const dice=()=>/^(\d{1,2})?d(4|6|8|10|12|20|100)([+-]\d{1,3})?$/i.exec(field.value.replace(/\s/g,''));
++   function update(){
++     const n=amount(),match=dice();
++     q('[data-roll]').disabled=busy||!match||Number(match[1])===0;
++     apply.disabled=true;apply.textContent=mode==='damage'?'Apply damage':'Apply healing';
++     for(const b of d.querySelectorAll('[data-effect]'))b.setAttribute('aria-pressed',String(b.dataset.effect===mode));
++     if(!valid()){preview.textContent='The encounter has changed. Reopen Spell effects.';return}
++     const prior=spent(seat),h=roomHP(seat),ch=roomCharacter(seat);
++     if(prior){preview.textContent=seat.name+' · '+prior.text+' already applied';return}
++     if(!n||n>9999){preview.textContent=match?'Roll to preview the result.':'Enter 1–9999 HP or a dice expression.';return}
++     const temp=Number(ch?.sheetV220?.tempHp||0),absorbed=mode==='damage'?Math.min(n,temp):0;
++     const after=mode==='damage'?Math.max(0,h.hp-n+absorbed):Math.min(h.max,h.hp+n);
++     preview.textContent=seat.name+' · '+h.hp+' → '+after+' HP'+(absorbed?' · '+absorbed+' absorbed by temporary HP':'')+(mode==='damage'&&!h.hp&&ch?' · Damage at zero HP can cause a failed death save.':'');
++     apply.disabled=busy||(mode==='heal'&&h.hp>=h.max);
++   }
++   function pick(p){
++     seat=p;
++     for(const b of q('.br-targets').children)b.setAttribute('aria-pressed',String(b.dataset.targetId===seat.id));
++     update();
++   }
++   function show(next){
++     event=next;field.value='';rolled=null;q('output').textContent='';
++     for(const b of q('nav').children)b.setAttribute('aria-pressed',String(b.dataset.castId===event.id));
++     const cast=event.cast;
++     q('.br-cast').innerHTML=`<h2>${e(cast.name)}</h2><p>${e(event.who)} · ${cast.level?'Level '+Number(cast.level):'Cantrip'}${cast.dc!=null?' · Save DC '+Number(cast.dc):''}</p>`;
++     const targets=q('.br-targets');targets.replaceChildren();
++     const named=p=>cast.targets.includes(p.id);
++     const seats=[...r.queue].sort((a,b)=>Number(named(b))-Number(named(a)));
++     for(const p of seats){
++       const h=roomHP(p),b=document.createElement('button');b.dataset.targetId=p.id;
++       b.innerHTML=`<strong>${e(p.name)}</strong><small>${spent(p)?'✓ '+e(spent(p).text):(named(p)?'Target · ':'')+h.hp+' / '+h.max+' HP'}</small>`;
++       b.onclick=()=>pick(p);targets.append(b);
++     }
++     pick(seats.find(p=>named(p)&&!spent(p))||seats[0]);
++   }
++   for(const item of casts){
++     const b=document.createElement('button');b.dataset.castId=item.id;
++     b.innerHTML=`<strong>${e(item.cast.name)}</strong><small>Round ${Number(item.round)} · ${e(item.who)}</small>`;
++     b.onclick=()=>show(item);q('nav').append(b);
++   }
++   q('[data-close]').onclick=()=>d.close();
++   field.oninput=()=>{rolled=null;q('output').textContent='';update()};
++   for(const b of d.querySelectorAll('[data-effect]'))b.onclick=()=>{mode=b.dataset.effect;update()};
++   q('[data-roll]').onclick=()=>{
++     const m=dice();if(!m)return;
++     const rolls=Array.from({length:Number(m[1]||1)},()=>1+Math.floor(Math.random()*Number(m[2])));
++     rolled=Math.max(0,rolls.reduce((n,v)=>n+v,Number(m[3]||0)));
++     q('output').textContent=rolls.join(' + ')+(m[3]||'')+' = '+rolled;update();
++   };
++   q('form').onsubmit=async ev=>{
++     ev.preventDefault();update();if(apply.disabled||busy||!valid()||spent(seat))return;
++     const n=amount(),ch=roomCharacter(seat),h=roomHP(seat);
++     const text=mode==='damage'?n+' damage':Math.min(n,h.max-h.hp)+' healing';
++     const record={id:seat.id,text};
++     busy=true;d.querySelectorAll('button,input').forEach(b=>b.disabled=true);
++     d.oncancel=ev=>ev.preventDefault();
++     const label=event.cast.name+' → '+seat.name+' · '+text+(rolled!==null?' ('+field.value.trim()+')':'');
++     const actor=event.who;
++     if(storedCombatant(ch)){
++       if(!await sendCombat(ch,mode,n)){d.close();return}
++     }else if(seat.npc)roomSetHealth(seat,mode==='damage'?-n:n);
++     else{d.close();toast('No saved character for this target.');return}
++     event.cast.results.push(record);
++     if(db.campaign!==campaign||getRoom()!==r)return;
++     roomEvent('spell-effect',label,actor);roomWrite(actor,label,'system');
++     d.close();if(route()==='/party')renderPage(false);
++   };
++   d.showModal();show(casts[0]);
++ };
++}
++
+ let openBookFor=null;
+ function mountRoom(root,characters,campaigns,mutable){
++ mountEffects(root);
+  const strip=root.querySelector('.bt-roller');
+@@ -152,2 +252,18 @@
+    d.onclose=()=>d.remove();
++   const targets=document.createElement('details');targets.className='bt-aim';
++   targets.innerHTML='<summary>Targets · Optional</summary><div></div>';
++   const marked=new Set();
++   for(const p of getRoom().queue){
++     const b=document.createElement('button');b.textContent=p.name;b.type='button';b.dataset.aim=p.id;
++     b.setAttribute('aria-pressed','false');
++     b.onclick=()=>{
++       if(marked.has(p.id))marked.delete(p.id);else marked.add(p.id);
++       b.setAttribute('aria-pressed',String(marked.has(p.id)));
++       targets.querySelector('summary').textContent='Targets · '+(marked.size||'Optional');
++     };
++     targets.lastElementChild.append(b);
++   }
++   q('.bt-budget').append(targets);
++   d.addEventListener('click',ev=>{if(!targets.contains(ev.target))targets.open=false});
++   status.textContent='Targets are optional. The DM can apply damage or healing from Combat activity.';
+    let busy=false;
+@@ -166,4 +282,8 @@
+        const backlash=result.data?.spell_overcast_result;
++       if(backlash&&!backlash.success)message=c.name+' fails to cast '+s.name;
+        if(backlash)message+=' · '+backlash.outcome+' · +'+backlash.gain+' strain';
+-       roomWrite(c.name,message,'system');roomEvent('spell',message,c.name);
++       const aimed=getRoom().queue.filter(p=>marked.has(p.id));
++       const cast=s&&(!backlash||backlash.success)?{name:s.name,level,dc:x.saveDC,targets:aimed.map(p=>p.id),results:[]}:null;
++       if(cast&&aimed.length)message+=' → '+aimed.map(p=>p.name).join(', ');
++       roomWrite(c.name,message,'system');roomEvent('spell',message,c.name,cast);
+        d.close();
+@@ -175,2 +295,4 @@
+    function read(s){
++     marked.clear();targets.querySelector('summary').textContent='Targets · Optional';
++     for(const b of targets.querySelectorAll('button'))b.setAttribute('aria-pressed','false');
+      for(const b of list.children)b.setAttribute('aria-pressed',String(b.dataset.id===s?.id));
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -183,3 +183,3 @@
+  const r=getRoom();r.chat.push({id:key('room'),who,text,when:'Just now',type,...extra});r.chat=r.chat.slice(-150);persist()}
+-function roomEvent(type,text,who='Table'){const r=getRoom();r.events.push({id:key('event'),type,text,who,round:r.round});r.events=r.events.slice(-60);persist()}
++function roomEvent(type,text,who='Table',cast=null){const r=getRoom();r.events.push({id:key('event'),type,text,who,round:r.round,...(cast?{cast}:{})});r.events=r.events.slice(-60);persist()}
+ function roomRoll(faces=20,mod=0,count=1,label='Dice roll',share=true,attack=null){
+@@ -477,3 +477,3 @@
+  <span class="sr-portrait"><span class="sr-portrait-orbit"></span><span class="sr-portrait-letter">${safe(p.name.slice(0,1))}</span></span>
+- <span class="sr-combatant-title">${safe(p.name)}</span><span class="sr-combatant-meta">${c?`${safe(c.ancestry)} · ${safe(c.className)}`:safe(p.kind||'Creature')}</span>
++ <span class="sr-combatant-title">${safe(p.name)}${tableDesktop()&&roomCanManage(p)&&c?.focusQueue?.length?`<small class="br-check">CON · DC ${Number(c.focusQueue[0].dc)}</small>`:''}</span><span class="sr-combatant-meta">${c?`${safe(c.ancestry)} · ${safe(c.className)}`:safe(p.kind||'Creature')}</span>
+  <span class="sr-combatant-hp-top"><small>${concealed?'HP concealed':h.hp+' / '+h.max+' HP'}</small><small>${states.length?states.length+' condition'+(states.length>1?'s':''):i===0?'Acting now':'Waiting'}</small></span>
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -717 +717,32 @@
+ }
++
++@media(min-width:1024px){
++ #pageRoot.page-session .bt-effects,#pageRoot .bt-book .bt-aim summary{border:1px solid var(--edge);border-radius:8px;color:var(--accent);background:var(--by-tint);font:600 13px var(--by-font);padding:7px 10px;cursor:pointer;white-space:nowrap}
++ #pageRoot.page-session .sr-pulse-head{gap:10px}
++ #pageRoot.page-session .sr-pulse-last{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
++ #pageRoot .bt-aim{margin-left:auto;position:relative}
++ #pageRoot .bt-aim>div{position:absolute;right:0;top:calc(100% + 6px);background:var(--surface);border:1px solid var(--edge);padding:10px;border-radius:12px;box-shadow:0 16px 40px #0006;max-height:39vh;overflow:auto;width:270px;display:grid;gap:5px;z-index:10}
++ #pageRoot .bt-aim button{text-align:left}
++ #pageRoot .bt-aim button[aria-pressed=true]:before{content:'✓  '}
++ #pageRoot.page-session .sr-combatant .br-check{display:inline-block;background:var(--by-tint);color:var(--accent);font:600 11px var(--by-font);padding:2px 5px;margin-left:5px;border-radius:5px}
++ #pageRoot.page-session dialog.bt-resolution{width:min(970px,94vw);max-height:92vh;overflow:auto}
++ #pageRoot .br-grid{display:grid;grid-template-columns:25% 1fr;border-block:1px solid var(--edge)}
++ #pageRoot .br-grid>aside{padding:18px 16px 18px 0;max-height:54vh}
++ #pageRoot .br-grid>section{min-width:0;padding:18px 0 18px 22px;border-left:1px solid var(--edge)}
++ #pageRoot .br-grid h3{font:600 12px var(--by-font);letter-spacing:.07em;text-transform:uppercase;color:var(--soft);margin:0 0 12px}
++ #pageRoot .br-grid .br-cast h2{font-size:26px;color:var(--accent)}
++ #pageRoot .br-cast p{margin:4px 0 18px}
++ #pageRoot .br-targets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;overflow:auto;max-height:26vh}
++ #pageRoot .bt-resolution .br-targets button{text-align:left;overflow-wrap:anywhere;padding:10px}
++ #pageRoot .bt-resolution .br-targets small{margin-top:4px;font-weight:400;color:var(--soft)}
++ #pageRoot .br-grid form{border-top:1px solid var(--edge);padding-top:15px;margin-top:16px;display:grid;grid-template-columns:auto 1fr auto;align-items:end;gap:10px}
++ #pageRoot .br-grid form label{font-size:12px;display:grid;gap:5px}
++ #pageRoot .br-grid form :is(button,input){height:39px}
++ #pageRoot .br-grid form output{grid-column:1/-1;overflow-wrap:anywhere;color:var(--accent)}
++ #pageRoot .br-grid form output:empty{display:none}
++ #pageRoot .br-preview{grid-column:1/3;align-self:center}
++ #pageRoot .br-grid form [data-apply]{justify-self:end;color:var(--accent);background:var(--by-tint)}
++ #pageRoot .br-grid form [data-effect=damage][aria-pressed=true]{background:#ad2635;color:white;border-color:#cf495b}
++ #pageRoot .br-grid form [data-effect=heal][aria-pressed=true]{background:#26634c;color:white;border-color:#478a6c}
++ #pageRoot .bt-resolution footer{border:0}
++}

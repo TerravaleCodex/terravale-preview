@@ -7,7 +7,7 @@ The live Codex is a campaign and character platform, public lore library and Tv5
 - Repository: [terravale-preview](https://github.com/TerravaleCodex/terravale-preview)
 - Live entrance: https://terravalecodex.github.io/terravale-preview/
 - The root now offers both workspaces. Preserve V2 hash links and authentication callbacks. Retired paths use site-overrides/legacy-entry.html.
-- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.19 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
+- Local-only development preview at /terravale-preview/babylon/ built with tools/build-babylon.py from the checksum-pinned V5.77.3 runtime archive plus reviewed V5.77.4 through V5.77.20 patches. Only ship reviewed static app files. Never include browser exports or live connections. Preserve the preview storage namespace across updates.
 - Public V2 dashboard: https://terravalecodex.github.io/terravale-preview/veiled-codex/
 - `.preview-v239-approved/`: approved source baseline and manifest used by the build.
 - `site-overrides/`: scoped versioned JS/CSS, public-safe datasets, entrance assets and auth integrations. Current UI work generally belongs here.
@@ -86,3 +86,7 @@ Desktop Forge clarifies optional player choices, aligns spell components and off
 ## Babylon V5.77.19
 
 Desktop Session Room offers a six-option visual layout selector and ready spells for the rolling character. Casts and concentration use the existing character-state operations. Regular sheet editing and specialist spell controls remain on the sheet. No demo spell list has been auto-granted.
+
+## Babylon V5.77.20
+
+The desktop Session Room accepts optional initiative targets on new casts. Combat activity exposes Spell effects to DMs. The character HP path uses the existing combat health operation and concentration queue. HP adjustments for creatures use local initiative state. One application per cast and target is tracked in the local combat log. Attack, save and resistance decisions remain with the DM.
