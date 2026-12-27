@@ -1,0 +1,319 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.20</title>
++<title>Babylon · Living Codex V5.77.21</title>
+ <!--
+--- a/js/core/campaigns.js
++++ b/js/core/campaigns.js
+@@ -261,2 +261,3 @@
+       '<p>'+(existing?'Your copy keeps your changes. The original party is shown below.':'Import seven approved characters into a separate campaign in this browser. You control the table and all seven sheets.')+'</p>'+status()+
++      '<p>Try casting from Characters. Open Aster, Elira or Pip and choose a spell under Ready spells on Overview.</p>'+
+       '<h2>Original party</h2>'+presets.map(p=>{
+--- a/js/core/offline-database.js
++++ b/js/core/offline-database.js
+@@ -989,2 +989,37 @@
+   }
++  // Only fill untouched Wayfarer records. An explicitly emptied book must stay empty.
++  function starterMagic(ch,campaign,state){
++    const engine=window.LivingCodexSpellcasting;
++    if(!engine||campaign?.wayfarers_version!==1||campaign.ruleset!=='tv5e'||!state||
++       state.spellbook!=null||state.spell_prepared!=null||state.wayfarer_magic)return;
++    const kit={
++      7:['Wizard','Mage Hand','Mending','Ray of Frost','Shield','Magic Missile','Invisibility','Fireball'],
++      3:['Bard','Vicious Mockery','Light','Mage Hand','Healing Word','Thunderwave','Faerie Fire','Invisibility'],
++      2:['Ranger','Goodberry','Cure Wounds','Fog Cloud']
++    }[ch.wayfarer_slot];
++    if(!kit)return;
++    const x=engine.context(ch,campaign,state);
++    if(x.name!==kit[0])return;
++    const known=[],prepared=[];
++    for(const name of kit.slice(1)){
++      const s=x.eligible.find(s=>s.name===name&&s.edition==='2014')||x.eligible.find(s=>s.name===name);
++      if(!s)continue;
++      try{engine.validateSelection({...x,known},s.id,true)}catch{continue}
++      known.push(s.id);
++      if(x.wizard&&s.level&&prepared.length<x.limit)prepared.push(s.id);
++    }
++    if(known.length)return {...state,wayfarer_magic:1,spellbook:known,...(x.wizard?{spell_prepared:prepared}:{})};
++  }
++  async function upgradeDemoMagic(){
++    if(!current?.id||!window.LivingCodexSpellcasting)return;
++    await transactRows(['characters','campaigns','character_state'],(rows,write)=>{
++      for(const ch of rows.characters){
++        if(!ch.wayfarer_slot||ch.owner_id!==current.id)continue;
++        const campaign=rows.campaigns.find(c=>c.id===ch.campaign_id&&c.owner_id===current.id);
++        const state=rows.character_state.find(s=>s.character_id===ch.id);
++        const updated=starterMagic(ch,campaign,state);
++        if(updated)write('character_state',updated);
++      }
++    });
++  }
+   async function openWayfarers(uid){
+@@ -1032,2 +1067,3 @@
+     });
++    await upgradeDemoMagic();
+     await refreshProfileRole();
+@@ -2794,2 +2830,3 @@
+       await seedCatalogue();
++      await upgradeDemoMagic();
+       window.TerravaleVerifiedAccount = {        
+--- a/js/core/spell-ui.js
++++ b/js/core/spell-ui.js
+@@ -115,4 +115,37 @@
+ // Keep the cast and its adjudication separate. Only the DM can commit health changes.
+-function mountEffects(root){
+- const bar=root.querySelector('.sr-pulse-head');
++function aimAt(container){
++   const targets=document.createElement('details');targets.className='bt-aim';
++   targets.innerHTML='<summary>Targets · Optional</summary><div></div>';
++   const marked=new Set();
++   for(const p of getRoom().queue){
++     const b=document.createElement('button');b.textContent=p.name;b.type='button';b.dataset.aim=p.id;
++     b.setAttribute('aria-pressed','false');
++     b.onclick=()=>{
++       if(marked.has(p.id))marked.delete(p.id);else marked.add(p.id);
++       b.setAttribute('aria-pressed',String(marked.has(p.id)));
++       targets.querySelector('summary').textContent='Targets · '+(marked.size||'Optional');
++     };
++     targets.lastElementChild.append(b);
++   }
++   container.append(targets);
++   return {targets,marked};
++}
++function recordCast(c,s,level,free,result,marked,x,focus){
++       let message=s?c.name+' casts '+s.name+(level?' · Level '+level:' · Cantrip')+(free?' · Free':''):c.name+' ends concentration on '+focus;
++       const backlash=result.data?.spell_overcast_result;
++       if(backlash&&!backlash.success)message=c.name+' fails to cast '+s.name;
++       if(backlash)message+=' · '+backlash.outcome+' · +'+backlash.gain+' strain';
++       const aimed=getRoom().queue.filter(p=>marked.has(p.id));
++       const cast=s&&(!backlash||backlash.success)?{name:s.name,level,dc:x.saveDC,targets:aimed.map(p=>p.id),results:[]}:null;
++       if(cast&&aimed.length)message+=' → '+aimed.map(p=>p.name).join(', ');
++       roomWrite(c.name,message,'system');roomEvent('spell',message,c.name,cast);
++}
++function inlinePanel(host,d){
++   host.querySelector(':scope > .bt-inline')?.close();
++   d.classList.add('bt-inline');
++   d.close=()=>{d.remove();host.classList.remove('bt-reading')};
++   host.classList.add('bt-reading');host.append(d);host.scrollTop=0;
++}
++function mountEffects(root,sheetBar=null){
++ const bar=sheetBar||root.querySelector('.sr-pulse-head');
+  if(!bar)return;
+@@ -124,7 +157,7 @@
+  launch.className='bt-effects';launch.type='button';launch.textContent='Spell effects';
+- bar.lastElementChild.before(launch);
++ if(sheetBar)bar.append(launch);else bar.lastElementChild.before(launch);
+  launch.onclick=()=>{
+    if(db.role!=='dm'||campaign!==db.campaign)return;
+-   const d=document.createElement('dialog');d.className='bt-book bt-resolution';d.setAttribute('aria-label','Spell effects');
+-   d.innerHTML=`<header><div><small>Dungeon Master · Round ${Number(r.round)}</small><h2>Spell effects</h2></div><button data-close>Close ×</button></header>
++   const d=document.createElement('section');d.className='bt-book bt-resolution';d.setAttribute('aria-label','Spell effects');
++   d.innerHTML=`<header><div><small>Dungeon Master · Round ${Number(r.round)}</small><h2>Spell effects</h2></div><button data-close>← Back</button></header>
+    <div class="br-grid"><aside><h3>Recent casts</h3><nav></nav></aside>
+@@ -136,6 +169,8 @@
+    <footer>Enter the final amount after saves and resistances. Each target can receive one HP change per cast.</footer>`;
+-   root.append(d);d.onclose=()=>d.remove();
++   const host=sheetBar?sheetBar.closest('.sheet20-content'):root.querySelector('.sr-focus');
++   if(!host)return;
++   const path=route();inlinePanel(host,d);
+    const q=s=>d.querySelector(s),field=q('input'),apply=q('[data-apply]'),preview=q('.br-preview');
+    let event,seat,mode='damage',rolled=null,busy=false;
+-   const valid=()=>d.open&&d.isConnected&&route()==='/party'&&db.role==='dm'&&db.campaign===campaign&&getRoom()===r&&r.events.includes(event)&&r.queue.includes(seat);
++   const valid=()=>d.isConnected&&route()===path&&db.role==='dm'&&db.campaign===campaign&&getRoom()===r&&r.events.includes(event)&&r.queue.includes(seat);
+    const spent=p=>event.cast.results.find(v=>v.id===p.id);
+@@ -207,5 +242,5 @@
+      roomEvent('spell-effect',label,actor);roomWrite(actor,label,'system');
+-     d.close();if(route()==='/party')renderPage(false);
++     d.close();if(route()===path)renderPage(false);
+    };
+-   d.showModal();show(casts[0]);
++   show(casts[0]);
+  };
+@@ -216,6 +251,7 @@
+  mountEffects(root);
+- const strip=root.querySelector('.bt-roller');
++ const strip=root.querySelector('.sr-focus');
+  if(!strip)return;
+  strip.querySelector('.bt-magic')?.remove();
+- const seat=window.BabylonTable.actor();
++ const inspected=()=>db.role==='dm'?roomCurrentFocus():window.BabylonTable.actor();
++ const seat=inspected();
+  if(!seat||seat.npc)return;
+@@ -230,5 +266,6 @@
+  if(x.concentration){btn.textContent+=' · Concentrating';btn.title=lookup(x,x.concentration)?.name||'Concentrating'}
+- strip.append(btn);
++ const controls=strip.querySelector('.sr-focus-controls')||strip;
++ controls.prepend(btn);
+  btn.onclick=()=>{
+-   const valid=()=>strip.isConnected&&route()==='/party'&&window.BabylonTable.actor()?.id===c.id&&db.campaign===c.campaign_id&&mutable(c);
++   const valid=()=>strip.isConnected&&route()==='/party'&&inspected()?.id===c.id&&db.campaign===c.campaign_id&&mutable(c);
+    if(!valid())return;
+@@ -237,6 +274,6 @@
+    }
+-   const d=document.createElement('dialog');d.className='bt-book';d.setAttribute('aria-label','Ready spells for '+c.name);
++   const d=document.createElement('section');d.className='bt-book';d.setAttribute('aria-label','Ready spells for '+c.name);
+    const focus=lookup(x,x.concentration)?.name||x.concentration;
+    d.innerHTML=`<header><div><small>${e(c.name)} · ${e(x.name)}</small><h2>Ready spells</h2></div>
+-     <a href="#/characters/${encodeURIComponent(c.id)}">Spellbook ↗</a><button data-close>Close ×</button></header>
++     <a href="#/characters/${encodeURIComponent(c.id)}">Spellbook ↗</a><button data-close>← Back</button></header>
+      <div class="bt-budget"><strong>${x.mode==='points'?x.remaining+' / '+x.pointMax+' SP':x.slots.map(s=>'Lv '+s.spell_level+' · '+s.current+'/'+s.max).join('　')}</strong>
+@@ -247,3 +284,3 @@
+      <footer role="status">Casting spends the listed resources. Resolve targets and effects at the table.</footer>`;
+-   strip.append(d);
++   inlinePanel(strip,d);
+    const q=s=>d.querySelector(s),reader=q('article'),list=q('nav'),search=q('input'),status=q('footer');
+@@ -251,19 +288,5 @@
+    q('[data-close]').onclick=()=>d.close();
+-   d.onclose=()=>d.remove();
+-   const targets=document.createElement('details');targets.className='bt-aim';
+-   targets.innerHTML='<summary>Targets · Optional</summary><div></div>';
+-   const marked=new Set();
+-   for(const p of getRoom().queue){
+-     const b=document.createElement('button');b.textContent=p.name;b.type='button';b.dataset.aim=p.id;
+-     b.setAttribute('aria-pressed','false');
+-     b.onclick=()=>{
+-       if(marked.has(p.id))marked.delete(p.id);else marked.add(p.id);
+-       b.setAttribute('aria-pressed',String(marked.has(p.id)));
+-       targets.querySelector('summary').textContent='Targets · '+(marked.size||'Optional');
+-     };
+-     targets.lastElementChild.append(b);
+-   }
+-   q('.bt-budget').append(targets);
+-   d.addEventListener('click',ev=>{if(!targets.contains(ev.target))targets.open=false});
+-   status.textContent='Targets are optional. The DM can apply damage or healing from Combat activity.';
++
++   const {targets,marked}=aimAt(q('.bt-budget'));
++   status.textContent='Choose targets before casting. Apply HP changes in Spell effects.';
+    let busy=false;
+@@ -280,10 +303,3 @@
+        if(!valid())return;
+-       let message=s?c.name+' casts '+s.name+(level?' · Level '+level:' · Cantrip')+(free?' · Free':''):c.name+' ends concentration on '+focus;
+-       const backlash=result.data?.spell_overcast_result;
+-       if(backlash&&!backlash.success)message=c.name+' fails to cast '+s.name;
+-       if(backlash)message+=' · '+backlash.outcome+' · +'+backlash.gain+' strain';
+-       const aimed=getRoom().queue.filter(p=>marked.has(p.id));
+-       const cast=s&&(!backlash||backlash.success)?{name:s.name,level,dc:x.saveDC,targets:aimed.map(p=>p.id),results:[]}:null;
+-       if(cast&&aimed.length)message+=' → '+aimed.map(p=>p.name).join(', ');
+-       roomWrite(c.name,message,'system');roomEvent('spell',message,c.name,cast);
++       recordCast(c,s,level,free,result,marked,x,focus);
+        d.close();
+@@ -317,3 +333,3 @@
+    }
+-   search.oninput=draw;draw();d.showModal();search.focus();
++   search.oninput=draw;draw();search.focus({preventScroll:true});
+  };
+@@ -330,3 +346,3 @@
+ let desk={};
+-function organiseBook(host,x){
++function organiseBook(host,x,c){
+  const book=host.querySelector('.v542-sheet'),status=book.firstElementChild;
+@@ -361,2 +377,4 @@
+  q('.bk-bar').append(...status.children);
++ const atTable=typeof db!=='undefined'&&db.campaign===c.campaign_id&&c.status==='approved'&&getRoom().queue.some(p=>p.id===c.id);
++ if(atTable)mountEffects(host,q('.bk-bar'));
+  function select(group){
+@@ -369,2 +387,9 @@
+    if(controls.get(s.id))q('.bk-actions').append(controls.get(s.id));
++   const casts=right.querySelectorAll('[data-v542=cast],[data-v542=overcast],[data-v542=free]');
++   if(atTable&&casts.length){
++     const {marked}=aimAt(q('.bk-actions'));
++     for(const button of casts)button.logCast=(result,args)=>{
++       if(db.campaign===c.campaign_id&&args.target_character===c.id)recordCast(c,s,args.cast_level,args.free,result,marked,x);
++     };
++   }
+    for(const b of right.querySelectorAll('[data-ver]'))b.onclick=()=>{desk.pick=group[b.dataset.ver].id;select(group)};
+@@ -396,3 +421,20 @@
+  if(openBookFor===id){activeTab=id;openBookFor=null;desk={};tabs.dataset.focusBook='true'}
+- let tab=tabs.querySelector('[data-v542="tab"]');if(!tab){tab=document.createElement('button');tab.type='button';tab.setAttribute('role','tab');tab.dataset.v542='tab';tab.textContent='Spellbook';tabs.append(tab)}tab.setAttribute('aria-selected',String(activeTab===id));tab.classList.toggle('active',activeTab===id);if(activeTab!==id)return false;for(const b of tabs.querySelectorAll('button:not([data-v542="tab"])')){b.classList.remove('active');b.setAttribute('aria-selected','false')}host.innerHTML=spellbook(c,campaign,canEdit);if(window.BabylonRoster?.desktop())organiseBook(host,x);return true}
++ let tab=tabs.querySelector('[data-v542="tab"]');if(!tab){tab=document.createElement('button');tab.type='button';tab.setAttribute('role','tab');tab.dataset.v542='tab';tab.textContent='Spellbook';tabs.append(tab)}tab.setAttribute('aria-selected',String(activeTab===id));tab.classList.toggle('active',activeTab===id);if(activeTab!==id){
++  const stack=host.querySelector('.sheet20-secondary-stack');
++  if(stack&&window.BabylonRoster?.desktop()){
++    stack.querySelector('.bk-shortcuts')?.remove();
++    const shortcuts=document.createElement('section');shortcuts.className='sheet20-panel bk-shortcuts';
++    const ready=[...new Set(x.castable)].map(k=>lookup(x,k)).filter(Boolean);
++    shortcuts.innerHTML=`<header><h3>Ready spells</h3><button>Spellbook →</button></header><small>${x.mode==='points'?x.remaining+' / '+x.pointMax+' SP':x.slots.map(v=>'Lv '+v.spell_level+' · '+v.current+'/'+v.max).join('　')} · Save DC ${Number(x.saveDC)||'—'}</small><div></div>`;
++    const jump=spell=>{desk={id,mode:spell?'ready':ready.length?'book':'learn',pick:spell?.id,q:'',level:-1,kind:''};tab.click()};
++    shortcuts.querySelector('button').onclick=()=>jump();
++    for(const s of ready){
++      const item=document.createElement('button');item.textContent=(s.level?'L'+s.level:'C')+' · '+s.name;item.onclick=()=>jump(s);
++      shortcuts.querySelector('div').append(item);
++    }
++    if(!ready.length)shortcuts.querySelector('div').textContent='Open Spellbook to learn or prepare spells.';
++    stack.prepend(shortcuts);
++  }
++  return false;
++ }for(const b of tabs.querySelectorAll('button:not([data-v542="tab"])')){b.classList.remove('active');b.setAttribute('aria-selected','false')}host.innerHTML=spellbook(c,campaign,canEdit);if(window.BabylonRoster?.desktop())organiseBook(host,x,c);return true}
+ async function rerender(){if(typeof route==='function'&&/^\/characters\//.test(route()))await window.LivingCodexNativeAutomation.mount(route())}
+@@ -420,3 +462,3 @@
+ else if(a==='invoke'){if(!confirm(b.textContent+'? '+b.dataset.rule+'. Confirm conditions and any change of concentration.')){b.disabled=false;return}rpc='living_codex_invoke';args.choice_key=b.dataset.key;args.confirmed=true}
+-else if(a==='ritual-cast'){rpc='living_codex_ritual';args.spell_id=b.parentElement.querySelector('select').value;if(!confirm('Record the completed ritual and end any previous concentration?')){b.disabled=false;return}}else if(a==='grant-add'||a==='grant-remove'){rpc='living_codex_warlock_grant';args.choice_key=b.dataset.key;args.add=a==='grant-add';if(args.add)args.spell_id=b.parentElement.querySelector('select').value;if(args.add&&args.choice_key==='inscribed'&&!confirm('Confirm the DM permitted this ritual and all transcription time and costs were paid.')){b.disabled=false;return}if(!args.spell_id){b.disabled=false;return}}else if(a==='designate'){if(!confirm(b.textContent+'? '+b.dataset.rule)){b.disabled=false;return}rpc='living_codex_wizard_designate';args.choice_key=b.dataset.key;args.confirmed=true}else if(a==='add'||a==='remove')args.add=a==='add';else if(a==='prepare'||a==='unprepare'){rpc='living_codex_spellbook_prepare';args.add=a==='prepare'}else if(a==='arcanum-choose'||a==='arcanum-cast'){rpc=a==='arcanum-choose'?'living_codex_arcanum_choose':'living_codex_arcanum_cast';args.cast_level=+b.dataset.level;if(a==='arcanum-choose'){args.spell_id=b.parentElement.querySelector('select')?.value;if(!args.spell_id||!confirm('Confirm this Mystic Arcanum selection?')){b.disabled=false;return}}}else if(a==='cast'||a==='free'||a==='overcast'){if(a==='overcast'&&!confirm('Overcast? '+b.dataset.preview+' Backlash is resolved by the DM.')){b.disabled=false;return}args.overcast=a==='overcast';rpc='living_codex_spell_cast';args.cast_level=a==='free'?Number(b.dataset.level||1):+b.dataset.level;args.free=a==='free';args.metamagic_id=metaChoice||null}else if(a==='end')rpc='living_codex_spell_end_concentration';else if(a==='rest'){rpc='living_codex_class_recover';args.trigger='long-rest'}else return;try{const r=await store().rpc(rpc,args);if(r.error)throw Error(r.error.message);if(r.data?.expired?.length||a==='focus'||a==='end')await window.TerravaleV2Bridge?.syncCharacters?.();if(a==='cast'||a==='free'||a==='overcast')metaChoice='';notice=r.data?.pending?'Awaiting DM review · '+r.data.summary:a==='oracle'?r.data.oracle.last:a==='focus'?`Concentration ${r.data.focus_result.success?'held':'lost'} · d20 [${r.data.focus_result.rolls.join(', ')}] · ${r.data.focus_result.total} vs DC ${r.data.focus_result.dc}`:a==='invoke'?'Invocation recorded without spending a slot.':a==='ritual-cast'?'Ritual recorded. No spell resource spent.':a==='arcanum-cast'?'Mystic Arcanum cast recorded.':a==='arcanum-choose'?'Mystic Arcanum selected.':a==='overcast'?`Stability ${r.data.spell_overcast_result.total} vs DC ${r.data.spell_overcast_result.dc} · ${r.data.spell_overcast_result.outcome} · +${r.data.spell_overcast_result.gain} strain`:a==='cast'||a==='free'?'Cast recorded. '+(r.data.spell_metamagic?'Metamagic: −'+r.data.spell_metamagic.cost+' Sorcery Points. ':'')+'Resolve its effects at the table.':a==='rest'?'Long rest recorded.':'Spellbook updated.'}catch(err){notice=err.message}await rerender();},true);
++else if(a==='ritual-cast'){rpc='living_codex_ritual';args.spell_id=b.parentElement.querySelector('select').value;if(!confirm('Record the completed ritual and end any previous concentration?')){b.disabled=false;return}}else if(a==='grant-add'||a==='grant-remove'){rpc='living_codex_warlock_grant';args.choice_key=b.dataset.key;args.add=a==='grant-add';if(args.add)args.spell_id=b.parentElement.querySelector('select').value;if(args.add&&args.choice_key==='inscribed'&&!confirm('Confirm the DM permitted this ritual and all transcription time and costs were paid.')){b.disabled=false;return}if(!args.spell_id){b.disabled=false;return}}else if(a==='designate'){if(!confirm(b.textContent+'? '+b.dataset.rule)){b.disabled=false;return}rpc='living_codex_wizard_designate';args.choice_key=b.dataset.key;args.confirmed=true}else if(a==='add'||a==='remove')args.add=a==='add';else if(a==='prepare'||a==='unprepare'){rpc='living_codex_spellbook_prepare';args.add=a==='prepare'}else if(a==='arcanum-choose'||a==='arcanum-cast'){rpc=a==='arcanum-choose'?'living_codex_arcanum_choose':'living_codex_arcanum_cast';args.cast_level=+b.dataset.level;if(a==='arcanum-choose'){args.spell_id=b.parentElement.querySelector('select')?.value;if(!args.spell_id||!confirm('Confirm this Mystic Arcanum selection?')){b.disabled=false;return}}}else if(a==='cast'||a==='free'||a==='overcast'){if(a==='overcast'&&!confirm('Overcast? '+b.dataset.preview+' Backlash is resolved by the DM.')){b.disabled=false;return}args.overcast=a==='overcast';rpc='living_codex_spell_cast';args.cast_level=a==='free'?Number(b.dataset.level||1):+b.dataset.level;args.free=a==='free';args.metamagic_id=metaChoice||null}else if(a==='end')rpc='living_codex_spell_end_concentration';else if(a==='rest'){rpc='living_codex_class_recover';args.trigger='long-rest'}else return;try{const r=await store().rpc(rpc,args);if(r.error)throw Error(r.error.message);if(!r.data?.pending)b.logCast?.(r,args);if(r.data?.expired?.length||a==='focus'||a==='end')await window.TerravaleV2Bridge?.syncCharacters?.();if(a==='cast'||a==='free'||a==='overcast')metaChoice='';notice=r.data?.pending?'Awaiting DM review · '+r.data.summary:a==='oracle'?r.data.oracle.last:a==='focus'?`Concentration ${r.data.focus_result.success?'held':'lost'} · d20 [${r.data.focus_result.rolls.join(', ')}] · ${r.data.focus_result.total} vs DC ${r.data.focus_result.dc}`:a==='invoke'?'Invocation recorded without spending a slot.':a==='ritual-cast'?'Ritual recorded. No spell resource spent.':a==='arcanum-cast'?'Mystic Arcanum cast recorded.':a==='arcanum-choose'?'Mystic Arcanum selected.':a==='overcast'?`Stability ${r.data.spell_overcast_result.total} vs DC ${r.data.spell_overcast_result.dc} · ${r.data.spell_overcast_result.outcome} · +${r.data.spell_overcast_result.gain} strain`:a==='cast'||a==='free'?'Cast recorded. '+(r.data.spell_metamagic?'Metamagic: −'+r.data.spell_metamagic.cost+' Sorcery Points. ':'')+'Resolve its effects at the table.':a==='rest'?'Long rest recorded.':'Spellbook updated.'}catch(err){notice=err.message}await rerender();},true);
+ document.addEventListener('input',async ev=>{if(ev.target.id==='v542-search'){filter.q=ev.target.value;refreshList()}else if(ev.target.id==='v542-sheet-search'){sheetQuery=ev.target.value;const c=(await store().from('characters').select('*')).data?.find(x=>x.id===activeCharacter);if(c){const campaign=await store().get('campaigns',c.campaign_id);const host=document.getElementById('v542-sheet-options');if(host)host.innerHTML=options(eng().context(c,campaign,c.character_state||{}))}}});
+--- a/js/legacy/017-app.js
++++ b/js/legacy/017-app.js
+@@ -232,3 +232,3 @@
+ function sectionHead(ey,title,desc,action=''){return `<header class="section-head"><div><div class="eyebrow">${safe(ey)}</div><h2>${safe(title)}</h2>${desc?`<p>${safe(desc)}</p>`:''}</div>${action}</header>`}
+-function foot(){return `<footer class="v2-foot"><span><strong>The Living Codex · Offline V4</strong> · Local campaign workspace</span><span>IndexedDB · Independent V4 project</span></footer>`}
++function foot(){return `<footer class="v2-foot"><span><strong>Babylon</strong> · Local campaign workspace</span><span>Local saves only</span></footer>`}
+ function empty(title,desc,routePath='',action='Explore'){return `<div class="v2-empty">${icon('star')}<h3>${safe(title)}</h3><p>${safe(desc)}</p>${routePath?lnk(routePath,action,'btn primary'):''}</div>`}
+@@ -816,3 +816,3 @@
+  let pathLabel=path?`<strong>Path:</strong> ${safe(path)}`:hasPaths?'<strong>Specialisation:</strong> Not yet selected':c.className==='Bloodforger'?'<strong>Discipline trees:</strong> See Features & feats':'<strong>Class progression:</strong> See Features & feats';
+- return `<div class="sheet20" data-sheet-class="${species}">${pageHeader('THE ADVENTURER’S RECORD','Character Sheet','Your character, ready for the table.')}<section class="sheet20-hero sheet226-hero"><div class="sheet20-hero-left">${ledgerPortrait(c,true)}<div class="sheet20-hero-copy"><div class="sheet226-classline">${safe(c.ancestry)} <span aria-hidden="true">·</span> ${safe(c.className)}</div><h2>${safe(c.name)}</h2><div class="sheet226-pathline">${pathLabel}</div><p>${c.pronouns?safe(c.pronouns)+' · ':''}${c.concept?safe(c.concept):'Level '+Number(c.level||1)+' adventurer'}</p><div class="sheet20-badges"><span class="sheet20-badge">LEVEL ${Math.max(1,Number(c.level)||1)}</span><span class="sheet20-badge ${c.status==='Pending'?'pending':'approved'}">${safe(status)}</span><span class="sheet20-badge">${safe(db.campaigns.find(x=>x.id===c.campaign)?.name||'Campaign')}</span></div></div></div><div class="sheet226-hero-actions">${lnk('/characters','← Ledger','btn ghost small')}${lnk('/party','Session Room ↗','btn primary small')}${sheetV220CanEdit(c)?`<button data-v226-edit="${safe(c.id)}" type="button" class="btn ghost small">Edit character</button><details class="sheet226-more"><summary>More ···</summary><div class="sheet226-more-items"><button data-action="ledgerPortrait" data-id="${safe(c.id)}">Change portrait</button><button data-action="ledgerExport" data-id="${safe(c.id)}">Export character JSON</button></div></details>`:''}</div></section><div class="sheet20-tabs" role="tablist" aria-label="Character sheet sections">${sections.map(([key,name])=>`<button role="tab" aria-selected="${key===tab}" class="${key===tab?'active':''}" data-action="sheetTab" data-value="${key}">${name}</button>`).join('')}</div><div class="sheet20-content">${tab==='abilities'?sheetV220Abilities(c):tab==='features'?sheetV222FeaturesPage(c):tab==='equipment'?sheetV220Equipment(c):(tab==='chronicle'||tab==='story')?sheetV220Chronicle(c):tab==='resources'?sheetV220ResourcesPanel(c):sheetV220Overview(c)}</div><p class="sheet20-footer-note">Character records are saved online to your verified campaign. Some reference rules remain text-only pending the final import.</p></div>${foot()}`;};
++ return `<div class="sheet20" data-sheet-class="${species}">${pageHeader('THE ADVENTURER’S RECORD','Character Sheet','Your character, ready for the table.')}<section class="sheet20-hero sheet226-hero"><div class="sheet20-hero-left">${ledgerPortrait(c,true)}<div class="sheet20-hero-copy"><div class="sheet226-classline">${safe(c.ancestry)} <span aria-hidden="true">·</span> ${safe(c.className)}</div><h2>${safe(c.name)}</h2><div class="sheet226-pathline">${pathLabel}</div><p>${c.pronouns?safe(c.pronouns)+' · ':''}${c.concept?safe(c.concept):'Level '+Number(c.level||1)+' adventurer'}</p><div class="sheet20-badges"><span class="sheet20-badge">LEVEL ${Math.max(1,Number(c.level)||1)}</span><span class="sheet20-badge ${c.status==='Pending'?'pending':'approved'}">${safe(status)}</span><span class="sheet20-badge">${safe(db.campaigns.find(x=>x.id===c.campaign)?.name||'Campaign')}</span></div></div></div><div class="sheet226-hero-actions">${lnk('/characters','← Ledger','btn ghost small')}${lnk('/party','Session Room ↗','btn primary small')}${sheetV220CanEdit(c)?`<button data-v226-edit="${safe(c.id)}" type="button" class="btn ghost small">Edit character</button><details class="sheet226-more"><summary>More ···</summary><div class="sheet226-more-items"><button data-action="ledgerPortrait" data-id="${safe(c.id)}">Change portrait</button><button data-action="ledgerExport" data-id="${safe(c.id)}">Export character JSON</button></div></details>`:''}</div></section><div class="sheet20-tabs" role="tablist" aria-label="Character sheet sections">${sections.map(([key,name])=>`<button role="tab" aria-selected="${key===tab}" class="${key===tab?'active':''}" data-action="sheetTab" data-value="${key}">${name}</button>`).join('')}</div><div class="sheet20-content">${tab==='abilities'?sheetV220Abilities(c):tab==='features'?sheetV222FeaturesPage(c):tab==='equipment'?sheetV220Equipment(c):(tab==='chronicle'||tab==='story')?sheetV220Chronicle(c):tab==='resources'?sheetV220ResourcesPanel(c):sheetV220Overview(c)}</div><p class="sheet20-footer-note">Character changes are saved in this browser. Export a backup before switching devices.</p></div>${foot()}`;};
+ // Edit character form with two explicit HP methods instead of a dropdown.
+--- a/css/core/babylon-play.css
++++ b/css/core/babylon-play.css
+@@ -748 +748,51 @@
+ }
++@media(min-width:1024px){
++ #pageRoot.page-session .sr-workspace .sr-lower>:is(.sr-chat-panel,.sr-dice-panel,.sr-focus){order:0!important;grid-row:auto!important}
++}
++@media(min-width:1024px){
++ #pageRoot .sr-focus,#pageRoot .sheet20-content{container-type:inline-size}
++ #pageRoot .bt-reading>:not(.bt-inline){display:none!important}
++ #pageRoot .bt-reading{display:block!important;overflow:auto!important}
++ #pageRoot .bt-inline{background:var(--surface);padding:16px;border-radius:12px;box-sizing:border-box;width:100%;font:14px/1.5 var(--by-font);color:var(--ink)}
++ #pageRoot .bt-inline header{flex-wrap:wrap;gap:8px}
++ #pageRoot .bt-inline header h2,#pageRoot .bk-shortcuts h3{font:22px Georgia;margin:0}
++ #pageRoot .bt-inline .bt-budget{gap:8px;font-size:12px}
++ #pageRoot .bt-inline .bt-library{height:auto;grid-template-columns:32% minmax(0,1fr)}
++ #pageRoot .bt-inline .bt-library :is(aside,article){max-height:clamp(230px,calc(100vh - 540px),700px);box-sizing:border-box}
++ #pageRoot .bt-inline .bt-library article{padding:14px}
++ #pageRoot .bt-inline .v542-stat{grid-template-columns:1fr 1fr}
++ #pageRoot .bt-inline .v542-pills{gap:5px}
++ #pageRoot .bt-inline .br-grid{grid-template-columns:24% 1fr}
++ #pageRoot .bt-inline .br-grid>section{padding:14px 0 14px 14px}
++ #pageRoot .bt-inline .br-targets{grid-template-columns:repeat(2,minmax(0,1fr));max-height:150px}
++ #pageRoot .bt-inline .br-grid input{min-width:0;box-sizing:border-box}
++ #pageRoot .bt-inline .br-mode{display:flex;gap:4px}
++ #pageRoot .bt-inline .br-grid form{grid-template-columns:auto minmax(90px,1fr) auto}
++ #pageRoot :is(.bt-inline,.bk-actions) .bt-aim{margin:0;position:static}
++ #pageRoot :is(.bt-inline,.bk-actions) .bt-aim[open]{flex:1 0 100%}
++ #pageRoot :is(.bt-inline,.bk-actions) .bt-aim>div{position:static;width:auto;display:flex;flex-wrap:wrap;box-shadow:none;background:var(--surface);max-height:115px}
++ #pageRoot .bk-actions .bt-aim summary,#pageRoot .bk-shortcuts button,#pageRoot .bk-bar .bt-effects{font:600 13px var(--by-font);border:1px solid var(--edge);background:var(--by-tint);color:var(--accent);padding:8px 11px;cursor:pointer;border-radius:8px}
++ #pageRoot .bk-shortcuts header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
++ #pageRoot .bk-shortcuts>div{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
++ #pageRoot .bk-shortcuts>div button{color:var(--ink);background:transparent}
++ #pageRoot .bk-shortcuts button:hover{border-color:var(--accent);color:var(--accent)}
++ #pageRoot .sr-focus-controls{flex-wrap:wrap}
++ #pageRoot .sheet20-content .bt-inline .br-targets{max-height:280px}
++ @container (max-width:680px){
++  #pageRoot .bt-inline .br-grid{display:block}
++  #pageRoot .bt-inline .br-grid aside{padding:10px 0}
++  #pageRoot .bt-inline nav{display:flex;gap:6px;overflow:auto;flex:none}
++  #pageRoot .bt-inline nav button{width:auto;white-space:nowrap}
++  #pageRoot .bt-inline .br-grid>section{border:0;padding:0}
++  #pageRoot .bt-inline .bt-library nav{flex-wrap:wrap;max-height:90px}
++  #pageRoot .bt-inline .bt-library nav button{padding:6px 9px;font-size:12px}
++  #pageRoot .bt-inline .bt-library nav small{display:none}
++  #pageRoot .bt-inline .bt-library{display:block}
++  #pageRoot .bt-inline .bt-library aside{padding:8px 0}
++  #pageRoot .bt-inline .bt-library article{border:0;padding:6px 0;max-height:none}
++ }
++ @container (max-width:470px){
++  #pageRoot .bt-inline .br-grid form{grid-template-columns:1fr auto}
++  #pageRoot .bt-inline .br-mode,#pageRoot .bt-inline [data-apply]{grid-column:1/-1}
++ }
++}
