@@ -27,6 +27,9 @@ subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],
 patch=root/'site-overrides/babylon/5.77.7.patch'
 assert hashlib.sha256(patch.read_bytes()).hexdigest()=='60391c958572be8a3b40a195f43dc055fc6ccfd391aa1b466c9a9855052f56be'
 subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
+patch=root/'site-overrides/babylon/5.77.8.patch'
+assert hashlib.sha256(patch.read_bytes()).hexdigest()=='fb2dad26fc777fc00e90e62a0f74880cb8c70155f58b99ca9c45422a720fd55d'
+subprocess.run(['patch','--batch','--forward','--fuzz=0','-p1','-i',str(patch)],cwd=dest,check=True)
 files=[p for p in dest.rglob('*') if p.is_file()]
 assert len(files)==161
 for path in files:
@@ -65,7 +68,31 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
 html=html.replace('<body>','''<body><div id="tv-preview"><a href="/terravale-preview/">← Terravale</a><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
-assert html.count('id="tv-preview"')==1 and 'V5.77.7' in html
+assert html.count('id="tv-preview"')==1 and 'V5.77.8' in html
+# Keep data independent of interface changes, with stable cache keys.
+def bundle(paths,kind):
+    chunks=[(dest/p).read_bytes() for p in paths]
+    data=(b'\n;\n' if kind=='js' else b'\n').join(chunks)
+    name='css/core/' if kind=='css' else 'js/core/'
+    name+='by-'+hashlib.sha256(data).hexdigest()[:18]+'.'+kind
+    (dest/name).write_bytes(data)
+    return './'+name
+styles=re.compile(r'<link rel="stylesheet" href="([^"]+\.css)">')
+css=bundle(styles.findall(html),'css')
+html=styles.sub('',html).replace('</head>',f'<link rel="stylesheet" href="{css}"></head>')
+scripts=re.compile(r'<script\b[^>]*?src="([^"]+\.js)"></script>')
+groups=[]
+for m in scripts.finditer(html):
+    path=m[1]
+    if path=='./preview.js' or ' defer ' in m[0]:continue
+    group=path if path.endswith(('class-source-text.js','spell-catalogue.js')) else path.split('/')[-2]
+    if not groups or groups[-1][0]!=group:groups.append((group,[]))
+    groups[-1][1].append(path)
+tags={}
+for _,paths in groups:
+    tags.update(dict.fromkeys(paths,''))
+    tags[paths[-1]]='<script src="'+bundle(paths,'js')+'"></script>'
+html=scripts.sub(lambda m:tags.get(m[1],m[0]),html)
 for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).is_file(),asset
 entry.write_text(html)
-print('Babylon V5.77.7 · local-only preview assembled')
+print('Babylon V5.77.8 · local-only preview assembled')

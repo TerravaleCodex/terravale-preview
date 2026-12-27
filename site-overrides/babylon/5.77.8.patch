@@ -1,0 +1,180 @@
+--- a/index.html
++++ b/index.html
+@@ -6,3 +6,3 @@
+ <meta name="color-scheme" content="dark light">
+-<title>Babylon · Living Codex V5.77.7</title>
++<title>Babylon · Living Codex V5.77.8</title>
+ <!--
+@@ -58,2 +58,3 @@
+ <link rel="stylesheet" href="./css/core/babylon.css">
++<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23d69a49%22%20stroke-width%3D%221.7%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20aria-hidden%3D%22true%22%3E%3Cpath%20d%3D%22M2%2020%209%207l4%207%203-5%206%2011H2ZM9%207l2%203%22/%3E%3Ccircle%20cx%3D%2217%22%20cy%3D%224%22%20r%3D%222%22/%3E%3C/svg%3E">
+ </head>
+@@ -87,13 +88,3 @@
+ <nav id="babylon-spaces" aria-label="Workspaces">
+-<a href="#/" class="by-logo" aria-label="Babylon dashboard"><!-- @license lucide-static v1.94.0 - ISC -->
+-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+-  <path d="M10 5V3" />
+-  <path d="M14 5V3" />
+-  <path d="M15 21v-3a3 3 0 0 0-6 0v3" />
+-  <path d="M18 3v8" />
+-  <path d="M18 5H6" />
+-  <path d="M22 11H2" />
+-  <path d="M22 9v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9" />
+-  <path d="M6 3v8" />
+-</svg><span>Babylon</span></a>
++<a href="#/" class="by-logo" aria-label="Babylon dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20 9 7l4 7 3-5 6 11H2ZM9 7l2 3"/><circle cx="17" cy="4" r="2"/></svg><span>Babylon</span></a>
+ <div class="by-spaces"><a href="#/public-codex"><!-- @license lucide-static v1.94.0 - ISC -->
+--- a/css/core/codex-browser.css
++++ b/css/core/codex-browser.css
+@@ -70 +70,22 @@
+ 
++#pageRoot.v525-boot-pending{visibility:visible;padding:8vh 5%;text-align:center;font:24px Georgia;color:var(--accent)}
++#pageRoot #babylon-home .by-rail,#pageRoot[data-book] .by-sections,#pageRoot[data-play] .by-play-nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(max-content,1fr);align-items:stretch;overflow-x:auto;scrollbar-width:thin}
++#pageRoot :is(.by-rail,.by-sections,.by-play-nav)>a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px}
++#campaign-book{max-width:1080px;margin:24px auto}
++#campaign-book input{width:100%;padding:16px;border:var(--stroke);border-radius:12px;background:var(--panel);color:var(--ink);font:16px var(--by-font)}
++#campaign-book nav{display:flex;gap:6px;flex-wrap:wrap;margin:18px 0}
++#campaign-book [data-record]{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px;background:var(--panel);color:var(--ink);text-decoration:none;border-bottom:var(--stroke)}
++#campaign-book [data-record]:hover,#campaign-book [aria-pressed=true]{background:var(--by-tint);color:var(--accent)}
++#campaign-book small{color:var(--soft);text-align:right}
++@media(max-width:820px){
++ #pageRoot #babylon-home .by-rail,#pageRoot[data-book] .by-sections,#pageRoot[data-play] .by-play-nav{display:flex;flex-wrap:wrap}
++ #pageRoot :is(.by-rail,.by-sections,.by-play-nav)>a{flex:1 0 auto}
++}
++#pageRoot[data-play] .v510-reader-layout:has(>.v49-reader:only-child){display:block;max-width:1080px;margin:auto}
++@media(max-width:820px){
++ #pageRoot #babylon-home .by-rail,#pageRoot[data-book] .by-sections,#pageRoot[data-play] .by-play-nav{display:grid;grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
++ #pageRoot #babylon-home .by-rail{grid-template-columns:repeat(2,minmax(0,1fr))}
++ #pageRoot #babylon-home .by-rail a:last-child:nth-child(odd){grid-column:1/-1}
++ #pageRoot[data-play] .by-play-nav:has(a:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
++ #pageRoot :is(.by-sections,.by-play-nav,.by-rail)>a{white-space:normal;overflow-wrap:anywhere;padding-inline:4px}
++}
+--- a/js/core/babylon.js
++++ b/js/core/babylon.js
+@@ -33,3 +33,3 @@
+    if(section==='studio')return '/studio';
+-   if(['campaigns','characters','party','dm','journal'].includes(section))return '/campaigns';
++   if(['campaigns','campaign-codex','characters','party','dm','journal'].includes(section))return '/campaigns';
+    return null;
+--- a/js/core/content-details.js
++++ b/js/core/content-details.js
+@@ -96,3 +96,3 @@
+         <div class="v49-reader-footer">${importAction}${forkAction}${stockAction}${exportAction}${deleteAction}<a class="btn ghost" href="${back}">Back to collection</a>
+-          <small>${campaignView?'This campaign uses its enabled saved version; public updates are never installed silently.':'Public publishing never automatically installs this entry in a campaign.'}</small></div></article>${window.LivingCodexCommunity?.sidebar(row)||''}</div>`;
++          <small>${campaignView?'This campaign uses its enabled saved version; public updates are never installed silently.':'Public publishing never automatically installs this entry in a campaign.'}</small></div></article>${options.campaignOnly?'':window.LivingCodexCommunity?.sidebar(row)||''}</div>`;
+  }
+--- a/js/core/offline-database.js
++++ b/js/core/offline-database.js
+@@ -126,5 +126,27 @@
+     const existing = new Map((await list('content')).map(row => [row.id, row]));
++    // One atomic insert for missing built-ins. Keep migration logic for existing records.
++    const missing=catalogue.entries.filter(entry=>!existing.has(entry.id));
++    if(missing.length){
++      const stamp=now();
++      const rows=missing.map(entry=>({...entry,created_at:entry.created_at||stamp,updated_at:stamp}));
++      if(memory){
++        const next={...memory,content:[...(memory.content||[]),...clone(rows)]};
++        localStorage.setItem(FALLBACK,JSON.stringify(next));memory=next;
++      }else{
++        await new Promise((resolve,reject)=>{
++          const tx=native.transaction('rows','readwrite'),store=tx.objectStore('rows');
++          tx.oncomplete=()=>resolve();
++          tx.onabort=()=>reject(tx.error);
++          for(const value of rows){
++            const key='content|'+value.id;
++            // A second tab may have populated this key after our initial read.
++            const req=store.add({key,table:'content',id:value.id,value});
++            req.onerror=e=>{if(req.error.name==='ConstraintError')e.preventDefault()};
++          }
++        });
++      }
++    }
+     for (const entry of catalogue.entries) {
+       const stored = existing.get(entry.id);
+-      if (!stored) {await save('content', entry); continue;}
++      if (!stored) continue;
+       // Migration is allowed ONLY on built-in catalogue identities. A custom
+--- a/js/core/platform.js
++++ b/js/core/platform.js
+@@ -416,2 +416,44 @@
+   // entry point checks this contract before making ANY DOM changes.
++  const isCampaignBook=p=>/^\/campaign-codex(?:\/|$)/.test(p);
++  let bookState={};
++  function campaignBook(path){
++    const c=campaign(),key=JSON.stringify([identity()?.id,c?.id,dm()]);
++    if(bookState.key!==key)bookState={key,q:'',type:''};
++    const title=H(c?.name||'PLAY','Campaign Codex');
++    if(!c)return title+empty('Choose a campaign','Select a campaign to see its enabled content.')+'<a class="btn primary" href="#/campaigns">Browse campaigns</a>';
++    const names={...TYPE,spell:'Spells',subclass:'Subclasses',god:'Gods',rule:'Rules'};
++    const rows=live().filter(x=>x.campaign_id===c.id&&x.enabled!==false&&
++      (dm()||(!x.dm_only&&!x.hidden&&!['private','dm','dm-only'].includes(x.visibility)&&x.type!=='boon'))&&
++      !(identity()?.hide_tv5e_lore!==false&&['god','boon'].includes(x.type)&&(x.edition==='tv5e'||x.terravale_lore===true)))
++      .sort((a,b)=>String(a.name).localeCompare(String(b.name)));
++    const id=path.split('/')[2],back='#/campaign-codex';
++    if(id){
++      const row=rows.find(r=>r.id===id||encodeURIComponent(r.id)===id);
++      if(!row)return title+empty('Entry unavailable','This entry is unavailable in the selected campaign.')+'<a class="btn" href="'+back+'">Back to Campaign Codex</a>';
++      return window.LivingCodexContentDetails.render(row,row.type,dm(),{context:'campaign',campaignOnly:true,campaignName:c.name,back});
++    }
++    if(!rows.length)return title+empty('No visible entries yet',dm()?'Enable content from the Public Codex to add it here.':'Your DM chooses which entries are available here.')+(dm()?'<a class="btn primary" href="#/public-codex">Browse Public Codex</a>':'');
++    const types=[...new Set(rows.map(r=>r.type))];
++    if(!types.includes(bookState.type))bookState.type='';
++    return title+'<section id="campaign-book"><input type="search" aria-label="Search campaign content" placeholder="Search this campaign…" value="'+esc(bookState.q)+'"><nav aria-label="Campaign categories">'+
++      ['',...types].map(t=>`<button class="btn" data-book-type="${esc(t)}" aria-pressed="${bookState.type===t}">${esc(t?names[t]||t:'All')} · ${t?rows.filter(r=>r.type===t).length:rows.length}</button>`).join('')+
++      '</nav><p role="status"></p>'+rows.map(r=>`<a data-record="${esc(r.type)}" href="${back}/${encodeURIComponent(r.id)}"><strong>${esc(r.name)}</strong><small>${esc(names[r.type]||r.type)} · ${esc(NAMES[r.edition]||r.edition||'Campaign')}</small></a>`).join('')+'</section>';
++  }
++  function filterBook(){
++    const root=document.getElementById('campaign-book');if(!root)return;
++    let count=0;
++    for(const a of root.querySelectorAll('[data-record]')){
++      a.hidden=!!(bookState.type&&bookState.type!==a.dataset.record)||!a.textContent.toLowerCase().includes(bookState.q.trim().toLowerCase());
++      if(!a.hidden)count++;
++    }
++    root.querySelector('[role=status]').textContent=count?count+' visible':'No matches. Try another category or search.';
++  }
++  document.addEventListener('input',e=>{if(e.target.matches?.('#campaign-book input')){bookState.q=e.target.value;filterBook()}});
++  document.addEventListener('click',e=>{
++    const b=e.target.closest?.('#campaign-book [data-book-type]');if(!b)return;
++    bookState.type=b.dataset.bookType;
++    for(const a of b.parentElement.children)a.setAttribute('aria-pressed',String(a===b));
++    filterBook();
++  });
++
+   function playFrame(root,path){
+@@ -420,3 +462,3 @@
+     const ledger=path==='/characters'||path==='/characters/create';
+-    if(!ledger&&path!=='/campaigns'&&!path.startsWith('/campaigns/'))return;
++    if(!ledger&&!isCampaignBook(path)&&path!=='/campaigns'&&!path.startsWith('/campaigns/'))return;
+     root.dataset.play=ledger?'ledger':'campaigns';
+@@ -425,3 +467,3 @@
+     nav.setAttribute('aria-label','Play destinations');
+-    for(const [href,title] of [['/campaigns','Campaigns'],['/characters','Characters'],['/party','Session Room']]){
++    for(const [href,title] of [['/campaigns','Campaigns'],['/characters','Characters'],['/campaign-codex','Campaign Codex'],['/party','Session Room']]){
+       if(href==='/party'&&!campaign())continue;
+@@ -434,3 +476,3 @@
+   }
+-  const isManagedRoute = p => p === '/' || p === '/campaigns' || p.startsWith('/campaigns/') ||
++  const isManagedRoute = p => isCampaignBook(p) || p === '/' || p === '/campaigns' || p.startsWith('/campaigns/') ||
+     p === '/profile' || p.startsWith('/profile/') || p === '/friends' ||
+@@ -463,2 +505,3 @@
+     // They do not invoke the old single-world Campaign Hub sample renderer.
++    else if (isCampaignBook(p)) out=campaignBook(p);
+     else if (p === '/campaigns') out = window.LivingCodexCampaigns.renderIndex();
+@@ -533,3 +576,4 @@
+       playFrame(r,p);
+-      const label = p === '/campaigns' ? 'Campaigns' :
++      if(isCampaignBook(p))filterBook();
++      const label = isCampaignBook(p) ? 'Campaign Codex' : p === '/campaigns' ? 'Campaigns' :
+         p === '/campaigns/create' ? 'Create Campaign' :
+@@ -559,3 +603,3 @@
+       const crumb = document.querySelector('.breadcrumb strong'); if (crumb) crumb.textContent = label;
+-      document.title = label + ' · Babylon V5.77.7';
++      document.title = label + ' · Babylon V5.77.8';
+       // The dashboard owns its own account-scoped navigation history. Record
+--- a/js/core/v526-hub-parity.js
++++ b/js/core/v526-hub-parity.js
+@@ -5,3 +5,3 @@
+   const shelf=[['','Overview'],['/class','Classes'],['/subclass','Subclasses'],['/ancestry','Ancestries'],['/feat','Feats'],['/item','Items'],['/spells','Spells'],['/boon','Boons'],['/god','Gods']];
+-  const tools=[['','Forge'],['/character','Character'],['/classes','Class'],['/items','Item'],['/feats','Feat'],['/divine','Boon'],['/gods','God']];
++  const tools=[['','Forge'],['/character','Character'],['/classes','Class'],['/ancestries','Ancestry'],['/spells','Spell'],['/items','Item'],['/feats','Feat'],['/divine','Boon'],['/gods','God']];
+   const library=[['/studio/library','My collection'],['/studio/characters','Personal characters'],['/bookmarks','Quick Save']];
