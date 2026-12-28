@@ -132,3 +132,7 @@ The opt-in /babylon/online/ entry uses managed Neon Auth and the babylondemo sta
 ## V5.78 · Babylon accounts
 
 The online preview offers Discord sign-in. Verified accounts receive a permanent server-assigned TvUID and editable display name. New members start at TV-002. TV-001 stays reserved. Profile edits require a matching revision. Keep the owner binding private. No bulk migration of Codex accounts. The preview still uses an isolated demo roster. Full OAuth return and account display require a signed-in browser check.
+
+## V5.79 · Shared Wayfarers tables
+
+Each registered user owns one demo campaign. Assign a character by registered TvUID in the online character sheet. An assignment grants shared party vitals and control of that character. Removing the last assignment removes membership. Both online views use the same revision for HP, temporary HP, class charges, assignments and backstory. Visible tabs refresh every 15 seconds and on visibility change. Inventory and stats are read-only. Local saves, independent campaigns and full Session Room features remain separate. Test with two signed-in accounts before wider rollout.

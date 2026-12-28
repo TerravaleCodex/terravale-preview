@@ -6,14 +6,14 @@
 <title>The Wayfarers’ Table · Babylon Online</title>
 <link rel="stylesheet" href="./online.css"><script type="module" src="./client.js"></script></head>
 <body><header><a href="../"><img src="../art/babylon-96-27a5735c44.png" alt="">Babylon</a><small>Online preview</small><button id="logout" hidden>Sign out</button></header>
-<main><div class="hero"><small>TV5E &nbsp; / &nbsp; DEMO CAMPAIGN</small><h1>The Wayfarers’ Table</h1><p>Seven adventurers. One private campaign for your account.</p></div>
-<section id="gate" hidden><h2>Open your online party</h2><p>Sign in with Discord to create or reopen your Babylon account and save class charges across devices. Your local campaign stays separate.</p>
+<main><div class="hero"><small>TV5E &nbsp; / &nbsp; DEMO CAMPAIGN</small><h1>The Wayfarers’ Table</h1><p>Seven adventurers. Assign characters to friends or run the table yourself.</p></div>
+<section id="gate" hidden><h2>Open your online party</h2><p>Sign in with Discord to create or reopen your Babylon account and save your party across devices. Your local campaign stays separate.</p>
 <div class="buttons"><button class="primary" data-provider="discord">Continue with Discord</button></div></section>
 <section id="account" aria-label="Babylon account" hidden>
 <div class="line" id="identity"><div><strong id="display" dir="auto"></strong> <small id="tvuid"></small></div><button id="edit">Edit name</button></div>
 <form class="line" id="editor" hidden><label for="name">Display name</label><input id="name" required maxlength="48" autocomplete="nickname"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></form>
 </section>
 <div id="feedback"><span role="status" id="status">Checking your session…</span><button id="retry" hidden>Try again</button></div>
-<section id="room" hidden><div class="line"><h2>Party</h2><button id="refresh">Refresh</button></div><div class="columns"><nav id="party" aria-label="Party members"></nav><article id="sheet"></article></div></section>
+<section id="room" hidden><div class="controls" id="campaigns" aria-label="Campaigns"></div><div class="line"><div id="modes" class="controls"></div><button id="refresh">Refresh</button></div><div class="columns"><nav id="party" aria-label="Party members"></nav><article id="sheet"></article></div></section>
 <footer><a href="../">← Local Babylon</a><span>Online changes apply only to this demo.</span></footer>
 <noscript>Enable JavaScript to sign in.</noscript></main></body></html>

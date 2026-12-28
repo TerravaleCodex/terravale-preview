@@ -8,27 +8,33 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ epoch++;room=null;campaign=null;drafts.clear();amounts.clear();
+ el('campaigns').replaceChildren();el('modes').replaceChildren();
  el('sheet').replaceChildren();el('party').replaceChildren();
  profile=null;show('account',false);el('display').textContent=el('tvuid').textContent=el('name').value='';
  show('room',false);selected=null;
 }
 async function run(action){
  if(busy)return;
- busy=true;show('retry',false);
+ epoch++;busy=true;show('retry',false);
  const buttons=[...document.querySelectorAll('button:enabled')];
  buttons.forEach(b=>b.disabled=true);
  try{await action()}catch(e){
-   clear();status(e.publicMessage||'Couldn’t confirm the connection. Refresh before spending another charge.');
+   if(e.recoverable&&room){status(e.publicMessage);return}
+   if(!e.denied&&room&&!e.publicMessage){status('Save or connection unconfirmed. Refresh before repeating an action.');return}
+   clear();status(e.publicMessage||'Couldn’t confirm the connection. Try again.');
    show('retry',true);
  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
 function fail(publicMessage){throw Object.assign(Error(),{publicMessage})}
 async function api(path,payload){
  const {data}=await auth.token();
- if(!data?.token)fail('Sign in again to open your campaign.');
+ if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
- if(res.status===409)fail(path==='account'?'Your profile changed on another device. Refresh before editing again.':'This character changed on another device. Refresh to see the latest charges.');
- if(res.status===401||res.status===403)fail('Your account could not be verified. Sign out and sign in again.');
+ if(res.status===409&&path!=='account')throw Object.assign(Error(),{recoverable:true,publicMessage:'This character changed. Refresh before trying again. Your action was not repeated.'});
+ if(res.status===422)throw Object.assign(Error(),{recoverable:true,publicMessage:payload.kind==='assign'?'Enter another registered player’s TvUID.':'Invalid change. Check the value and refresh.'});
+ if(res.status===409)fail('Your profile changed on another device. Refresh before editing again.');
+ if(res.status===401||res.status===403)throw Object.assign(Error(),{denied:true,publicMessage:'Access unavailable. Refresh to return to your table or sign in again.'});
  if(!res.ok)fail('The server could not confirm the change. Refresh to check your party.');
  return res.json();
 }
@@ -55,35 +61,128 @@ el('editor').onsubmit=e=>{
    displayProfile(result.profile);status('Display name saved.');
  });
 };
-function draw(rows){
- const active=rows.find(c=>c.id===selected)||rows.find(c=>c.job==='Bard')||rows[0];
+let room=null,campaign=null,mode='sheet',epoch=0,polling=false;
+const drafts=new Map(),amounts=new Map();
+const button=(label,click,cls)=>{const b=node('button',label,cls);b.onclick=click;return b};
+function press(b,on){b.setAttribute('aria-pressed',String(on));return b}
+function vitality(c){
+ const total=c.hp+c.temp,r=total/c.maxHp;
+ const line=node('div',null,'vitals'), meter=node('meter');
+ meter.min=0;meter.max=c.maxHp;meter.value=Math.min(total,c.maxHp);
+ meter.setAttribute('aria-label','Hit points');
+ const tone=r>1?205+65*Math.min(1,r-1):Math.min(150,Math.max(0,r*180-14));
+ const colour='hsl('+tone+' 75% 70%)';
+ const label=node('strong',total+' / '+c.maxHp+' HP'+(c.temp?' · '+c.temp+' temp':''));
+ label.style.color=colour;meter.style.setProperty('--hp',colour);
+ line.append(label,meter);return line;
+}
+function render(){
+ const rows=room.characters;
+ const active=rows.find(c=>c.id===selected)||rows.find(c=>c.editable&&c.job==='Bard')||rows.find(c=>c.editable)||rows[0];
  selected=active.id;
+ el('campaigns').replaceChildren(...room.rooms.map(r=>press(button(r.owner?'My table · DM':r.dm+' ('+r.tvuid+') · Player',()=>run(async()=>{
+   if(campaign===r.id)return;
+   const previous=campaign;campaign=r.id;selected=null;try{await loadParty()}catch(e){campaign=previous;throw e}
+ })),r.id===campaign)));
+ const tab=(label,key)=>press(button(label,()=>{if(!busy){mode=key;render()}}),mode===key);
+ el('modes').replaceChildren(tab('Character sheet','sheet'),tab('Session Room','session'));
  el('party').replaceChildren(...rows.map(c=>{
-  const b=node('button',c.name);b.append(node('span',c.job+' · Level '+c.level));
-  b.setAttribute('aria-pressed',String(c===active));b.onclick=()=>{if(!busy){selected=c.id;draw(rows);el('party').querySelector('[aria-pressed=true]').focus({preventScroll:true})}};
-  return b;
+   const b=press(button(c.name,()=>{if(!busy){selected=c.id;render();el('party').querySelector('[aria-pressed=true]').focus({preventScroll:true})}}),c===active);
+   b.append(node('span',c.job+' · Level '+c.level+(!room.dm&&c.editable?' · Yours':'')));
+   if(mode==='session')b.append(vitality(c));
+   return b;
  }));
- const sheet=el('sheet');
- sheet.replaceChildren(node('small',active.job+' · Level '+active.level),node('h2',active.name),node('p',active.hp+' / '+active.maxHp+' HP'),node('h3','Class charges'));
- if(!active.charges.length)sheet.append(node('p','No limited class charges for this character.'));
- for(const r of active.charges){
-   const line=node('div',null,'line'),b=node('button','Spend 1','primary');
+ const sheet=el('sheet'), c=active;
+ sheet.replaceChildren(node('small',c.job+' · Level '+c.level),node('h2',c.name),vitality(c));
+ if(!c.editable){sheet.append(node('p','Only the assigned player and DM can edit this character.'));return}
+ const s=c.stats;
+ sheet.append(node('p',[s.ancestry,'AC '+s.ac,s.speed+' ft'].join(' · ')));
+ const fields=node('div',null,'controls'), amount=node('input');
+ amount.type='number';amount.min=0;amount.max=9999;amount.value=amounts.get(c.id)??1;
+ amount.setAttribute('aria-label','HP amount');amount.oninput=()=>amounts.set(c.id,amount.value);
+ fields.append(amount);
+ for(const [key,label] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']]){
+  const b=button(label,()=>{
+   amount.min=key==='temp'?0:1;
+   if(amount.reportValidity()&&amount.value!=='')change(c,key,String(amount.valueAsNumber),label);
+  });
+  b.disabled=key==='heal'&&c.hp===c.maxHp||key==='damage'&&c.hp+c.temp===0;fields.append(b);
+ }
+ amount.required=true;sheet.append(fields);
+ const scores=node('div',null,'scores');
+ for(const key of ['str','dex','con','int','wis','cha'])scores.append(node('span',key.toUpperCase()+' '+s[key]));
+ sheet.append(scores);
+ if(c.charges.length)sheet.append(node('h3','Class charges'));
+ for(const r of c.charges){
+   const line=node('div',null,'line'),b=button('Spend 1',()=>change(c,'charge',r.id,r.name),'primary');
    b.disabled=r.current<1;b.setAttribute('aria-label','Spend 1 '+r.name);
-   b.onclick=()=>run(async()=>{
-    status('Saving '+r.name+'…');
-    const {receipt}=await api('charge',{character:active.id,resource:r.id,revision:active.revision,operation:crypto.randomUUID()});
-    await loadParty();
-    status(active.name+' · '+r.name+' saved · '+receipt.remaining+' remaining');
-   });
    line.append(node('span',r.name),node('strong',r.current+' / '+r.max),b);sheet.append(line);
+ }
+ if(mode==='sheet'){
+   if(s.skills?.length)sheet.append(node('h3','Skills'),node('p',s.skills.join(' · ')));
+   sheet.append(node('h3','Inventory'));
+   for(const item of c.items){
+    const row=node('div',null,'line');
+    row.append(node('span',item.name+' × '+item.quantity),node('span',item.location==='equipped'?item.slot||'Equipped':'Backpack'));sheet.append(row);
+   }
+   const story=node('textarea'),draft=drafts.get(c.id);
+   story.maxLength=1500;story.rows=5;story.value=draft?.text??c.story??'';
+   story.setAttribute('aria-label','Backstory');
+   story.oninput=()=>drafts.set(c.id,{text:story.value,base:drafts.get(c.id)?.base??c.story});
+   sheet.append(node('h3','Backstory'),story);
+   if(draft&&draft.base!==c.story)sheet.append(node('p','A newer version was saved. Compare it below before replacing it.'),node('blockquote',c.story));
+   const actions=node('div',null,'controls');
+   actions.append(button(draft&&draft.base!==c.story?'Replace saved story':'Save story',()=>change(c,'story',story.value,'Backstory')),button('Discard draft',()=>{drafts.delete(c.id);render()}));sheet.append(actions);
+   if(room.dm){
+    const row=node('div',null,'controls');
+    sheet.append(node('h3','Player access'),node('p',c.player?'Assigned to '+c.player+'. Revoking removes control of this sheet.':'Assign this character to a registered player. They can see party HP and edit this sheet.'));
+    if(c.player)row.append(button('Revoke access',()=>change(c,'assign','','Access revoked')));
+    else{
+     const id=node('input');id.placeholder='TV-002';id.required=true;id.maxLength=21;id.pattern='TV-[0-9]{3,18}';id.setAttribute('aria-label','Player TvUID');
+     row.append(id,button('Assign player',()=>{id.value=id.value.trim().toUpperCase();if(id.reportValidity())change(c,'assign',id.value,'Player assigned')}));
+    }
+    sheet.append(row);
+   }
  }
  show('room',true);
 }
-async function loadParty(){
- const {characters,profile:current}=await api('demo',{});
- displayProfile(current);
- draw(characters);status('Online · Changes save to this account');
+function change(c,kind,value,label){
+ run(async()=>{
+  status('Saving…');
+  const base={character:c.id,revision:c.revision};
+  if(kind==='charge')await api('charge',{...base,resource:value,operation:crypto.randomUUID()});
+  else await api('sheet',{...base,kind,value});
+  if(kind==='story')drafts.delete(c.id);
+  await loadParty();status(c.name+' · '+label+' saved');
+ });
 }
+async function loadParty(){
+ const current=await api('room',{campaign});
+ room=current;campaign=room.campaign;
+ if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
+}
+async function sync(){
+ if(busy||polling||!room||document.hidden)return;
+ const ticket=epoch;
+ polling=true;
+ try{
+  const latest=await api('room',{campaign});
+  if(ticket!==epoch||busy||!room)return;
+  if(latest.profile.tvuid!==profile.tvuid){clear();status('Account changed. Refresh to continue.');show('retry',true);return}
+  if(JSON.stringify(latest)===JSON.stringify(room)){if(el('status').textContent.startsWith('Sync interrupted'))status('Online · Party up to date');return}
+  if(el('editor').hidden)displayProfile(latest.profile);
+  const focused=document.activeElement;
+  const keep=el('sheet').contains(focused)&&focused.matches('input,textarea')&&latest.characters.some(c=>c.id===selected&&c.editable);
+  if(keep){status('Party changed. Finish editing or refresh to see updates.');return}
+  room=latest;render();status('Party updated');
+ }catch(e){
+  if(ticket!==epoch)return;
+  if(e.denied){clear();status(e.publicMessage);show('retry',true)}
+  else status('Sync interrupted. Retrying automatically.');
+ }finally{polling=false}
+}
+setInterval(sync,15000);
+document.addEventListener('visibilitychange',sync);
 async function start(){
  status('Checking your session…');
  const {data,error}=await auth.getSession();
@@ -99,7 +198,7 @@ for(const b of document.querySelectorAll('[data-provider]'))b.onclick=()=>run(as
  const {error}=await auth.signIn.social({provider:b.dataset.provider,callbackURL:callback,errorCallbackURL:callback+'?error=sign-in'});
  if(error)fail('Discord sign-in couldn’t start. Try again.');
 });
-el('logout').onclick=()=>run(async()=>{clear();const {error}=await auth.signOut();if(error)fail('Sign-out could not be confirmed.');location.replace(callback)});
+el('logout').onclick=()=>run(async()=>{clear();owner=null;const {error}=await auth.signOut();if(error)fail('Sign-out could not be confirmed.');location.replace(callback)});
 el('refresh').onclick=el('retry').onclick=()=>run(start);
 window.addEventListener('pageshow',event=>{if(event.persisted){clear();run(start)}});
 run(start);
