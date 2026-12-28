@@ -152,3 +152,7 @@ Forge stores private rules text and up to 40 exact published dependencies per dr
 ## V5.83 · Campaign rules
 
 Open My campaigns → Campaign rules to pin immutable published Forge releases and compare versions. Approving an update changes the default for newcomers. Joined players keep their previous versions until they accept. DM rollback restores a checkpoint including previous choices for continuing memberships. A new seat uses the restored default. Membership-level text snapshots do not recalculate character sheets. Review notifications appear inside My campaigns. Authenticated two-account testing is still needed.
+
+## V5.84 · Online characters
+
+My characters opens the private archive. My campaigns → Characters supports new drafts, independent same-ruleset archive copies, submission, withdrawal, DM feedback, approval and shared HP edits. Membership and sheet stamps are checked on the server. Approved snapshots remain effective while changes are proposed. A changed Forge pin requires a new draft for approval. Fixed-average HP and unarmoured base AC are baseline calculations. Scores are manual. Forge mechanics are text references with a manually reviewed die. Campaign sheets require the original active membership. Local imports, inventory, spellcasting, full class automation and custom campaign Session Room sync remain separate. Test DM and player logins before wider rollout.

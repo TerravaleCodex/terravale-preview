@@ -1,0 +1,183 @@
+export function setupCharacters({el,node,button,press,run,api,status,show,identity,vitality,back}){
+ const panel=el('characters'),abilities=['STR','DEX','CON','INT','WIS','CHA'],editions=['Tv5e','5e 2014','5e 2024'];
+ let table=null,dirty=false;
+ const allowed=()=>!dirty||confirm('Discard unsaved character changes?');
+ const reset=()=>{dirty=false;table=null;panel.hidden=true;panel.replaceChildren()};
+ const area=()=>{for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
+ const request=async(payload,campaign=table?.id||null)=>{
+  const data=await api('characters',{campaign,...payload});
+  if(data.profile.tvuid!==identity())throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Sign in again.'});
+  return data;
+ };
+ const line=()=>node('div',null,'controls');
+ const signed=n=>n>=0?'+'+n:String(n);
+ const mod=n=>Math.floor((n-10)/2);
+ const pb=n=>2+Math.floor((n-1)/4);
+ const action=(label,fn,cls)=>button(label,()=>{if(allowed())run(fn)},cls);
+ const heading=(title,sub)=>{
+  dirty=false;area();
+  const h=node('div',null,'line');h.append(node('h2',title),action('Character list',()=>list(table)));
+  panel.replaceChildren(node('small',sub),h);
+ };
+ const field=(title,value,type='text',max=80)=>{
+  const label=node('label',title),input=node(type==='textarea'?'textarea':'input');
+  if(type!=='textarea')input.type=type;
+  input.value=value??'';input.required=type!=='textarea';
+  if(type==='number'){input.min=1;input.max=max}else input.maxLength=max;
+  input.setAttribute('aria-label',title);label.append(input);return [label,input];
+ };
+ const rows=(where,items,choose)=>{
+  for(const c of items){
+   const b=button(c.name,()=>run(()=>choose(c)));
+   b.append(node('span',c.job+' · Level '+c.level+' · '+c.rules+' · '+c.owner+' · '+c.state));
+   where.append(b);
+  }
+ };
+ async function list(c){
+  const data=await request({cmd:'list'},c?.id||null);table=c;dirty=false;area();
+  const actions=line();
+  actions.append(action('New character',()=>edit(null,null,c?.rules||'Tv5e'),'primary'));
+  if(c){
+   actions.append(action('Start from archive',async()=>{
+    const archive=await request({cmd:'list'},null);
+    const matches=archive.characters.filter(x=>x.rules===c.rules);
+    heading('Copy a personal character',c.name);
+    panel.append(node('p',matches.length?'A separate campaign draft will be created. Your personal character stays in the archive.':'No personal characters use '+c.rules+'.'));
+    rows(panel,matches,async x=>edit(null,(await request({cmd:'read',id:x.id},null)).approved,c.rules));
+   }),button('Back to campaigns',back));
+  }
+  actions.append(action('Refresh list',()=>list(c)));
+  panel.replaceChildren(node('small',c?c.rules+' · Campaign characters':'Private archive'),node('h2',c?.name||'My characters'),actions);
+  panel.append(node('p',c?'Drafts are private until submitted. Your DM reviews each new build.':'Your personal characters are private. You can copy one into a campaign with the same ruleset.'));
+  rows(panel,data.characters,x=>read(x.id));
+  if(!data.characters.length)panel.append(node('p','No characters here yet.'));
+  status('Characters up to date.');
+ }
+ const open=c=>{if(allowed())run(()=>list(c))};
+ const read=async id=>{display(await request({cmd:'read',id}));status('Sheet up to date.')};
+ async function edit(x,base,rules){
+  const {options}=await request({cmd:'options',rules});
+  const classes=options.filter(o=>o.kind==='class'),races=options.filter(o=>o.kind==='ancestry');
+  let cls=classes.find(o=>o.id===base?.classId),race=races.find(o=>o.id===base?.ancestryId),path=base?.path||'';
+  const skills=new Set(cls?base?.skills:[]),id=x?.id||crypto.randomUUID();
+  heading(x?'Edit character':'New character',table?.name||'Private archive');
+  if(!table&&!x){
+   const pick=line();
+   for(const r of editions)pick.append(press(action(r,()=>edit(null,null,r)),r===rules));
+   panel.append(pick);
+  }
+  const form=node('form'),grid=node('div',null,'builderGrid');
+  const [nameLabel,name]=field('Character name',base?.name),[levelLabel,level]=field('Level',base?.level||1,'number',20);
+  grid.append(nameLabel,levelLabel);
+  const scores=node('div',null,'scoreGrid'),inputs=abilities.map((key,i)=>{
+   const [l,n]=field(key,base?.scores?.[i]??[15,14,13,12,10,8][i],'number',30);scores.append(l);return n;
+  });
+  const raceList=line(),classList=line(),paths=line(),skillList=line(),info=node('div'),notice=node('p'),summary=node('p');
+  const [dieLabel,die]=field('Forge class hit die',base?.die||8,'number',12);
+  die.min=4;die.step=2;
+  const [storyLabel,story]=field('Backstory',base?.story,'textarea',3000);
+  const pickName=o=>o.title+(o.version.startsWith('v')?' · Forge '+o.version:'');
+  const required=()=>Number(cls?.skills?.choose||0);
+  const permitted=()=>!cls?.requires.length||(!race?.version.startsWith('v')&&cls.requires.includes(race?.title));
+  const calculate=()=>{
+   const faces=Number(cls?.die||die.value),con=mod(+inputs[2].value);
+   const hp=Math.max(1,faces+con)+Math.max(0,level.value-1)*Math.max(1,Math.floor(faces/2)+1+con);
+   summary.textContent=cls?'Starting HP '+hp+' · d'+faces+' · Fixed average after level 1 · Proficiency +'+pb(level.value):'Choose a class to calculate HP.';
+  };
+  const choose=(label,selected,fn)=>{
+   const b=press(button(label,()=>{dirty=true;fn();render()}),selected);b.type='button';return b;
+  };
+  function render(){
+   raceList.replaceChildren(...races.map(o=>choose(pickName(o),o===race,()=>race=o)));
+   classList.replaceChildren(...classes.map(o=>choose(pickName(o),o===cls,()=>{if(cls!==o){cls=o;skills.clear();path=''}})));
+   dieLabel.hidden=!cls||!!cls.die;die.disabled=dieLabel.hidden;
+   const available=(cls?.paths||[]).filter(o=>+o.level<=+level.value);
+   if(!available.some(o=>o.id===path))path='';
+   paths.replaceChildren();
+   if(available.length)paths.append(node('strong','Subclass'),...available.map(o=>choose(o.name,o.id===path,()=>path=o.id)));
+   skillList.replaceChildren();
+   if(required())skillList.append(node('strong','Skills · '+skills.size+' / '+required()),...cls.skills.from.map(s=>choose(s,skills.has(s),()=>{if(skills.has(s))skills.delete(s);else if(skills.size<required())skills.add(s)})));
+   info.replaceChildren();
+   if(cls?.text||race?.text)info.append(node('p','Forge entries use written rules. Confirm the mechanics with your DM.'));
+   for(const o of [cls,race])if(o?.text)info.append(node('div',o.text,'rulesText'));
+   notice.textContent=!permitted()?'Requires '+cls.requires.join(' or '):'';
+   calculate();
+  }
+  form.append(grid,node('h3','Ability scores'),scores,node('h3','Ancestry'),raceList,node('h3','Class'),classList,notice,info,dieLabel,paths,skillList,summary,storyLabel);
+  const actions=line();actions.append(node('button',table?'Save private draft':'Save character','primary'));
+  if(x)actions.append(action('Cancel editing',()=>read(x.id)));
+  const error=node('p');error.setAttribute('role','alert');form.append(error,actions);
+  form.oninput=()=>{dirty=true;calculate()};level.oninput=render;
+  form.onsubmit=e=>{
+   e.preventDefault();
+   if(!name.value.trim()||!race||!cls||!permitted()){error.textContent='Choose a name, eligible ancestry and class.';return}
+   if(cls.paths.some(o=>+o.level<=+level.value)&&!path){error.textContent='Choose an unlocked subclass.';return}
+   if(skills.size!==required()){error.textContent='Choose '+required()+' starting skills.';return}
+   const build={name:name.value.trim(),level:+level.value,classId:cls.id,ancestryId:race.id,path,skills:[...skills],scores:inputs.map(n=>+n.value),die:Number(cls.die||die.value),story:story.value};
+   run(async()=>{
+    form.inert=true;
+    try{
+     const next=await request({cmd:'save',rules,id,stamp:x?.stamp||0,build});
+     display(next);status(table?'Draft saved. Submit it when ready.':'Personal character saved.');
+    }catch(err){error.textContent=err.publicMessage||'Save unconfirmed. Check your character list.';throw err}
+    finally{form.inert=false}
+   });
+  };
+  panel.append(form);render();
+  if(base&&(!cls||!race))panel.insertBefore(node('p','A previous version is unavailable for new submissions. Choose the current release to propose a change. Your approved sheet stays intact.'),form);
+  status('Building with '+rules);
+ }
+ function details(b){
+  const box=node('div');
+  box.append(node('h3',b.name+' · Level '+b.level),node('p',b.ancestry+' ('+b.ancestryVersion+') · '+b.job+' ('+b.classVersion+')'+(b.pathName?' · '+b.pathName:'')));
+  const grid=node('div',null,'scoreGrid');
+  abilities.forEach((a,i)=>{const n=b.scores[i],m=mod(n);const cell=node('div',null,'statCell');cell.append(node('small',a),node('strong',n+' '+signed(m)),node('span','Save '+signed(m+(b.saves?.includes(a)?pb(b.level):0))));grid.append(cell)});
+  box.append(grid,node('p','Max HP '+b.maxHp+' · Hit die d'+b.die+' · Base AC '+(10+mod(b.scores[1]))+' · Initiative '+signed(mod(b.scores[1]))+' · Proficiency +'+pb(b.level)));
+  if(b.skills.length)box.append(node('p','Proficient · '+b.skills.join(', ')));
+  function fold(label,body){
+   if(!body)return;
+   const d=node('details');d.append(node('summary',label),node('div',body,'rulesText'));box.append(d);
+  }
+  fold('Backstory',b.story);fold('Ancestry · '+b.ancestry,b.ancestryRules);fold('Class · '+b.job,b.customRules);
+  for(const f of b.features)fold('Level '+f.level+' · '+f.name,f.description||'See class rules.');
+  return box;
+ }
+ function display(x){
+  const b=x.draft||x.approved;
+  heading(b.name,x.rules+' · '+x.state);
+  const act=(label,cmd,extra=()=>({}),style)=>button(label,()=>{
+   const fields=extra();if(!fields)return;
+   run(async()=>{const next=await request({cmd,id:x.id,stamp:x.stamp,...fields});display(next);status('Character saved · '+next.state)});
+  },style);
+  const actions=line();
+  actions.append(action('Refresh sheet',()=>read(x.id)));
+  if(x.mine&&x.state!=='pending')actions.append(action(table?'Edit draft':'Edit character',()=>edit(x,b,x.rules)));
+  if(x.mine&&['draft','returned'].includes(x.state))actions.append(act('Submit to DM','submit',undefined,'primary'));
+  if(x.mine&&x.state==='pending')actions.append(act('Withdraw submission','withdraw'));
+  panel.append(actions);
+  if(x.feedback)panel.append(node('p','DM feedback · '+x.feedback));
+  if(x.approved){
+   const hp=node('article'),bar=line(),[label,amount]=field('Amount',1,'number',9999);
+   amount.min=0;bar.append(label);
+   for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']])bar.append(act(text,cmd,()=>amount.reportValidity()?{amount:+amount.value}:null));
+   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),vitality({hp:x.hp,temp:x.temp,maxHp:x.approved.maxHp}),bar);panel.append(hp);
+  }
+  if(x.draft&&x.approved){
+   const d=node('details');d.append(node('summary','Current approved build'),details(x.approved));panel.append(d,node('h3','Proposed build'));
+   const old=x.approved;
+   for(const [key,text] of [['job','Class'],['classVersion','Class version'],['ancestry','Ancestry'],['ancestryVersion','Ancestry version'],['pathName','Subclass'],['level','Level'],['maxHp','Max HP'],['scores','Ability scores'],['skills','Skills']]){
+    if(String(old[key])!==String(b[key]))panel.append(node('p',text+' · '+(old[key]||'—')+' → '+(b[key]||'—')));
+   }
+  }
+  panel.append(details(b));
+  if(x.dm&&x.state==='pending'){
+   const [label,note]=field('Changes requested','','textarea',600),buttons=line();
+   buttons.append(act('Approve build','approve',()=>confirm('Approve '+b.name+' at level '+b.level+'?')?{}:null,'primary'),act('Return for changes','return',()=>{note.required=true;return note.reportValidity()&&note.value.trim()?{note:note.value.trim()}:null}));
+   panel.append(label,buttons);
+  }
+  panel.scrollIntoView({block:'start'});
+ }
+ el('archive').onclick=()=>open(null);
+ window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+ return {open,reset,allowed,check:rows=>{if(table&&!rows.some(c=>c.id===table.id&&c.role!=='invited')){reset();show('hub',true)}}};
+}
