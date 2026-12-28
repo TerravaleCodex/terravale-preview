@@ -3,17 +3,30 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';style-src 'self';img-src 'self';connect-src https://ep-young-mode-bg86754w.neonauth.c-9.eu-central-1.aws.neon.tech https://br-wandering-queen-bg2v6gjp-babylondemo.compute.c-9.eu-central-1.aws.neon.tech;base-uri 'none';form-action 'none'">
-<title>The Wayfarers’ Table · Babylon Online</title>
+<title>Campaigns · Babylon Online</title>
 <link rel="stylesheet" href="./online.css"><script type="module" src="./client.js"></script></head>
 <body><header><a href="../"><img src="../art/babylon-96-27a5735c44.png" alt="">Babylon</a><small>Online preview</small><button id="logout" hidden>Sign out</button></header>
-<main><div class="hero"><small>TV5E &nbsp; / &nbsp; DEMO CAMPAIGN</small><h1>The Wayfarers’ Table</h1><p>A shared adventure by TV-DEMO. Your table saves its own changes.</p></div>
+<main><div class="hero" id="hero"><small>TV5E &nbsp; / &nbsp; DEMO CAMPAIGN</small><h1>The Wayfarers’ Table</h1><p>A shared adventure by TV-DEMO. Your table saves its own changes.</p></div>
 <section id="gate" hidden><h2>Open your online party</h2><p>Sign in with Discord to create or reopen your Babylon account and save your party across devices. Your local campaign stays separate.</p>
 <div class="buttons"><button class="primary" data-provider="discord">Continue with Discord</button></div></section>
 <section id="account" aria-label="Babylon account" hidden>
 <div class="line" id="identity"><div><strong id="display" dir="auto"></strong> <small id="tvuid"></small></div><button id="edit">Edit name</button></div>
 <form class="line" id="editor" hidden><label for="name">Display name</label><input id="name" required maxlength="48" autocomplete="nickname"><button class="primary">Save</button><button type="button" id="cancel">Cancel</button></form>
 </section>
+<div id="areas" hidden class="controls"><button id="playDemo">Wayfarers demo</button><button id="openHub">My campaigns</button></div>
 <div id="feedback"><span role="status" id="status">Checking your session…</span><button id="retry" hidden>Try again</button></div>
+<section id="hub" hidden>
+<div class="line"><h2>My campaigns</h2><small id="inviteCount"></small><button id="refreshHub">Refresh campaigns</button></div>
+<p>Create a table or join an invitation below. Campaigns currently support membership only. Character sheets are available in the Wayfarers demo.</p>
+<details id="newTable"><summary>Create a campaign</summary>
+<form id="createTable"><label for="newName">Campaign name</label>
+<input id="newName" required maxlength="80" autocomplete="off">
+<fieldset class="controls"><legend>Ruleset</legend>
+<label><input name="rules" type="radio" value="Tv5e" checked> Tv5e</label>
+<label><input name="rules" type="radio" value="5e 2014"> 5e 2014</label>
+<label><input name="rules" type="radio" value="5e 2024"> 5e 2024</label></fieldset>
+<button class="primary">Create campaign</button></form></details>
+<div id="tables"></div></section>
 <section id="room" hidden><div class="line"><div class="controls" id="campaigns" aria-label="Campaigns"></div><button hidden id="reset">Reset demo</button></div><div class="line"><div id="modes" class="controls"></div><button id="refresh">Refresh</button></div><div class="columns"><nav id="party" aria-label="Party members"></nav><article id="sheet"></article></div></section>
 <dialog id="confirmReset" aria-labelledby="resetTitle" aria-describedby="resetInfo">
 <small>My table · The Wayfarers’ Table</small>
@@ -22,5 +35,5 @@
 <p>Player assignments stay in place. Other tables are unaffected. You can’t undo this reset.</p>
 <div class="controls"><button id="cancelReset" autofocus>Cancel</button><button id="applyReset" class="primary">Reset all seven</button></div>
 </dialog>
-<footer><a href="../">← Local Babylon</a><span>Online changes apply only to this demo.</span></footer>
+<footer><a href="../">← Local Babylon</a><span>Online campaigns and local saves are separate.</span></footer>
 <noscript>Enable JavaScript to sign in.</noscript></main></body></html>

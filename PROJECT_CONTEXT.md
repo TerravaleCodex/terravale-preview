@@ -140,3 +140,7 @@ Each registered user owns one demo campaign. Assign a character by registered Tv
 ## V5.80 · TV-DEMO
 
 The non-login TV-DEMO system account owns the Wayfarers source campaign and seven master characters. Personal tables retain their IDs, seats, item identifiers and revisions. Gameplay writes store overrides. Reads combine these with the shared records. Reset requires the table DM, confirmation and a matching revision for every character. It clears gameplay overrides and keeps assignments. Existing tabs with old revisions cannot overwrite the reset. The browser-only game and Codex accounts are unchanged. Authenticated two-user testing remains separate.
+
+## V5.81 · Campaign membership
+
+The online preview has My campaigns alongside the demo. Create a named Tv5e, 5e 2014 or 5e 2024 campaign. The creator is DM. Invitations target registered TvUIDs and appear in My campaigns. Pending invitations hide the roster. Leaving, removal and revocation invalidate the membership ID. Custom campaigns currently store membership and ruleset selection only. The demo roster, resets and assignments remain separate. Browser tests use simulated sessions. Verify Discord with two accounts before wider rollout.

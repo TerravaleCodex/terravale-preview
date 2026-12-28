@@ -8,6 +8,8 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
+ inHub=false;show('hub',false);show('areas',false);show('hero',true);
  el('confirmReset').close();pendingReset=null;
  epoch++;room=null;campaign=null;drafts.clear();amounts.clear();
  el('campaigns').replaceChildren();el('modes').replaceChildren();
@@ -32,6 +34,10 @@ async function api(path,payload){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(path==='campaigns'&&[403,409,422].includes(res.status)){
+  const reason=res.status===422?'Use another registered player’s TvUID, such as TV-002.':res.status===409&&payload.cmd==='invite'?'That player already has an invitation or membership.':'Membership changed. Refresh campaigns before trying again.';
+  throw Object.assign(Error(),{recoverable:true,publicMessage:reason});
+ }
  if(res.status===409&&path==='reset')throw Object.assign(Error(),{recoverable:true,publicMessage:'Someone changed the party. Nothing was reset. Refresh and review the changes first.'});
  if(res.status===409&&path!=='account')throw Object.assign(Error(),{recoverable:true,publicMessage:'This character changed. Refresh before trying again. Your action was not repeated.'});
  if(res.status===422)throw Object.assign(Error(),{recoverable:true,publicMessage:payload.kind==='assign'?'Enter another registered player’s TvUID.':'Invalid change. Check the value and refresh.'});
@@ -67,6 +73,77 @@ let room=null,campaign=null,mode='sheet',epoch=0,polling=false;
 const drafts=new Map(),amounts=new Map();
 const button=(label,click,cls)=>{const b=node('button',label,cls);b.onclick=click;return b};
 function press(b,on){b.setAttribute('aria-pressed',String(on));return b}
+let inHub=false,listing=[],creationKey=null;
+function switchArea(open){
+ inHub=open;
+ show('areas',!!room);show('hub',open);show('room',!open&&!!room);
+ show('hero',!open);press(el('playDemo'),!open);press(el('openHub'),open);
+}
+function drawHub(data){
+ listing=data.campaigns;
+ const roster=el('tables');
+ roster.replaceChildren();
+ const invites=listing.filter(x=>x.role==='invited');
+ el('inviteCount').textContent=invites.length?invites.length+' pending':'';
+ if(!listing.length)roster.append(node('p','No campaigns yet. Create one or give your TvUID to a DM to receive an invitation.'));
+ for(const c of [...invites,...listing.filter(x=>x.role!=='invited')]){
+  const card=node('article'),heading=node('div',null,'line');
+  heading.append(node('h3',c.name),node('small',c.rules+' · '+({dm:'DM',player:'Player',invited:'Invited'})[c.role]));
+  card.append(heading,node('p','DM · '+c.dm+' · '+c.dmId));
+  const act=(label,cmd,seat,question)=>button(label,()=>{
+   if(question&&!window.confirm(question))return;
+   manage({cmd,seat});
+  });
+  if(c.role==='invited'){
+   const options=node('div',null,'controls');
+   options.append(act('Join campaign','accept',c.seat),act('Decline','decline',c.seat,'Decline the invitation to '+c.name+'?'));
+   card.append(options);
+  }else{
+   const count=c.members.filter(m=>m.joined).length;
+   card.append(node('small',count+' joined player'+(count===1?'':'s')));
+   for(const m of c.members){
+    const row=node('div',null,'line');
+    row.append(node('span',m.name+' · '+m.tvuid+(m.joined?'':' · Invited')));
+    if(c.role==='dm')row.append(m.joined?act('Remove','remove',m.seat,'Remove '+m.tvuid+' from '+c.name+'?'):act('Revoke','revoke',m.seat,'Revoke the invitation for '+m.tvuid+'?'));
+    card.append(row);
+   }
+   if(c.role==='dm'){
+    const form=node('form',null,'controls'),id=node('input');
+    id.dataset.campaign=c.id;id.placeholder='TV-002';id.maxLength=21;id.required=true;id.setAttribute('aria-label','Invite by TvUID to '+c.name);
+    form.append(id,node('button','Invite player'));
+    form.onsubmit=e=>{e.preventDefault();manage({cmd:'invite',campaign:c.id,tvuid:id.value.trim().toUpperCase()})};
+    card.append(form);
+   }else card.append(act('Leave campaign','leave',c.seat,'Leave '+c.name+'? You’ll need a new invitation to return.'));
+  }
+  roster.append(card);
+ }
+}
+const notices={list:'Campaigns up to date.',invite:'Invitation added to the player’s Babylon account.',accept:'Campaign joined.',decline:'Invitation declined.',revoke:'Invitation revoked.',remove:'Player removed.',leave:'You left the campaign.',create:'Campaign created.'};
+function manage(body){
+ run(async()=>{
+  status('Checking campaigns…');
+  let result;
+  try{result=await api('campaigns',body)}
+  catch(e){
+   if(!e.publicMessage)throw Object.assign(Error(),{recoverable:true,publicMessage:'Campaign change unconfirmed. Refresh campaigns before retrying.'});
+   throw e;
+  }
+  if(result.profile.tvuid!==profile.tvuid)fail('Account changed. Refresh to continue.');
+  if(body.cmd==='create'){el('createTable').reset();creationKey=null;el('newTable').open=false}
+  drawHub(result);switchArea(true);status(notices[body.cmd]);
+ });
+}
+el('newName').oninput=()=>{el('newName').setCustomValidity('');creationKey=null};
+el('createTable').onchange=()=>creationKey=null;
+el('createTable').onsubmit=e=>{
+ e.preventDefault();
+ const name=el('newName').value.trim();
+ if(!name){el('newName').setCustomValidity('Enter a campaign name.');el('newName').reportValidity();return}
+ manage({cmd:'create',name,rules:el('createTable').elements.rules.value,operation:creationKey??=crypto.randomUUID()});
+};
+el('openHub').onclick=el('refreshHub').onclick=()=>manage({cmd:'list'});
+el('playDemo').onclick=()=>run(async()=>{await loadParty();switchArea(false)});
+
 function vitality(c){
  const total=c.hp+c.temp,r=total/c.maxHp;
  const line=node('div',null,'vitals'), meter=node('meter');
@@ -167,7 +244,7 @@ function render(){
     sheet.append(row);
    }
  }
- show('room',true);
+ switchArea(false);
 }
 function change(c,kind,value,label){
  run(async()=>{
@@ -189,6 +266,20 @@ async function sync(){
  const ticket=epoch;
  polling=true;
  try{
+  if(inHub){
+   const fresh=await api('campaigns',{cmd:'list'});
+   if(ticket!==epoch||busy||!inHub)return;
+   if(fresh.profile.tvuid!==profile.tvuid){clear();show('retry',true);status('Account changed. Refresh to continue.');return}
+   if(JSON.stringify(listing)!==JSON.stringify(fresh.campaigns)){
+    const focus=document.activeElement;
+    const key=focus?.dataset.campaign;
+    drawHub(fresh);
+    const restored=key&&[...el('tables').querySelectorAll('input')].find(i=>i.dataset.campaign===key);
+    if(restored){restored.value=focus.value;restored.focus({preventScroll:true})}
+    status('Campaigns updated.');
+   }
+   return;
+  }
   const latest=await api('room',{campaign});
   if(ticket!==epoch||busy||!room)return;
   if(latest.profile.tvuid!==profile.tvuid){clear();status('Account changed. Refresh to continue.');show('retry',true);return}
