@@ -144,3 +144,7 @@ The non-login TV-DEMO system account owns the Wayfarers source campaign and seve
 ## V5.81 · Campaign membership
 
 The online preview has My campaigns alongside the demo. Create a named Tv5e, 5e 2014 or 5e 2024 campaign. The creator is DM. Invitations target registered TvUIDs and appear in My campaigns. Pending invitations hide the roster. Leaving, removal and revocation invalidate the membership ID. Custom campaigns currently store membership and ruleset selection only. The demo roster, resets and assignments remain separate. Browser tests use simulated sessions. Verify Discord with two accounts before wider rollout.
+
+## V5.82 · Online Forge
+
+Forge stores private rules text and up to 40 exact published dependencies per draft. Creators can publish immutable versions and allow branches per release. History shows earlier releases, authorship by TvUID and the original branch point. Only TV-000 can manage works owned by TV-DEMO. Published content is readable by authenticated Babylon accounts. Custom campaign adoption, structured mechanics and offline Forge imports remain separate. Browser tests use simulated sessions.

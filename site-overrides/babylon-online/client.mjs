@@ -1,3 +1,4 @@
+import {setupForge} from './forge.mjs';
 import {createAuthClient} from '@neon/auth';
 const auth=createAuthClient('https://ep-young-mode-bg86754w.neonauth.c-9.eu-central-1.aws.neon.tech/terravale/auth');
 const endpoint='https://br-wandering-queen-bg2v6gjp-babylondemo.compute.c-9.eu-central-1.aws.neon.tech/';
@@ -8,6 +9,7 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ forge.reset();
  listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
  inHub=false;show('hub',false);show('areas',false);show('hero',true);
  el('confirmReset').close();pendingReset=null;
@@ -34,6 +36,10 @@ async function api(path,payload){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(path==='forge'&&[400,403,409,422].includes(res.status)){
+  const publicMessage=res.status===409?'A newer draft exists. Copy any edits you want to keep, then reopen the entry.':res.status===403?'This entry is private or branching is disabled.':'Check the title, rules and required versions.';
+  throw Object.assign(Error(),{recoverable:true,publicMessage});
+ }
  if(path==='campaigns'&&[403,409,422].includes(res.status)){
   const reason=res.status===422?'Use another registered player’s TvUID, such as TV-002.':res.status===409&&payload.cmd==='invite'?'That player already has an invitation or membership.':'Membership changed. Refresh campaigns before trying again.';
   throw Object.assign(Error(),{recoverable:true,publicMessage:reason});
@@ -74,7 +80,10 @@ const drafts=new Map(),amounts=new Map();
 const button=(label,click,cls)=>{const b=node('button',label,cls);b.onclick=click;return b};
 function press(b,on){b.setAttribute('aria-pressed',String(on));return b}
 let inHub=false,listing=[],creationKey=null;
+const forge=setupForge({el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid});
 function switchArea(open){
+ if(!el('forge').hidden)forge.reset();
+ press(el('openForge'),false);
  inHub=open;
  show('areas',!!room);show('hub',open);show('room',!open&&!!room);
  show('hero',!open);press(el('playDemo'),!open);press(el('openHub'),open);
@@ -141,8 +150,8 @@ el('createTable').onsubmit=e=>{
  if(!name){el('newName').setCustomValidity('Enter a campaign name.');el('newName').reportValidity();return}
  manage({cmd:'create',name,rules:el('createTable').elements.rules.value,operation:creationKey??=crypto.randomUUID()});
 };
-el('openHub').onclick=el('refreshHub').onclick=()=>manage({cmd:'list'});
-el('playDemo').onclick=()=>run(async()=>{await loadParty();switchArea(false)});
+el('openHub').onclick=el('refreshHub').onclick=()=>{if(forge.allowed())manage({cmd:'list'})};
+el('playDemo').onclick=()=>forge.allowed()&&run(async()=>{await loadParty();switchArea(false)});
 
 function vitality(c){
  const total=c.hp+c.temp,r=total/c.maxHp;
@@ -262,7 +271,7 @@ async function loadParty(){
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
 async function sync(){
- if(busy||polling||!room||document.hidden||el('confirmReset').open)return;
+ if(!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
  const ticket=epoch;
  polling=true;
  try{
@@ -312,7 +321,7 @@ for(const b of document.querySelectorAll('[data-provider]'))b.onclick=()=>run(as
  const {error}=await auth.signIn.social({provider:b.dataset.provider,callbackURL:callback,errorCallbackURL:callback+'?error=sign-in'});
  if(error)fail('Discord sign-in couldn’t start. Try again.');
 });
-el('logout').onclick=()=>run(async()=>{clear();owner=null;const {error}=await auth.signOut();if(error)fail('Sign-out could not be confirmed.');location.replace(callback)});
+el('logout').onclick=()=>forge.allowed()&&run(async()=>{clear();owner=null;const {error}=await auth.signOut();if(error)fail('Sign-out could not be confirmed.');location.replace(callback)});
 el('refresh').onclick=el('retry').onclick=()=>run(start);
 window.addEventListener('pageshow',event=>{if(event.persisted){clear();run(start)}});
 run(start);
