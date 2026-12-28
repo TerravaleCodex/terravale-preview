@@ -1,3 +1,4 @@
+import {setupReviews} from './reviews.mjs';
 import {setupForge} from './forge.mjs';
 import {createAuthClient} from '@neon/auth';
 const auth=createAuthClient('https://ep-young-mode-bg86754w.neonauth.c-9.eu-central-1.aws.neon.tech/terravale/auth');
@@ -9,6 +10,7 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ reviews.reset();
  forge.reset();
  listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
  inHub=false;show('hub',false);show('areas',false);show('hero',true);
@@ -36,6 +38,10 @@ async function api(path,payload){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(path==='pins'&&[403,409,422].includes(res.status)){
+  if(res.status===403){reviews.reset();show('hub',true)}
+  throw Object.assign(Error(),{recoverable:true,publicMessage:res.status===403?'Access changed. Refresh campaigns.':'Rules or player choices changed. Refresh rules and review again.'});
+ }
  if(path==='forge'&&[400,403,409,422].includes(res.status)){
   const publicMessage=res.status===409?'A newer draft exists. Copy any edits you want to keep, then reopen the entry.':res.status===403?'This entry is private or branching is disabled.':'Check the title, rules and required versions.';
   throw Object.assign(Error(),{recoverable:true,publicMessage});
@@ -81,7 +87,9 @@ const button=(label,click,cls)=>{const b=node('button',label,cls);b.onclick=clic
 function press(b,on){b.setAttribute('aria-pressed',String(on));return b}
 let inHub=false,listing=[],creationKey=null;
 const forge=setupForge({el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid});
+const reviews=setupReviews({el,node,button,run,api,status,identity:()=>profile?.tvuid,back:()=>manage({cmd:'list'})});
 function switchArea(open){
+ reviews.reset();
  if(!el('forge').hidden)forge.reset();
  press(el('openForge'),false);
  inHub=open;
@@ -90,6 +98,7 @@ function switchArea(open){
 }
 function drawHub(data){
  listing=data.campaigns;
+ reviews.check(listing);
  const roster=el('tables');
  roster.replaceChildren();
  const invites=listing.filter(x=>x.role==='invited');
@@ -108,6 +117,8 @@ function drawHub(data){
    options.append(act('Join campaign','accept',c.seat),act('Decline','decline',c.seat,'Decline the invitation to '+c.name+'?'));
    card.append(options);
   }else{
+   const suffix=c.reviews?' · '+c.reviews+(c.role==='dm'?(c.reviews===1?' update':' updates'):' to review'):'';
+   card.append(button('Campaign rules'+suffix,()=>reviews.open(c),c.reviews?'primary':''));
    const count=c.members.filter(m=>m.joined).length;
    card.append(node('small',count+' joined player'+(count===1?'':'s')));
    for(const m of c.members){

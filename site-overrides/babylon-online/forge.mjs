@@ -153,7 +153,7 @@ export function setupForge({el,node,button,press,run,api,status,show,identity}){
   if(!allowed())return;
   run(async()=>{
    await refresh();dirty=false;current=null;drawList();
-   show('hero',false);show('hub',false);show('room',false);panel.hidden=false;
+   show('hero',false);show('reviews',false);show('hub',false);show('room',false);panel.hidden=false;
    press(el('openForge'),true);press(el('playDemo'),false);press(el('openHub'),false);
    heading('Choose an entry','Online Forge');
    page.append(node('p','Create a private draft or open a published entry to see its history and required versions.'));

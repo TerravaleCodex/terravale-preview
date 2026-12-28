@@ -148,3 +148,7 @@ The online preview has My campaigns alongside the demo. Create a named Tv5e, 5e 
 ## V5.82 · Online Forge
 
 Forge stores private rules text and up to 40 exact published dependencies per draft. Creators can publish immutable versions and allow branches per release. History shows earlier releases, authorship by TvUID and the original branch point. Only TV-000 can manage works owned by TV-DEMO. Published content is readable by authenticated Babylon accounts. Custom campaign adoption, structured mechanics and offline Forge imports remain separate. Browser tests use simulated sessions.
+
+## V5.83 · Campaign rules
+
+Open My campaigns → Campaign rules to pin immutable published Forge releases and compare versions. Approving an update changes the default for newcomers. Joined players keep their previous versions until they accept. DM rollback restores a checkpoint including previous choices for continuing memberships. A new seat uses the restored default. Membership-level text snapshots do not recalculate character sheets. Review notifications appear inside My campaigns. Authenticated two-account testing is still needed.
