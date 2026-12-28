@@ -124,3 +124,7 @@ The shared visibleHealth display uses a continuous health colour ramp and shaded
 ## Babylon V5.77.28
 
 DM override is available on the zero-HP mini sheet. Fatal results remove the roll control and reuse the full sheet's DM-only override transaction. Public saves remain local.
+
+## Babylon online preview
+
+The opt-in /babylon/online/ entry uses managed Neon Auth and the babylondemo staging Function. Its CSP allows only these services. The main Babylon client remains local and never imports credentials. The staging account gets an independent Wayfarers roster with limited charge spending. No local or legacy campaign is imported. OAuth provider success must be checked separately from synthetic UI and database tests.

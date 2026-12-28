@@ -1,0 +1,1 @@
+{"name":"babylon-online","private":true,"dependencies":{"@neon/auth":"0.10.0","esbuild":"0.28.2"}}

@@ -10,6 +10,7 @@ on:
       - "site-overrides/legacy-entry.html"
       - "site-overrides/babylon/**"
       - "tools/build-babylon.py"
+      - "site-overrides/babylon-online/**"
       - "site-overrides/neon-staging-auth.html"
       - "site-overrides/neon-readonly-bridge.mjs"
       - "site-overrides/neon-v2-sheet-preview.mjs"
@@ -501,6 +502,12 @@ jobs:
           mv published/veiled-codex/index.html published/veiled-codex/archive.html
           cp site-overrides/codex-maintenance.html published/veiled-codex/index.html
           grep -Fq 'href="/terravale-preview/babylon/"' published/veiled-codex/index.html
+      - name: Bundle isolated Babylon online preview
+        working-directory: site-overrides/babylon-online
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          bash build.sh ../../published/babylon/online
+          test -s ../../published/babylon/online/client.js
       - name: Upload safe GitHub Pages site
         uses: actions/upload-pages-artifact@v3
         with:
