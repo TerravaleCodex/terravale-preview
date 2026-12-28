@@ -136,3 +136,7 @@ The online preview offers Discord sign-in. Verified accounts receive a permanent
 ## V5.79 · Shared Wayfarers tables
 
 Each registered user owns one demo campaign. Assign a character by registered TvUID in the online character sheet. An assignment grants shared party vitals and control of that character. Removing the last assignment removes membership. Both online views use the same revision for HP, temporary HP, class charges, assignments and backstory. Visible tabs refresh every 15 seconds and on visibility change. Inventory and stats are read-only. Local saves, independent campaigns and full Session Room features remain separate. Test with two signed-in accounts before wider rollout.
+
+## V5.80 · TV-DEMO
+
+The non-login TV-DEMO system account owns the Wayfarers source campaign and seven master characters. Personal tables retain their IDs, seats, item identifiers and revisions. Gameplay writes store overrides. Reads combine these with the shared records. Reset requires the table DM, confirmation and a matching revision for every character. It clears gameplay overrides and keeps assignments. Existing tabs with old revisions cannot overwrite the reset. The browser-only game and Codex accounts are unchanged. Authenticated two-user testing remains separate.

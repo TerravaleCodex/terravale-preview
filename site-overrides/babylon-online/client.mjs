@@ -8,6 +8,7 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ el('confirmReset').close();pendingReset=null;
  epoch++;room=null;campaign=null;drafts.clear();amounts.clear();
  el('campaigns').replaceChildren();el('modes').replaceChildren();
  el('sheet').replaceChildren();el('party').replaceChildren();
@@ -31,6 +32,7 @@ async function api(path,payload){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(res.status===409&&path==='reset')throw Object.assign(Error(),{recoverable:true,publicMessage:'Someone changed the party. Nothing was reset. Refresh and review the changes first.'});
  if(res.status===409&&path!=='account')throw Object.assign(Error(),{recoverable:true,publicMessage:'This character changed. Refresh before trying again. Your action was not repeated.'});
  if(res.status===422)throw Object.assign(Error(),{recoverable:true,publicMessage:payload.kind==='assign'?'Enter another registered player’s TvUID.':'Invalid change. Check the value and refresh.'});
  if(res.status===409)fail('Your profile changed on another device. Refresh before editing again.');
@@ -76,7 +78,28 @@ function vitality(c){
  label.style.color=colour;meter.style.setProperty('--hp',colour);
  line.append(label,meter);return line;
 }
+let pendingReset=null;
+el('reset').onclick=()=>{
+ if(!room?.dm||busy||room.source!=='TV-DEMO')return;
+ epoch++;
+ pendingReset={campaign,versions:Object.fromEntries(room.characters.map(c=>[c.id,c.revision]))};
+ el('confirmReset').showModal();
+};
+el('cancelReset').onclick=()=>el('confirmReset').close();
+el('confirmReset').onclose=()=>{pendingReset=null};
+el('applyReset').onclick=()=>{
+ if(!pendingReset||pendingReset.campaign!==campaign||busy||!room?.dm)return;
+ const snapshot=pendingReset;
+ el('confirmReset').close();
+ run(async()=>{
+  status('Restoring the demo party…');
+  await api('reset',snapshot);
+  for(const id of Object.keys(snapshot.versions)){drafts.delete(id);amounts.delete(id)}
+  await loadParty();status('Demo restored. Player assignments kept.');
+ });
+};
 function render(){
+ show('reset',room.dm&&room.source==='TV-DEMO');
  const rows=room.characters;
  const active=rows.find(c=>c.id===selected)||rows.find(c=>c.editable&&c.job==='Bard')||rows.find(c=>c.editable)||rows[0];
  selected=active.id;
@@ -162,7 +185,7 @@ async function loadParty(){
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
 async function sync(){
- if(busy||polling||!room||document.hidden)return;
+ if(busy||polling||!room||document.hidden||el('confirmReset').open)return;
  const ticket=epoch;
  polling=true;
  try{
