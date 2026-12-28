@@ -128,3 +128,7 @@ DM override is available on the zero-HP mini sheet. Fatal results remove the rol
 ## Babylon online preview
 
 The opt-in /babylon/online/ entry uses managed Neon Auth and the babylondemo staging Function. Its CSP allows only these services. The main Babylon client remains local and never imports credentials. The staging account gets an independent Wayfarers roster with limited charge spending. No local or legacy campaign is imported. OAuth provider success must be checked separately from synthetic UI and database tests.
+
+## V5.78 · Babylon accounts
+
+The online preview offers Discord sign-in. Verified accounts receive a permanent server-assigned TvUID and editable display name. New members start at TV-002. TV-001 stays reserved. Profile edits require a matching revision. Keep the owner binding private. No bulk migration of Codex accounts. The preview still uses an isolated demo roster. Full OAuth return and account display require a signed-in browser check.

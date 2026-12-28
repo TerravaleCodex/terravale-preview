@@ -27,3 +27,4 @@ nav{display:grid;gap:6px}nav button{text-align:left;display:grid;gap:5px}nav spa
 article .line{border-top:1px solid var(--line);padding:14px 0}
 article strong{color:var(--gold)}
 @media(max-width:650px){.columns{display:flex;flex-direction:column}nav{display:flex;overflow:auto;padding:4px}nav button{flex:none}main{margin:16px auto;padding:0 10px}.buttons button{width:100%}header small{display:none}article{padding:14px}.hero{background-position:60% center}}
+#identity div{overflow-wrap:anywhere}#tvuid{white-space:nowrap;margin-left:8px}#name{background:#181416;color:inherit;border:1px solid var(--line);padding:10px;border-radius:8px;flex:1;min-width:120px;font:inherit}

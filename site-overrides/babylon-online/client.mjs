@@ -6,9 +6,10 @@ const el=id=>document.getElementById(id);
 const show=(id,on)=>el(id).hidden=!on;
 const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
-let selected,owner,busy=false;
+let profile,selected,owner,busy=false;
 function clear(){
  el('sheet').replaceChildren();el('party').replaceChildren();
+ profile=null;show('account',false);el('display').textContent=el('tvuid').textContent=el('name').value='';
  show('room',false);selected=null;
 }
 async function run(action){
@@ -26,11 +27,34 @@ async function api(path,payload){
  const {data}=await auth.token();
  if(!data?.token)fail('Sign in again to open your campaign.');
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
- if(res.status===409)fail('This character changed on another device. Refresh to see the latest charges.');
+ if(res.status===409)fail(path==='account'?'Your profile changed on another device. Refresh before editing again.':'This character changed on another device. Refresh to see the latest charges.');
  if(res.status===401||res.status===403)fail('Your account could not be verified. Sign out and sign in again.');
  if(!res.ok)fail('The server could not confirm the change. Refresh to check your party.');
  return res.json();
 }
+function displayProfile(current){
+ profile=current;
+ el('display').textContent=current.name;
+ el('tvuid').textContent=current.tvuid+(current.role==='owner'?' · Owner':'');
+ show('account',true);show('identity',true);show('editor',false);
+}
+el('edit').onclick=()=>{
+ el('name').value=profile.name;el('name').setCustomValidity('');
+ show('editor',true);show('identity',false);el('name').select();
+};
+el('cancel').onclick=()=>{displayProfile(profile);el('edit').focus()};
+el('name').oninput=()=>el('name').setCustomValidity('');
+el('editor').onsubmit=e=>{
+ e.preventDefault();
+ const name=el('name').value.trim();
+ if(!name){el('name').setCustomValidity('Enter a display name.');el('name').reportValidity();return}
+ if(name===profile.name){displayProfile(profile);return}
+ run(async()=>{
+   status('Saving your name…');
+   const result=await api('account',{name,revision:profile.revision});
+   displayProfile(result.profile);status('Display name saved.');
+ });
+};
 function draw(rows){
  const active=rows.find(c=>c.id===selected)||rows.find(c=>c.job==='Bard')||rows[0];
  selected=active.id;
@@ -56,7 +80,8 @@ function draw(rows){
  show('room',true);
 }
 async function loadParty(){
- const {characters}=await api('demo',{});
+ const {characters,profile:current}=await api('demo',{});
+ displayProfile(current);
  draw(characters);status('Online · Changes save to this account');
 }
 async function start(){
@@ -66,13 +91,13 @@ async function start(){
  if(owner!==data?.user?.id)clear();
  owner=data?.user?.id;
  show('logout',!!owner);show('gate',!owner);
- if(!owner){clear();status(new URLSearchParams(location.search).has('error')?'Sign-in didn’t finish. Try again or choose another provider.':'');return}
+ if(!owner){clear();status(new URLSearchParams(location.search).has('error')?'Sign-in didn’t finish. Try Discord again.':'');return}
  status('Loading your campaign…');await loadParty();
 }
 for(const b of document.querySelectorAll('[data-provider]'))b.onclick=()=>run(async()=>{
  status('Opening sign-in…');
  const {error}=await auth.signIn.social({provider:b.dataset.provider,callbackURL:callback,errorCallbackURL:callback+'?error=sign-in'});
- if(error)fail('This provider couldn’t start sign-in. Try another provider.');
+ if(error)fail('Discord sign-in couldn’t start. Try again.');
 });
 el('logout').onclick=()=>run(async()=>{clear();const {error}=await auth.signOut();if(error)fail('Sign-out could not be confirmed.');location.replace(callback)});
 el('refresh').onclick=el('retry').onclick=()=>run(start);
