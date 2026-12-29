@@ -1,3 +1,4 @@
+import {textChanges} from './compare.mjs';
 export function setupReviews({el,node,button,run,api,status,identity,back}){
  const panel=el('reviews');
  let table=null,records=[],pins=[],dm=false;
@@ -33,24 +34,11 @@ export function setupReviews({el,node,button,run,api,status,identity,back}){
    await load(table,body);status(messages[cmd]);
   });
  }
- function textChanges(before,after){
-  const a=before.split(/(\s+)/),b=after.split(/(\s+)/);
-  let lo=0,hi=0;
-  while(lo<a.length&&lo<b.length&&a[lo]===b[lo])lo++;
-  while(hi<a.length-lo&&hi<b.length-lo&&a[a.length-hi-1]===b[b.length-hi-1])hi++;
-  return [a,b].map((tokens,i)=>{
-   const n=node('div',null,'rulesText');
-   const last=tokens.length-hi;
-   n.append(tokens.slice(0,lo).join(''));
-   if(last>lo)n.append(node(i?'ins':'del',tokens.slice(lo,last).join('')));
-   n.append(tokens.slice(last).join(''));return n;
-  });
- }
  function inspect(id,pin,cmd){
   run(async()=>{
    const from=pin?.chosen;
    const next=await read(id), prior=from&&from!==id?await read(from):null;
-   const texts=prior?textChanges(prior.rules,next.rules):[node('div',next.rules,'rulesText')];
+   const texts=prior?textChanges(node,prior.rules,next.rules):[node('div',next.rules,'rulesText')];
    const grid=node('div',null,'compare');
    const column=(heading,release,doc,text,other)=>{
     const side=node('article');

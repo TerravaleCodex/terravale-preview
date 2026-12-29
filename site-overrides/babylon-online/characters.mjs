@@ -1,3 +1,4 @@
+import {buildChanges} from './compare.mjs';
 export function setupCharacters({el,node,button,press,run,api,status,show,identity,vitality,back}){
  const panel=el('characters'),abilities=['STR','DEX','CON','INT','WIS','CHA'],editions=['Tv5e','5e 2014','5e 2024'];
  let table=null,dirty=false;
@@ -105,7 +106,7 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
   }
   form.append(grid,node('h3','Ability scores'),scores,node('h3','Ancestry'),raceList,node('h3','Class'),classList,notice,info,dieLabel,paths,skillList,summary,storyLabel);
   const actions=line();actions.append(node('button',table?'Save private draft':'Save character','primary'));
-  if(x)actions.append(action('Cancel editing',()=>read(x.id)));
+  if(x){const cancel=action('Cancel editing',()=>read(x.id));cancel.type='button';actions.append(cancel)}
   const error=node('p');error.setAttribute('role','alert');form.append(error,actions);
   form.oninput=()=>{dirty=true;calculate()};level.oninput=render;
   form.onsubmit=e=>{
@@ -159,16 +160,31 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
   if(x.approved){
    const hp=node('article'),bar=line(),[label,amount]=field('Amount',1,'number',9999);
    amount.min=0;bar.append(label);
-   for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']])bar.append(act(text,cmd,()=>amount.reportValidity()?{amount:+amount.value}:null));
-   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),vitality({hp:x.hp,temp:x.temp,maxHp:x.approved.maxHp}),bar);panel.append(hp);
+   const meter=vitality({hp:x.hp,temp:x.temp,maxHp:x.approved.maxHp});
+   meter.setAttribute('aria-live','polite');
+   const adjust=(cmd,text)=>button(text,()=>{
+    if(!amount.reportValidity())return;
+    const value=+amount.value;
+    run(async()=>{
+     const next=await request({cmd,id:x.id,stamp:x.stamp,amount:value});
+     if(next.id!==x.id||!next.approved||next.state!==x.state||next.mine!==x.mine||next.dm!==x.dm||
+        JSON.stringify([x.approved,x.draft,x.feedback])!==JSON.stringify([next.approved,next.draft,next.feedback])){
+      display(next);status('Sheet updated. Review the latest build.');return;
+     }
+     x=next;
+     const updated=vitality({hp:x.hp,temp:x.temp,maxHp:x.approved.maxHp});
+     meter.replaceChildren(...updated.childNodes);
+     status(text+' saved · '+meter.textContent);
+    });
+   });
+   for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']])bar.append(adjust(cmd,text));
+   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);panel.append(hp);
   }
   if(x.draft&&x.approved){
-   const d=node('details');d.append(node('summary','Current approved build'),details(x.approved));panel.append(d,node('h3','Proposed build'));
-   const old=x.approved;
-   for(const [key,text] of [['job','Class'],['classVersion','Class version'],['ancestry','Ancestry'],['ancestryVersion','Ancestry version'],['pathName','Subclass'],['level','Level'],['maxHp','Max HP'],['scores','Ability scores'],['skills','Skills']]){
-    if(String(old[key])!==String(b[key]))panel.append(node('p',text+' · '+(old[key]||'—')+' → '+(b[key]||'—')));
-   }
+   const d=node('details');d.append(node('summary','Current approved build'),details(x.approved));panel.append(d);
+   panel.append(buildChanges(node,x.approved,b));
   }
+  if(x.draft&&x.approved)panel.append(node('h3','Proposed build'));
   panel.append(details(b));
   if(x.dm&&x.state==='pending'){
    const [label,note]=field('Changes requested','','textarea',600),buttons=line();
