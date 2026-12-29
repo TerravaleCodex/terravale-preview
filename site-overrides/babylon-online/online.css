@@ -110,3 +110,12 @@ main:has(#community:not([hidden])){max-width:1240px}
 #community details{border-block:1px solid var(--line);padding:4px 0}
 #community .prose{max-width:78ch;white-space:pre-wrap;line-height:1.75;unicode-bidi:plaintext}
 #community details button{padding:8px 12px}
+.collectionPicker .depList button{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.collectionPicker .depList span{font-weight:400;color:var(--gold)}
+.collectionPicker .controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.collectionEntry{padding:14px 0;border-top:1px solid var(--line)}
+.collectionEntry .pickWork{display:flex;align-items:center;gap:10px;text-align:left;flex:1 1 180px;min-width:0}
+.pickWork::before{content:'';flex:0 0 18px;height:18px;border-radius:5px;border:1px solid #9e9286;background:#151213;text-align:center}
+.pickWork[aria-pressed=true]::before{content:'✓';background:var(--gold);color:#201411}
+.collectionPicker [role=alert]:empty{display:none}
+.collectionPicker [role=alert]{color:#ffc3c2}

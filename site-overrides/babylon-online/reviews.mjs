@@ -1,11 +1,12 @@
+import {collectionPicker} from './collections.mjs';
 import {textChanges} from './compare.mjs';
 export function setupReviews({el,node,button,run,api,status,identity,back}){
  const panel=el('reviews');
- let table=null,records=[],pins=[],dm=false;
+ let groups=[],table=null,records=[],pins=[],dm=false;
  const find=id=>records.find(x=>x.release===id);
  const version=id=>'v'+find(id).version;
  const title=id=>find(id).title+' · '+version(id)+' · '+find(id).owner;
- const reset=()=>{panel.hidden=true;panel.replaceChildren();records=[];pins=[];table=null};
+ const reset=()=>{panel.hidden=true;panel.replaceChildren();groups=[];records=[];pins=[];table=null};
  const request=async(path,body)=>{
   const data=await api(path,body);
   if(identity()!==data.profile.tvuid)throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Refresh to continue.'});
@@ -14,8 +15,9 @@ export function setupReviews({el,node,button,run,api,status,identity,back}){
  const read=async release=>(await request('forge',{cmd:'read',release,work:find(release).work})).doc;
  async function load(c,body={cmd:'list'}){
   const next=await request('pins',{campaign:c.id,...body});
+  const batch=next.dm?await request('collections',{cmd:'list',campaign:c.id}):null;
   const library=await request('forge',{cmd:'list'});
-  table=c;records=library.entries.filter(x=>x.release);pins=next.pins;dm=next.dm;
+  groups=batch?.groups||[];table=c;records=library.entries.filter(x=>x.release);pins=next.pins;dm=next.dm;
   el('hub').hidden=true;panel.hidden=false;
   render();
  }
@@ -69,6 +71,11 @@ export function setupReviews({el,node,button,run,api,status,identity,back}){
   const header=node('div',null,'line');
   header.append(node('h2',table.name),button('Refresh rules',()=>open(table)),button('Back to campaigns',back));
   panel.replaceChildren(header,node('p',dm?'Choose published versions for this campaign. Approving an update invites each current player to review it.':'Your choice applies to your membership in this campaign. Character sheets are unchanged.'));
+  if(dm)panel.append(collectionPicker({node,button,groups,find,read,run,status,apply:async payload=>{
+   const result=await request('collections',{campaign:table.id,...payload});
+   await load(table);
+   status('Collection review saved · '+result.changed+' pins changed. Existing character sheets are unchanged.');
+  }}));
   if(!pins.length)panel.append(node('p','No rules pinned yet.'));
   for(const p of pins){
    const card=node('article'),row=node('div',null,'controls');
