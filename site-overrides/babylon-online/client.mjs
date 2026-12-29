@@ -19,6 +19,7 @@ function clear(){
  heroes.reset();
  reviews.reset();
  forge.reset();
+ if(shell){el('onlineOverview').replaceChildren();highlighted=null}
  listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
  inHub=false;show('hub',false);show('areas',false);show('hero',true);
  el('confirmReset').close();pendingReset=null;
@@ -137,8 +138,49 @@ function switchArea(open){
  show('areas',!!room);show('hub',open);show('room',!open&&!!room);
  show('hero',!open);press(el('playDemo'),!open);press(el('openHub'),open);
 }
+// Only render data supplied by the authenticated room/campaign services.
+let highlighted=null;
+function dashboard(){
+ const view=el('onlineOverview'),rows=listing.filter(c=>c.role!=='invited');
+ const table=rows.find(c=>c.id===highlighted)||(highlighted==='demo'?null:rows[0]);
+ const grid=node('div',null,'overviewGrid'),left=node('div'),hero=node('div',null,'hero'),
+  side=node('article'),actions=node('div',null,'controls'),shortcuts=node('div',null,'controls shortcuts');
+ const picker=node('select');picker.setAttribute('aria-label','Switch online campaign');
+ for(const c of rows)picker.append(new Option(c.name,c.id));
+ picker.append(new Option('The Wayfarers’ Table · Demo','demo'));
+ picker.value=table?.id||'demo';
+ picker.onchange=()=>{highlighted=picker.value;dashboard()};
+ const demo=(key,id)=>{
+  if(busy)return;
+  mode=key;selected=id||null;el('playDemo').click();
+ };
+ const members=table?table.members.filter(m=>m.joined):room.characters;
+ const dm=table?table.role==='dm':room.dm;
+ hero.append(node('small',(table?'Active campaign':'Demo campaign')+'   /   '+(table?.rules||'Tv5e')),
+  node('h2',table?.name||'The Wayfarers’ Table · Demo'),
+  node('p',(dm?'Dungeon Master':'Player')+'  ·  '+members.length+(table?' joined players':' on the roster')));
+ actions.append(button('Enter room',()=>table?heroes.enter(table):demo('session'),'primary'),
+  button(table?'Campaign rules':'Character sheets',()=>table?reviews.open(table):demo('sheet')));
+ hero.append(actions);
+ shortcuts.append(button('My characters',()=>el('archive').click()),button('Friends',()=>inbox.open('Friends')),
+  button('Notifications',()=>inbox.open()),button('New campaign',()=>{
+   el('newTable').open=true;el('newName').focus();el('newTable').scrollIntoView({block:'center'});
+  }));
+ side.append(node('small','Your table'),node('h3',table?'Players':'At a glance'));
+ if(table){
+  side.append(button('Campaign characters',()=>heroes.open(table),'primary'));
+  for(const m of members)side.append(node('p',m.name+' · '+m.tvuid));
+  if(!members.length)side.append(node('p','No players have joined yet.'));
+ }else for(const c of members){
+  const b=button(c.name,()=>demo('sheet',c.id));
+  b.append(node('span',c.job+' · Level '+c.level));side.append(b);
+ }
+ left.append(hero,shortcuts);grid.append(left,side);
+ view.replaceChildren(...(rows.length?[picker]:[]),grid);
+}
 function drawHub(data){
  listing=data.campaigns;
+ if(shell)dashboard();
  reviews.check(listing);heroes.check(listing);
  const roster=el('tables');
  roster.replaceChildren();
@@ -326,6 +368,7 @@ function change(c,kind,value,label){
 }
 async function loadParty(){
  const current=await api('room',{campaign});
+ if(profile&&current.profile.tvuid!==profile.tvuid)throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Refresh to continue.'});
  room=current;campaign=room.campaign;
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
