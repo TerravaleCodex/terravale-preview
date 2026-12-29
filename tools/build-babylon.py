@@ -127,7 +127,7 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 #tv-preview a{color:#ffda98;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
-html=html.replace('<body>','''<body><div id="tv-preview"><span>Preview · Saves in this browser only</span><a href="./LICENSES_SRD.md">Credits</a></div>''')
+html=html.replace('<body>','''<body><div id="tv-preview"><a href="credits/" target="_blank" rel="noopener" title="Credits and licences (opens in a new tab)">Credits</a></div>''')
 assert html.count('id="tv-preview"')==1 and 'V5.77.28' in html
 # Keep data independent of interface changes, with stable cache keys.
 def bundle(paths,kind):
@@ -169,5 +169,21 @@ for asset in re.findall(r'(?:src|href)="\./([^"]+)"',html):assert (dest/asset).i
 scripts_on_page=''.join((dest/name).read_text() for name in re.findall(r'src="\./([^"]+\.js)"',html))
 for marker in ('LivingCodexSpellUI?.mountRoom','dataset.roomCast','rs-config','rs-charges','rs-levels','bt-effects'):
     assert marker in scripts_on_page, 'Missing Session Room control: '+marker
+# Render the existing attribution notices verbatim with accessible links.
+from html import escape
+assets=root/'site-overrides/babylon'
+credits=(assets/'credits.html').read_text(encoding='utf-8')
+notices=(dest/'LICENSES_SRD.md').read_text(encoding='utf-8').splitlines()
+for tag,edition in [('SRD51','5.1'),('SRD521','5.2.1')]:
+    notice,=[n for n in notices if n.startswith('This work includes material') and 'System Reference Document '+edition in n]
+    linked=re.sub(r'https://[^ ]+?(?=\.(?: |$))',r'<a href="\g<0>">\g<0></a>',escape(notice))
+    assert linked.count('<a href=')==2
+    credits=credits.replace('{{'+tag+'}}',linked)
+icon,=(dest/'art').glob('babylon-96-*.png')
+credits=credits.replace('{{ICON}}',icon.relative_to(dest).as_posix())
+credits=credits.replace('{{LUCIDE}}',escape((assets/'lucide-LICENSE.txt').read_text(encoding='utf-8')))
+assert '{{' not in credits and 'href="credits/"' in html
+(dest/'credits').mkdir()
+(dest/'credits/index.html').write_text(credits,encoding='utf-8')
 entry.write_text(html)
 print('Babylon V5.77.28 · local-only preview assembled')

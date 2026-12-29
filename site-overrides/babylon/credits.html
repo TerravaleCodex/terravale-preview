@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Credits &amp; licences · Babylon</title>
+<link rel="icon" href="../{{ICON}}">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--gold:#f1bf76;--ink:#fff4e2;--line:#483c36}
+body{margin:0;background:#131012;color:#ddd2cc;font:16px/1.65 system-ui,sans-serif}
+main,header,footer{width:min(1040px,92%);margin:auto}
+a{color:var(--gold);text-decoration-thickness:1px;text-underline-offset:4px;overflow-wrap:anywhere}
+a:hover{color:var(--ink)}a:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+header,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer{font-size:14px;padding:19px 0}
+.brand{font:600 25px Georgia,serif;color:var(--ink);text-decoration:none}
+img{width:40px;height:40px}
+.hero{padding:clamp(26px,6vw,68px) clamp(18px,4vw,44px);border:1px solid #604b39;border-radius:16px;background:linear-gradient(95deg,#1a1414 6%,#20191ad9 45%,#1c151531),url(../art/archive.webp) center 43%/cover}
+.eyebrow{color:var(--gold);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+h1,h2,h3{font:400 32px/1.18 Georgia,serif;color:var(--ink);margin:0}
+h1{font-size:clamp(34px,6vw,60px);margin-top:10px;text-shadow:0 2px 12px #140e10}
+h3{font-size:23px}p{margin:12px 0 0}
+.layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:clamp(24px,6vw,80px);margin:40px auto 16px}
+nav{position:sticky;top:30px;align-self:start;display:grid;gap:13px;font-size:15px}
+nav a{text-decoration:none;border-left:2px solid var(--line);padding-left:14px}
+nav a:hover{border-color:var(--gold)}
+section{padding:0 0 30px;margin:0 0 28px;border-bottom:1px solid var(--line);scroll-margin:24px}
+section:last-child{margin:0}
+article{margin:18px 0;padding:clamp(16px,3vw,24px);border:1px solid var(--line);border-radius:12px;background:#221d1f}
+article p{font-size:15px}
+.source{display:inline-block;margin-top:14px;font-weight:600;font-size:14px}
+details{margin-top:14px}summary{cursor:pointer;color:var(--gold)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.55 ui-monospace,monospace}
+footer{flex-wrap:wrap;padding-bottom:40px}
+@media(max-width:760px){.layout{display:block;margin-top:20px}nav{display:flex;position:static;flex-wrap:wrap;margin-bottom:28px;gap:8px 16px}nav a{border:0;padding:0;text-decoration:underline}h2{font-size:27px}.brand{font-size:21px;gap:7px}img{width:32px;height:32px}}
+</style>
+</head>
+<body id="top">
+<header><a class="brand" href="../"><img src="../{{ICON}}" alt="">Babylon</a><a href="../online/">Babylon Online</a></header>
+<main>
+<div class="hero"><div class="eyebrow">Babylon &nbsp; / &nbsp; Terravale</div><h1>Credits &amp; licences</h1></div>
+<div class="layout">
+<nav aria-label="On this page">
+<a href="#terravale">Terravale &amp; Tv5e</a>
+<a href="#rules">Rules &amp; attribution</a>
+<a href="#adaptations">Adaptations</a>
+<a href="#software">Icons &amp; software</a>
+</nav>
+<div>
+<section id="terravale">
+<h2>Terravale &amp; Tv5e</h2>
+<p>Babylon brings together the Terravale setting, the Tv5e rules and tools for running campaigns. The original world lore, classes and Player Primer come from the Terravale project.</p>
+<p>Forge entries credit their creators by TvUID. A branch links back to the release it came from. The Creative Commons licence below covers the referenced SRD material. It does not automatically apply to original Terravale work or player creations.</p>
+</section>
+<section id="rules">
+<h2>Rules &amp; attribution</h2>
+<p>Babylon uses selected material from two editions of the System Reference Document. Each notice links to the source and the applicable licence.</p>
+<article><h3>2014 rules · SRD 5.1</h3>
+<p>{{SRD51}}</p>
+<a class="source" href="https://media.dndbeyond.com/compendium-images/srd/5.1/SRD_CC_v5.1.pdf">Read SRD 5.1 (PDF)</a></article>
+<article><h3>2024 rules · SRD 5.2.1</h3>
+<p>{{SRD521}}</p>
+<a class="source" href="https://media.dndbeyond.com/compendium-images/srd/5.2/SRD_CC_v5.2.1.pdf">Read SRD 5.2.1 (PDF)</a></article>
+<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0 licence summary</a>
+</section>
+<section id="adaptations">
+<h2>How Babylon adapts the rules</h2>
+<p>Babylon organises class and subclass features by level, turns progression tables into character sheet values, and uses spell and resource data to track casting and recovery. Some descriptions are shortened, paraphrased or reformatted. Tv5e also changes selected rules for Terravale campaigns.</p>
+<p>The project used community Markdown transcriptions by <a href="https://github.com/your5e/5e-srd-markdown">your5e</a> and <a href="https://github.com/downfallx/dnd-5e-srd-markdown">downfallx</a> to check class progression and prepare reference text.</p>
+<p>Babylon is an independent project. The use of licensed material does not imply endorsement.</p>
+</section>
+<section id="software">
+<h2>Icons &amp; software</h2>
+<p>Babylon uses <a href="https://lucide.dev/">Lucide</a> icons, including artwork derived from Feather.</p>
+<details><summary>Icon copyright and licence notices</summary><pre>{{LUCIDE}}</pre></details>
+<p>Babylon Online uses Neon Auth and other open-source packages for sign-in and account access.</p>
+<a class="source" href="../online/software-notices.txt">Read software licences and copyright notices</a>
+</section>
+</div></div></main>
+<footer><a href="../">← Back to Babylon</a><a href="#top">Back to top ↑</a></footer>
+</body></html>
