@@ -3,16 +3,17 @@ import {setupCodex} from './codex.mjs';
 import {setupCharacters} from './characters.mjs';
 import {setupReviews} from './reviews.mjs';
 import {setupForge} from './forge.mjs';
-import {createAuthClient} from '@neon/auth';
-const auth=createAuthClient('https://ep-young-mode-bg86754w.neonauth.c-9.eu-central-1.aws.neon.tech/terravale/auth');
-const endpoint='https://br-wandering-queen-bg2v6gjp-babylondemo.compute.c-9.eu-central-1.aws.neon.tech/';
-const callback=location.origin+'/terravale-preview/babylon/online/';
-const el=id=>document.getElementById(id);
+import {mount} from './shell.mjs';
+const shell=mount();
+const root=shell?.root||document;
+const network=()=>shell?shell.connection():window.babylonNetwork;
+const el=id=>shell?.controls[id]||root.getElementById(id);
 const show=(id,on)=>el(id).hidden=!on;
 const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ shell?.identity(null);
  inbox.reset();
  codex.reset();
  heroes.reset();
@@ -30,7 +31,7 @@ function clear(){
 async function run(action){
  if(busy)return;
  epoch++;busy=true;show('retry',false);
- const buttons=[...document.querySelectorAll('button:enabled')];
+ const buttons=[...root.querySelectorAll('button:enabled')];
  buttons.forEach(b=>b.disabled=true);
  try{await action()}catch(e){
    if(e.recoverable&&room){status(e.publicMessage);return}
@@ -41,9 +42,7 @@ async function run(action){
 }
 function fail(publicMessage){throw Object.assign(Error(),{publicMessage})}
 async function api(path,payload,valid=()=>true){
- const {data}=await auth.token();
- if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
- const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ const res=await network().send(path,payload);
  if(path==='inbox'&&[400,403,409,422].includes(res.status)){
   throw Object.assign(Error(),{publicMessage:res.status===409?'This request changed. Refresh notifications.':res.status===403?'Access denied.':'Check the TvUID or details. This action may be unavailable.'});
  }
@@ -84,7 +83,7 @@ async function api(path,payload,valid=()=>true){
  return res.json();
 }
 function displayProfile(current){
- profile=current;
+ profile=current;shell?.identity(profile);
  el('display').textContent=current.name;
  el('tvuid').textContent=current.tvuid+(current.role==='owner'?' · Owner':'');
  show('account',true);show('identity',true);show('editor',false);
@@ -122,7 +121,7 @@ const inbox=setupInbox({el,node,button,press,api,identity:()=>profile?.tvuid,cha
  clear();status('Account changed. Sign in again.');show('retry',true);
 },navigate:e=>{
  if(busy||!forge.allowed()||!heroes.allowed())return;
- el('inbox').close();
+ el('inbox').close();shell?.activate();
  if(e.route==='work'){codex.openRelease(e.target);return}
  if(e.route==='send'){manage({cmd:'invite',campaign:e.campaign,tvuid:e.target});return}
  if(['invite','decline'].includes(e.route)){manage({cmd:e.route==='invite'?'accept':'decline',seat:e.target});return}
@@ -331,7 +330,7 @@ async function loadParty(){
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
 async function sync(){
- if(!el('community').hidden||(!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
+ if((shell&&!shell.active())||!el('community').hidden||(!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
  const ticket=epoch;
  polling=true;
  try{
@@ -344,7 +343,7 @@ async function sync(){
    if(ticket!==epoch||busy||!inHub)return;
    if(fresh.profile.tvuid!==profile.tvuid){clear();show('retry',true);status('Account changed. Refresh to continue.');return}
    if(JSON.stringify(listing)!==JSON.stringify(fresh.campaigns)){
-    const focus=document.activeElement;
+    const focus=root.activeElement;
     const key=focus?.dataset.campaign;
     drawHub(fresh);
     const restored=key&&[...el('tables').querySelectorAll('input')].find(i=>i.dataset.campaign===key);
@@ -358,7 +357,7 @@ async function sync(){
   if(latest.profile.tvuid!==profile.tvuid){clear();status('Account changed. Refresh to continue.');show('retry',true);return}
   if(JSON.stringify(latest)===JSON.stringify(room)){if(el('status').textContent.startsWith('Sync interrupted'))status('Online · Party up to date');return}
   if(el('editor').hidden)displayProfile(latest.profile);
-  const focused=document.activeElement;
+  const focused=root.activeElement;
   const keep=el('sheet').contains(focused)&&focused.matches('input,textarea')&&latest.characters.some(c=>c.id===selected&&c.editable);
   if(keep){status('Party changed. Finish editing or refresh to see updates.');return}
   room=latest;render();status('Party updated');
@@ -374,20 +373,39 @@ setInterval(()=>{if(heroes.session.visible())return sync()},5000);
 document.addEventListener('visibilitychange',sync);
 async function start(){
  status('Checking your session…');
- const {data,error}=await auth.getSession();
+ const {user,error}=await network().session();
  if(error)fail('Sign-in is unavailable. Check the connection and try again.');
- if(owner!==data?.user?.id)clear();
- owner=data?.user?.id;
+ if(owner!==user)clear();
+ owner=user;
  show('logout',!!owner);show('gate',!owner);
  if(!owner){clear();status(new URLSearchParams(location.search).has('error')?'Sign-in didn’t finish. Try Discord again.':'');return}
+ if(!shell&&sessionStorage.getItem('by.return')==='1'){
+   sessionStorage.removeItem('by.return');location.replace('../#/');return;
+ }
  status('Loading your campaign…');await loadParty();inbox.start();
+ if(shell){
+   shell.ready();
+   if(!shell.started){
+     const result=await api('campaigns',{cmd:'list'});
+     if(result.profile.tvuid!==profile.tvuid)fail('Account changed. Refresh to continue.');
+     drawHub(result);switchArea(true);status('');shell.started=true;
+   }
+ }
 }
-for(const b of document.querySelectorAll('[data-provider]'))b.onclick=()=>run(async()=>{
+for(const b of root.querySelectorAll('[data-provider]'))b.onclick=()=>run(async()=>{
  status('Opening sign-in…');
- const {error}=await auth.signIn.social({provider:b.dataset.provider,callbackURL:callback,errorCallbackURL:callback+'?error=sign-in'});
- if(error)fail('Discord sign-in couldn’t start. Try again.');
+ if(shell){sessionStorage.setItem('by.mode','online');sessionStorage.setItem('by.return','1');location.assign('./online/?signin=discord');return}
+ try{await network().login()}catch{fail('Discord sign-in couldn’t start. Try again.')}
 });
-el('logout').onclick=()=>forge.allowed()&&run(async()=>{clear();owner=null;const {error}=await auth.signOut();if(error)fail('Sign-out could not be confirmed.');location.replace(callback)});
+el('logout').onclick=()=>forge.allowed()&&run(async()=>{
+ clear();owner=null;
+ try{await network().logout()}catch{fail('Sign-out could not be confirmed.')}
+ location.replace(shell?'./#/':'./');
+});
 el('refresh').onclick=el('retry').onclick=()=>run(start);
 window.addEventListener('pageshow',event=>{if(event.persisted){clear();run(start)}});
-run(start);
+if(!shell&&location.search==='?signin=discord'&&sessionStorage.getItem('by.return')==='1'){
+ history.replaceState(null,'','./');
+ root.querySelector('[data-provider]').click();
+}else if(shell)shell.connect(()=>run(start));
+else run(start);

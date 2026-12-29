@@ -37,10 +37,28 @@ export function setupInbox({el,node,button,press,api,identity,changed,navigate})
   if(identity()&&!document.hidden&&!dialog.open&&!loading)request({cmd:'count'});
  }
  function open(section='Inbox',id='',campaign=null){
-  view=section;preset=id;invite=campaign;filter='All';data=null;
+  view=section;preset=id;invite=campaign;filter='All';data=null;layout();
   body.replaceChildren();tabs.replaceChildren();dialog.showModal();request({cmd:'list'});
  }
- bell.onclick=()=>open();
+ const more=button('View all notifications',()=>{view='Inbox';render();el('inboxClose').focus()},'primary');
+ dialog.append(more);
+ function layout(){
+  const quick=view==='Unread';
+  more.hidden=!quick;tabs.hidden=quick;
+  dialog.classList.toggle('quick',quick);
+  el('inboxHeading').textContent=quick?'Unread':'Notifications';
+  if(quick){
+   const box=bell.getBoundingClientRect();
+   dialog.style.setProperty('--bell-top',Math.round(box.bottom+9)+'px');
+   dialog.style.setProperty('--bell-right',Math.max(12,Math.round(innerWidth-box.right))+'px');
+  }
+ }
+ bell.onclick=()=>open(matchMedia('(max-width: 760px)').matches?'Inbox':'Unread');
+ dialog.addEventListener('click',e=>{
+  if(e.target!==dialog)return;
+  const r=dialog.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+ });
  el('inboxClose').onclick=()=>dialog.close();
  el('inboxRefresh').onclick=()=>{if(!loading&&view!=='Publish')request({cmd:'list'})};
  dialog.onclose=()=>{if(!dialog.open){generation++;loading=false;data=null;body.replaceChildren();tabs.replaceChildren();poll()}};
@@ -92,11 +110,15 @@ export function setupInbox({el,node,button,press,api,identity,changed,navigate})
  }
  function events(){
   const archived=view==='Archived',bar=row();
-  for(const category of ['All',...categories])bar.append(press(button(category,()=>{filter=category;render()}),category===filter));
-  body.append(bar);
+  if(view!=='Unread'){
+   const select=node('select');select.setAttribute('aria-label','Filter notifications');
+   for(const category of ['All',...categories])select.append(new Option(category==='All'?'All categories':category,category));
+   select.value=filter;select.onchange=()=>{filter=select.value;render()};
+   bar.append(select);body.append(bar);
+  }
   if(!archived&&data.unread)body.append(button('Mark all as read',()=>request({cmd:'all'})));
-  const items=data.events.filter(e=>e.archived===archived&&(filter==='All'||filter===e.category));
-  if(!items.length)body.append(node('p','Nothing here yet.'));
+  const items=data.events.filter(e=>e.archived===archived&&(view!=='Unread'||!e.read)&&(filter==='All'||filter===e.category));
+  if(!items.length)body.append(node('p',view==='Unread'?'You’re all caught up.':'Nothing here yet.'));
   for(const e of items){
    const card=node('article',null,e.read?'seen':'unseen'),actions=row();
    card.append(node('small',[e.category,e.posted&&new Date(e.posted).toLocaleString('en-GB'),data.muted.includes(e.category)&&'Muted'].filter(Boolean).join(' · ')),node('h3',e.title),node('p',e.body));
@@ -149,9 +171,10 @@ export function setupInbox({el,node,button,press,api,identity,changed,navigate})
   }
  }
  function render(){
+  layout();
   el('inboxRefresh').hidden=view==='Publish';
   const pos=body.scrollTop;body.replaceChildren();tabs.replaceChildren();
-  if(!invite)for(const t of ['Inbox','Archived','Friends','Settings',...(data.admin?['Publish']:[])])tabs.append(press(button(t,()=>{view=t;filter='All';body.scrollTop=0;preset='';note.textContent='';render()}),view===t));
+  if(!invite&&view!=='Unread')for(const t of ['Inbox','Archived','Friends','Settings',...(data.admin?['Publish']:[])])tabs.append(press(button(t,()=>{view=t;filter='All';body.scrollTop=0;preset='';note.textContent='';render()}),view===t));
   if(view==='Friends')people();
   else if(view==='Settings'){
    body.append(node('p','Muted categories still appear here. They do not add to the unread badge.'));
