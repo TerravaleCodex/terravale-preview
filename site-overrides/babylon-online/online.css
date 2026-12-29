@@ -57,3 +57,15 @@ dialog{width:min(460px,92vw);padding:24px;color:var(--ink);background:#231f20;bo
 .buildChanges dd{margin:0}
 .buildChanges ins,.buildChanges del{padding:2px 4px;border-radius:4px}
 .buildChanges article{min-width:0}
+.liveParty{align-items:start}
+.liveParty article{min-width:0;margin:0!important}
+.liveParty nav{align-content:start}
+.liveParty nav button{min-width:0}
+.liveParty .controls{align-items:end}
+.liveParty label{max-width:88px}
+.liveParty .damage{color:#ffaaa6}
+.liveParty .heal{color:#91dfb1}
+.liveParty .temp{color:#9acbff}
+.liveParty .statCell{padding:7px}
+.liveParty h2{margin:0}
+@media(max-width:650px){.liveParty>*{width:100%}.liveParty nav button{max-width:210px}}

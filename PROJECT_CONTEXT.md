@@ -156,3 +156,7 @@ Open My campaigns → Campaign rules to pin immutable published Forge releases a
 ## V5.84 · Online characters
 
 My characters opens the private archive. My campaigns → Characters supports new drafts, independent same-ruleset archive copies, submission, withdrawal, DM feedback, approval and shared HP edits. Membership and sheet stamps are checked on the server. Approved snapshots remain effective while changes are proposed. A changed Forge pin requires a new draft for approval. Fixed-average HP and unarmoured base AC are baseline calculations. Scores are manual. Forge mechanics are text references with a manually reviewed die. Campaign sheets require the original active membership. Local imports, inventory, spellcasting, full class automation and custom campaign Session Room sync remain separate. Test DM and player logins before wider rollout.
+
+## Campaign Session Room
+
+My campaigns → Session Room uses the party field returned by the existing characters list for joined members and DMs. The babylon_preview character_sheet function selects approved records only and excludes removed seats. Other players get public vitals, name, level and class. Only the DM and owner get the approved combat details and write stamp. Room and sheet use the same health commands. Visible rooms poll every 15 seconds. The Wayfarers demo remains separate. Shared initiative, chat, inventory and spellcasting are still outstanding for custom rooms. Test two independent Discord sessions before wider rollout.

@@ -1,12 +1,14 @@
+import {createSession} from './session.mjs';
 import {buildChanges} from './compare.mjs';
 export function setupCharacters({el,node,button,press,run,api,status,show,identity,vitality,back}){
  const panel=el('characters'),abilities=['STR','DEX','CON','INT','WIS','CHA'],editions=['Tv5e','5e 2014','5e 2024'];
  let table=null,dirty=false;
  const allowed=()=>!dirty||confirm('Discard unsaved character changes?');
- const reset=()=>{dirty=false;table=null;panel.hidden=true;panel.replaceChildren()};
- const area=()=>{for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
- const request=async(payload,campaign=table?.id||null)=>{
-  const data=await api('characters',{campaign,...payload});
+ const reset=()=>{session.reset();dirty=false;table=null;panel.hidden=true;panel.replaceChildren()};
+ const area=()=>{session.reset();for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
+ const request=async(payload,campaign=table?.id||null,valid=()=>true)=>{
+  const data=await api('characters',{campaign,...payload},valid);
+  if(!valid())return;
   if(data.profile.tvuid!==identity())throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Sign in again.'});
   return data;
  };
@@ -27,6 +29,11 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
   if(type==='number'){input.min=1;input.max=max}else input.maxLength=max;
   input.setAttribute('aria-label',title);label.append(input);return [label,input];
  };
+ const session=createSession({node,button,press,run,status,vitality,field,details,request,read:id=>read(id),list,back,panel});
+ const enter=(c,id)=>{if(allowed())run(async()=>{
+  const data=await request({cmd:'list'},c.id);
+  table=c;dirty=false;area();session.start(c,data.party,id);
+ })};
  const rows=(where,items,choose)=>{
   for(const c of items){
    const b=button(c.name,()=>run(()=>choose(c)));
@@ -39,7 +46,7 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
   const actions=line();
   actions.append(action('New character',()=>edit(null,null,c?.rules||'Tv5e'),'primary'));
   if(c){
-   actions.append(action('Start from archive',async()=>{
+   actions.append(button('Session Room',()=>enter(c)),action('Start from archive',async()=>{
     const archive=await request({cmd:'list'},null);
     const matches=archive.characters.filter(x=>x.rules===c.rules);
     heading('Copy a personal character',c.name);
@@ -152,6 +159,7 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
   },style);
   const actions=line();
   actions.append(action('Refresh sheet',()=>read(x.id)));
+  if(table&&x.approved)actions.append(button('Session Room',()=>enter(table,x.id)));
   if(x.mine&&x.state!=='pending')actions.append(action(table?'Edit draft':'Edit character',()=>edit(x,b,x.rules)));
   if(x.mine&&['draft','returned'].includes(x.state))actions.append(act('Submit to DM','submit',undefined,'primary'));
   if(x.mine&&x.state==='pending')actions.append(act('Withdraw submission','withdraw'));
@@ -195,5 +203,5 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
  }
  el('archive').onclick=()=>open(null);
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
- return {open,reset,allowed,check:rows=>{if(table&&!rows.some(c=>c.id===table.id&&c.role!=='invited')){reset();show('hub',true)}}};
+ return {open,reset,allowed,enter,session,check:rows=>{if(table&&!rows.some(c=>c.id===table.id&&c.role!=='invited')){reset();show('hub',true)}}};
 }

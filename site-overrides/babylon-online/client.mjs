@@ -36,11 +36,12 @@ async function run(action){
  }finally{busy=false;buttons.forEach(b=>b.disabled=false)}
 }
 function fail(publicMessage){throw Object.assign(Error(),{publicMessage})}
-async function api(path,payload){
+async function api(path,payload,valid=()=>true){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  if(path==='characters'&&[400,403,409,412,422].includes(res.status)){
+  if(!valid())return;
   if(res.status===403){heroes.reset();show('hub',true);inHub=true}
   const messages={403:'Access changed. Refresh campaigns.',409:'Another save changed this character. Refresh the sheet and check before trying again.',412:'The selected rules changed. Return the build or edit the draft using an available release.'};
   throw Object.assign(Error(),{recoverable:true,publicMessage:messages[res.status]||'Check the scores, ancestry, class, skills and subclass.'});
@@ -129,7 +130,7 @@ function drawHub(data){
    options.append(act('Join campaign','accept',c.seat),act('Decline','decline',c.seat,'Decline the invitation to '+c.name+'?'));
    card.append(options);
   }else{
-   card.append(button('Characters',()=>heroes.open(c)));
+   card.append(button('Session Room',()=>heroes.enter(c),'primary'),button('Characters',()=>heroes.open(c)));
    const suffix=c.reviews?' · '+c.reviews+(c.role==='dm'?(c.reviews===1?' update':' updates'):' to review'):'';
    card.append(button('Campaign rules'+suffix,()=>reviews.open(c),c.reviews?'primary':''));
    const count=c.members.filter(m=>m.joined).length;
@@ -299,6 +300,10 @@ async function sync(){
  const ticket=epoch;
  polling=true;
  try{
+  if(heroes.session.visible()){
+   await heroes.session.sync(()=>ticket===epoch&&!busy&&heroes.session.visible());
+   return;
+  }
   if(inHub){
    const fresh=await api('campaigns',{cmd:'list'});
    if(ticket!==epoch||busy||!inHub)return;
@@ -324,6 +329,7 @@ async function sync(){
   room=latest;render();status('Party updated');
  }catch(e){
   if(ticket!==epoch)return;
+  if(e.recoverable){status(e.publicMessage);return}
   if(e.denied){clear();status(e.publicMessage);show('retry',true)}
   else status('Sync interrupted. Retrying automatically.');
  }finally{polling=false}
