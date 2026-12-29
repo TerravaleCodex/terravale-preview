@@ -1,3 +1,4 @@
+import {kitPanel} from './kit.mjs';
 export function createSession({node,button,press,run,status,vitality,field,details,request,read,list,back,panel}){
  let active=null;
  function start(table,initial,preferred){
@@ -52,7 +53,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    const order=new Map(next.order.map((v,i)=>[v.id,i]));
    party.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));
    const change=JSON.stringify(next)!==JSON.stringify(battle);
-   if(dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
+   if(!sheet.querySelector('.kit form input:focus')&&dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
    battle=next;
    if(change||JSON.stringify(rows)!==JSON.stringify(party)){
     draw(party);
@@ -142,12 +143,13 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    }
    const info=details(c.approved);
    info.querySelector('h3').remove();
-   sheet.append(bar,info,button('Open character sheet',()=>run(()=>read(c.id))));
+   sheet.append(bar,kitPanel({node,button,press,run,status,request},table.id,c.id),info,button('Open character sheet',()=>run(()=>read(c.id))));
   }
   async function refresh(valid=()=>true){
    const data=await request({cmd:'sync'},table.id,valid,'session');
    if(active!==state||!valid())return;
    render(data);
+   await sheet.querySelector('.kit')?.poll(valid);
    status('Session Room · Up to date');
   }
   heading.append(node('h2',table.name),actions);

@@ -40,6 +40,10 @@ async function api(path,payload,valid=()=>true){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(['kit','organise'].includes(path)&&[400,403,409,422].includes(res.status)){
+  if(res.status===403&&path==='kit')heroes.reset();
+  throw Object.assign(Error(),{recoverable:true,conflict:res.status===409,publicMessage:res.status===409?'Another save changed this record. Refresh before retrying.':res.status===403?'Access changed. Return to your campaigns.':'Check the selection, available resources and quantities.'});
+ }
  if(path==='session'&&[400,403,409,422].includes(res.status)){
   if(!valid())return;
   if(res.status===403&&payload.cmd==='sync'){heroes.reset();show('hub',true);inHub=true}

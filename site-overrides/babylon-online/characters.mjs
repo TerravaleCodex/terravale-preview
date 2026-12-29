@@ -1,3 +1,4 @@
+import {kitPanel} from './kit.mjs';
 import {createSession} from './session.mjs';
 import {buildChanges} from './compare.mjs';
 export function setupCharacters({el,node,button,press,run,api,status,show,identity,vitality,back}){
@@ -186,7 +187,7 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
     });
    });
    for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']])bar.append(adjust(cmd,text));
-   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);panel.append(hp);
+   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);panel.append(hp,kitPanel({node,button,press,run,status,request},table?.id||null,x.id));
   }
   if(x.draft&&x.approved){
    const d=node('details');d.append(node('summary','Current approved build'),details(x.approved));panel.append(d);

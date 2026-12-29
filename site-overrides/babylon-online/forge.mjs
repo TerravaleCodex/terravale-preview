@@ -2,7 +2,65 @@ export function setupForge({el,node,button,press,run,api,status,show,identity}){
  const panel=el('forge'), list=el('forgeList'), page=el('forgePage');
  let entries=[],canDemo=false,dirty=false,scope='Mine',current=null;
  const allowed=()=>!dirty||confirm('Discard unsaved changes to this draft?');
+ let index={catalog:[],folders:[],meta:{},saved:[]},tags=new Set(),folder=null;
+ const organise=async payload=>{
+  const data=await api('organise',payload);
+  if(data.profile.tvuid!==identity())throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Sign in again.'});
+  index=data;
+ };
+ const group=()=>node('div',null,'controls');
+ const meta=r=>index.meta[r.work]||{tags:[],collections:[],stamp:0};
+ const folders=r=>index.folders.filter(f=>meta(r).collections.includes(f.id));
+ const filter=node('details'),summary=node('summary'),choices=group();
+ filter.append(summary,choices);el('forgeSearch').after(filter);
+ el('forgeSearch').placeholder='Name, tag, collection or TvUID';
+ function browse(f){
+  folder=f;scope='Published';tags.clear();el('forgeSearch').value='';drawList();
+ }
+ function filters(){
+  summary.textContent=[...tags,folder?.title].filter(Boolean).join(' · ')||'Tags & collections';
+  choices.replaceChildren(button('Clear filters',()=>{tags.clear();folder=null;drawList()}));
+  for(const tag of index.catalog)choices.append(press(button(tag,()=>{if(tags.has(tag))tags.delete(tag);else tags.add(tag);drawList()}),tags.has(tag)));
+  for(const f of index.folders)choices.append(press(button(f.title+' · '+f.owner,()=>browse(folder?.id===f.id?null:f)),folder?.id===f.id));
+ }
+ function badges(r){
+  const bar=group(),saved=index.saved.includes(r.work);
+  const star=button(saved?'★ Saved':'☆ Save',()=>run(async()=>{
+   await organise({cmd:'star',work:r.work,on:!saved});drawList();bar.replaceWith(badges(r));
+  }));
+  bar.append(star);
+  for(const tag of meta(r).tags)bar.append(button(tag,()=>{browse(null);tags.add(tag);drawList()}));
+  for(const f of folders(r))bar.append(button('▤ '+f.title,()=>browse(f)));
+  return bar;
+ }
+ function manageTags(r){
+  const box=node('details'),zone=group(),groups=group(),name=node('input'),entry=group();
+  const data=meta(r),picked=new Set(data.tags),names=new Set(folders(r).map(f=>f.title));
+  const staged=new Set(index.folders.filter(f=>f.owner===r.owner).map(f=>f.title));
+  const redraw=()=>{
+   for(const [options,target,where] of [[index.catalog,picked,zone],[staged,names,groups]]){
+    where.replaceChildren(...[...options].map(t=>press(button(t,()=>{if(target.has(t))target.delete(t);else target.add(t);redraw()}),target.has(t))));
+   }
+  };
+  name.placeholder='New collection name';name.maxLength=64;name.setAttribute('aria-label',name.placeholder);
+  const add=()=>{
+   const value=name.value.trim();if(!value)return;
+   const title=[...staged].find(x=>x.toLowerCase()===value.toLowerCase())||value;
+   staged.add(title);names.add(title);name.value='';redraw();
+  };
+  name.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add()}};
+  entry.append(name,button('Add collection',add));
+  box.append(node('summary','Manage tags & collections'),node('p','Applies to all versions of this creation. Published rules stay unchanged.'),zone,node('h3','Your collections'),groups,entry,
+   button('Save organisation',()=>run(async()=>{
+    add();await organise({cmd:'save',work:r.work,stamp:data.stamp,tags:[...picked],collections:[...names]});
+    if(folder&&!index.folders.some(f=>f.id===folder.id))folder=null;
+    await display(r);status('Tags and collections saved.');
+   }),'primary'));
+  redraw();return box;
+ }
  const reset=()=>{
+  tags.clear();folder=null;index={catalog:[],folders:[],meta:{},saved:[]};filter.open=false;choices.replaceChildren();
+
   entries=[];canDemo=false;dirty=false;current=null;scope='Mine';
   list.replaceChildren();page.replaceChildren();el('forgeSearch').value='';panel.hidden=true;
  };
@@ -15,23 +73,28 @@ export function setupForge({el,node,button,press,run,api,status,show,identity}){
  const release=id=>entries.find(x=>id&&x.release===id);
  const heading=(text,sub)=>{page.replaceChildren(node('small',sub),node('h2',text))};
  function drawList(){
-  el('scopes').replaceChildren(...['Mine','Published'].map(x=>press(button(x,()=>{scope=x;drawList()}),scope===x)));
+  filters();el('scopes').replaceChildren(...['Mine','Published','Saved'].map(x=>press(button(x,()=>{scope=x;drawList()}),scope===x)));
   const q=el('forgeSearch').value.trim().toLowerCase(), seen=new Set();
   list.replaceChildren();
   for(const r of entries){
    if(scope==='Mine'?!r.mine:!r.release)continue;
+   if(scope==='Saved'&&!index.saved.includes(r.work))continue;
    if(seen.has(r.work))continue;
    seen.add(r.work);
-   if(!(label(r)+' '+r.kind).toLowerCase().includes(q))continue;
+   if(folder&&!meta(r).collections.includes(folder.id)||![...tags].every(t=>meta(r).tags.includes(t)))continue;
+   const haystack=[label(r),r.kind,...meta(r).tags,...folders(r).map(f=>f.title)].join(' ').toLowerCase();
+   if(!q.split(/\s+/).every(word=>haystack.includes(word)))continue;
    const b=button(r.title,()=>open(r));
    b.append(node('span',r.kind+' · '+(r.release?'v'+r.version:'Draft')+' · '+r.owner));
+   const labels=[...meta(r).tags,...folders(r).map(f=>f.title)];
+   if(labels.length)b.append(node('small',labels.join(' · ')));
    list.append(press(b,r.work===current));
   }
-  if(!list.children.length)list.append(node('p',q?'No matches.':scope==='Mine'?'Your saved drafts and releases will appear here.':'No published entries yet.'));
+  if(!list.children.length)list.append(node('p',q||tags.size||folder?'No matches.':scope==='Saved'?'Save a published creation to find it here.':scope==='Mine'?'Your saved drafts and releases will appear here.':'No published entries yet.'));
  }
  async function refresh(){
   const data=await request({cmd:'list'});
-  entries=data.entries;canDemo=data.canDemo;drawList();
+  await organise({cmd:'list'});entries=data.entries;canDemo=data.canDemo;drawList();
  }
  function history(work,selected){
   const row=node('div',null,'controls');
@@ -50,7 +113,7 @@ export function setupForge({el,node,button,press,run,api,status,show,identity}){
   if(!r.release||edit){editor(r,data);return}
   const d=data.doc;
   heading(d.title,r.kind+' · '+r.owner+' · v'+r.version);
-  history(r.work,r.release);
+  history(r.work,r.release);page.append(badges(r));if(r.mine)page.append(manageTags(r));
   page.append(node('p','Published '+new Date(r.published).toLocaleDateString('en-GB')+(r.allow?' · Branching allowed':' · Branching disabled')));
   if(r.origin)goTo(r.origin,'Branched from ');
   page.append(node('div',d.rules,'rulesText'));
