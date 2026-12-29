@@ -1,4 +1,4 @@
-export function setupCodex({el,node,button,press,run,api,status,identity,show,allowed,leave}){
+export function setupCodex({social,el,node,button,press,run,api,status,identity,show,allowed,leave}){
  const root=el('community'),nav=el('openCodex');
  const line=()=>node('div',null,'controls');
  const fresh=()=>({view:'Browse',query:'',tags:[],kind:'',creator:null,collection:null,folder:null});
@@ -70,6 +70,7 @@ export function setupCodex({el,node,button,press,run,api,status,identity,show,al
     if(data.cards[creator]?.bio)root.append(node('p',data.cards[creator].bio,'prose'));
     for(const f of data.folders.filter(f=>f.owner===creator))tabs.append(collectionLink(f));
    }
+   if(creator!==identity()&&creator!=='TV-DEMO')tabs.append(button('Friends & following',()=>social(creator)));
    if(creator===identity())tabs.append(button('Edit profile',()=>{history.push({draw:directory,y:scrollY});profile()}));
   }else{
    for(const v of ['Browse','Creators','Collections','Saved'])tabs.append(press(button(v,()=>{state={...fresh(),view:v};history=[];directory()}),view===v));
@@ -169,11 +170,18 @@ export function setupCodex({el,node,button,press,run,api,status,identity,show,al
    if(v)root.append(button(prefix+' · '+v.title+' v'+v.version,()=>read(v,redraw)));
   }
  }
- nav.onclick=()=>{if(allowed())run(async()=>{
+ const enter=id=>run(async()=>{
   await update();leave();history=[];state=fresh();
   for(const id of ['hero','room','forge','hub','reviews','characters'])show(id,false);
   for(const b of el('areas').querySelectorAll('button'))press(b,b===nav);
-  root.hidden=false;directory();status('Community Codex · Published creations');
- })};
- return {reset};
+  root.hidden=false;directory();
+  const r=byRelease.get(id);
+  if(r){
+   const {doc}=await checked('forge',{cmd:'read',work:r.work,release:id});
+   history.push({draw:directory,y:scrollY});detail(r,doc);
+  }
+  status('Community Codex · Published creations');
+ });
+ nav.onclick=()=>{if(allowed())enter()};
+ return {reset,openRelease:enter};
 }

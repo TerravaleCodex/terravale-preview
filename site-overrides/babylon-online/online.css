@@ -119,3 +119,20 @@ main:has(#community:not([hidden])){max-width:1240px}
 .pickWork[aria-pressed=true]::before{content:'✓';background:var(--gold);color:#201411}
 .collectionPicker [role=alert]:empty{display:none}
 .collectionPicker [role=alert]{color:#ffc3c2}
+#bell{position:relative;padding:9px 12px;color:var(--gold);line-height:0}
+#bellCount{position:absolute;top:-7px;right:-7px;min-width:20px;padding:0 5px;border-radius:12px;background:#b92c40;color:white;font:700 12px/20px system-ui}
+#inbox{width:min(610px,96vw);max-height:90dvh;padding:20px;overflow-wrap:anywhere;box-shadow:0 20px 70px #0008}
+#inbox[open]{display:flex;flex-direction:column;gap:12px}
+#inbox .controls{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px}
+#inbox button{font-size:13px;padding:9px 12px}
+#inboxStatus{color:var(--gold);font-size:13px}
+#inboxStatus:empty{display:none}
+#inboxBody{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 6px 2px 2px}
+#inboxBody article{margin:12px 0;padding:16px}
+#inboxBody .unseen{border-left:3px solid var(--gold);background:#2f2722}
+#inboxBody p{white-space:pre-wrap;margin:8px 0 14px}
+#inboxBody .line{padding:12px 0;border-bottom:1px solid var(--line)}
+#inboxBody input,#inboxBody textarea{background:#141115;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:10px;font:inherit;min-width:0;flex:1}
+#inboxBody label>*{display:block;margin:6px 0 12px;width:100%}
+#inboxBody form .controls,.controls+#inboxBody,#inboxBody>.controls{margin-bottom:10px}
+#inboxBody h3{font-size:20px}

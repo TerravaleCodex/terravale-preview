@@ -107,7 +107,7 @@ export function setupReviews({el,node,button,run,api,status,identity,back}){
    panel.append(node('h3','Add from Forge'),filter,options);filter.oninput=fill;fill();
   }
  }
- return {open,reset,check:rows=>{
+ return {open,load,reset,check:rows=>{
   if(table&&!rows.some(r=>r.id===table.id&&r.role!=='invited')){reset();el('hub').hidden=false}
  }};
 }

@@ -204,5 +204,5 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
  }
  el('archive').onclick=()=>open(null);
  window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
- return {open,reset,allowed,enter,session,check:rows=>{if(table&&!rows.some(c=>c.id===table.id&&c.role!=='invited')){reset();show('hub',true)}}};
+ return {open,list,reset,allowed,enter,session,check:rows=>{if(table&&!rows.some(c=>c.id===table.id&&c.role!=='invited')){reset();show('hub',true)}}};
 }

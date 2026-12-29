@@ -1,3 +1,4 @@
+import {setupInbox} from './inbox.mjs';
 import {setupCodex} from './codex.mjs';
 import {setupCharacters} from './characters.mjs';
 import {setupReviews} from './reviews.mjs';
@@ -12,6 +13,7 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ inbox.reset();
  codex.reset();
  heroes.reset();
  reviews.reset();
@@ -42,6 +44,9 @@ async function api(path,payload,valid=()=>true){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(path==='inbox'&&[400,403,409,422].includes(res.status)){
+  throw Object.assign(Error(),{publicMessage:res.status===409?'This request changed. Refresh notifications.':res.status===403?'Access denied.':'Check the TvUID or details. This action may be unavailable.'});
+ }
  if(['kit','organise','library'].includes(path)&&[400,403,409,422].includes(res.status)){
   if(res.status===403&&path==='kit')heroes.reset();
   throw Object.assign(Error(),{recoverable:true,conflict:res.status===409,publicMessage:res.status===409?'Another save changed this record. Refresh before retrying.':res.status===403?'Access changed. Return to your campaigns.':'Check the selection, available resources and quantities.'});
@@ -109,10 +114,20 @@ let inHub=false,listing=[],creationKey=null;
 const forge=setupForge({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid});
 const reviews=setupReviews({el,node,button,run,api,status,identity:()=>profile?.tvuid,back:()=>manage({cmd:'list'})});
 const heroes=setupCharacters({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,vitality,back:()=>manage({cmd:'list'})});
-const codex=setupCodex({el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,allowed:()=>forge.allowed(),leave:()=>{heroes.reset();reviews.reset();forge.reset();inHub=false}});
+const codex=setupCodex({social:id=>inbox.open('Friends',id),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,allowed:()=>forge.allowed(),leave:()=>{heroes.reset();reviews.reset();forge.reset();inHub=false}});
 for(const id of ['playDemo','openHub','openForge','logout','archive','openCodex'])el(id).addEventListener('click',event=>{
  if((id!=='archive'&&!heroes.allowed())||(id==='archive'&&!forge.allowed()))event.stopImmediatePropagation();
 },true);
+const inbox=setupInbox({el,node,button,press,api,identity:()=>profile?.tvuid,changed:()=>{
+ clear();status('Account changed. Sign in again.');show('retry',true);
+},navigate:e=>{
+ if(busy||!forge.allowed()||!heroes.allowed())return;
+ el('inbox').close();
+ if(e.route==='work'){codex.openRelease(e.target);return}
+ if(e.route==='send'){manage({cmd:'invite',campaign:e.campaign,tvuid:e.target});return}
+ if(['invite','decline'].includes(e.route)){manage({cmd:e.route==='invite'?'accept':'decline',seat:e.target});return}
+ manage({cmd:'list'},e);
+}});
 function switchArea(open){
  codex.reset();
  heroes.reset();press(el('archive'),false);
@@ -160,14 +175,14 @@ function drawHub(data){
     id.dataset.campaign=c.id;id.placeholder='TV-002';id.maxLength=21;id.required=true;id.setAttribute('aria-label','Invite by TvUID to '+c.name);
     form.append(id,node('button','Invite player'));
     form.onsubmit=e=>{e.preventDefault();manage({cmd:'invite',campaign:c.id,tvuid:id.value.trim().toUpperCase()})};
-    card.append(form);
+    card.append(form,button('Invite a friend',()=>inbox.open('Friends','',c)));
    }else card.append(act('Leave campaign','leave',c.seat,'Leave '+c.name+'? You’ll need a new invitation to return.'));
   }
   roster.append(card);
  }
 }
 const notices={list:'Campaigns up to date.',invite:'Invitation added to the player’s Babylon account.',accept:'Campaign joined.',decline:'Invitation declined.',revoke:'Invitation revoked.',remove:'Player removed.',leave:'You left the campaign.',create:'Campaign created.'};
-function manage(body){
+function manage(body,destination){
  run(async()=>{
   status('Checking campaigns…');
   let result;
@@ -178,7 +193,13 @@ function manage(body){
   }
   if(result.profile.tvuid!==profile.tvuid)fail('Account changed. Refresh to continue.');
   if(body.cmd==='create'){el('createTable').reset();creationKey=null;el('newTable').open=false}
-  drawHub(result);switchArea(true);status(notices[body.cmd]);
+  drawHub(result);switchArea(true);status(notices[body.cmd]);inbox.poll();
+  if(destination){
+   const c=result.campaigns.find(r=>r.id===destination.target&&r.role!=='invited');
+   if(!c){status('This campaign is no longer available.');return}
+   if(destination.route==='rules')await reviews.load(c);
+   else await heroes.list(c);
+  }
  });
 }
 el('newName').oninput=()=>{el('newName').setCustomValidity('');creationKey=null};
@@ -359,7 +380,7 @@ async function start(){
  owner=data?.user?.id;
  show('logout',!!owner);show('gate',!owner);
  if(!owner){clear();status(new URLSearchParams(location.search).has('error')?'Sign-in didn’t finish. Try Discord again.':'');return}
- status('Loading your campaign…');await loadParty();
+ status('Loading your campaign…');await loadParty();inbox.start();
 }
 for(const b of document.querySelectorAll('[data-provider]'))b.onclick=()=>run(async()=>{
  status('Opening sign-in…');
