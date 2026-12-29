@@ -127,7 +127,7 @@ html=html.replace('<meta charset="utf-8">','''<meta charset="utf-8">
 #tv-preview a{color:#ffda98;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:540px){#tv-preview{font-size:12px;gap:6px 10px}}
 </style>''')
-html=html.replace('<body>','''<body><div id="tv-preview"><a href="credits/" target="_blank" rel="noopener" title="Credits and licences (opens in a new tab)">Credits</a></div>''')
+html=html.replace('</body>','''<footer id="tv-preview"><a href="credits/" target="_blank" rel="noopener" title="Credits and licences (opens in a new tab)">Credits</a></footer></body>''')
 assert html.count('id="tv-preview"')==1 and 'V5.77.28' in html
 # Keep data independent of interface changes, with stable cache keys.
 def bundle(paths,kind):
