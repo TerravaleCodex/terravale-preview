@@ -1,12 +1,12 @@
 import {kitPanel} from './kit.mjs';
 import {createSession} from './session.mjs';
 import {buildChanges} from './compare.mjs';
-export function setupCharacters({el,node,button,press,run,api,status,show,identity,vitality,back}){
+export function setupCharacters({hideCodex,el,node,button,press,run,api,status,show,identity,vitality,back}){
  const panel=el('characters'),abilities=['STR','DEX','CON','INT','WIS','CHA'],editions=['Tv5e','5e 2014','5e 2024'];
  let table=null,dirty=false;
  const allowed=()=>!dirty||confirm('Discard unsaved character changes?');
  const reset=()=>{session.reset();dirty=false;table=null;panel.hidden=true;panel.replaceChildren()};
- const area=()=>{session.reset();for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
+ const area=()=>{hideCodex();session.reset();for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
  const request=async(payload,campaign=table?.id||null,valid=()=>true,endpoint='characters')=>{
   const data=await api(endpoint,{campaign,...payload},valid);
   if(!valid())return;

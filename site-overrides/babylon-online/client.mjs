@@ -1,3 +1,4 @@
+import {setupCodex} from './codex.mjs';
 import {setupCharacters} from './characters.mjs';
 import {setupReviews} from './reviews.mjs';
 import {setupForge} from './forge.mjs';
@@ -11,6 +12,7 @@ const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
+ codex.reset();
  heroes.reset();
  reviews.reset();
  forge.reset();
@@ -40,7 +42,7 @@ async function api(path,payload,valid=()=>true){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
- if(['kit','organise'].includes(path)&&[400,403,409,422].includes(res.status)){
+ if(['kit','organise','library'].includes(path)&&[400,403,409,422].includes(res.status)){
   if(res.status===403&&path==='kit')heroes.reset();
   throw Object.assign(Error(),{recoverable:true,conflict:res.status===409,publicMessage:res.status===409?'Another save changed this record. Refresh before retrying.':res.status===403?'Access changed. Return to your campaigns.':'Check the selection, available resources and quantities.'});
  }
@@ -104,13 +106,15 @@ const drafts=new Map(),amounts=new Map();
 const button=(label,click,cls)=>{const b=node('button',label,cls);b.onclick=click;return b};
 function press(b,on){b.setAttribute('aria-pressed',String(on));return b}
 let inHub=false,listing=[],creationKey=null;
-const forge=setupForge({el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid});
+const forge=setupForge({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid});
 const reviews=setupReviews({el,node,button,run,api,status,identity:()=>profile?.tvuid,back:()=>manage({cmd:'list'})});
-const heroes=setupCharacters({el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,vitality,back:()=>manage({cmd:'list'})});
-for(const id of ['playDemo','openHub','openForge','logout','archive'])el(id).addEventListener('click',event=>{
+const heroes=setupCharacters({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,vitality,back:()=>manage({cmd:'list'})});
+const codex=setupCodex({el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,allowed:()=>forge.allowed(),leave:()=>{heroes.reset();reviews.reset();forge.reset();inHub=false}});
+for(const id of ['playDemo','openHub','openForge','logout','archive','openCodex'])el(id).addEventListener('click',event=>{
  if((id!=='archive'&&!heroes.allowed())||(id==='archive'&&!forge.allowed()))event.stopImmediatePropagation();
 },true);
 function switchArea(open){
+ codex.reset();
  heroes.reset();press(el('archive'),false);
  reviews.reset();
  if(!el('forge').hidden)forge.reset();
@@ -306,7 +310,7 @@ async function loadParty(){
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
 async function sync(){
- if((!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
+ if(!el('community').hidden||(!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
  const ticket=epoch;
  polling=true;
  try{

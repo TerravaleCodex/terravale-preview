@@ -1,4 +1,4 @@
-export function setupForge({el,node,button,press,run,api,status,show,identity}){
+export function setupForge({hideCodex,el,node,button,press,run,api,status,show,identity}){
  const panel=el('forge'), list=el('forgeList'), page=el('forgePage');
  let entries=[],canDemo=false,dirty=false,scope='Mine',current=null;
  const allowed=()=>!dirty||confirm('Discard unsaved changes to this draft?');
@@ -26,6 +26,7 @@ export function setupForge({el,node,button,press,run,api,status,show,identity}){
  function badges(r){
   const bar=group(),saved=index.saved.includes(r.work);
   const star=button(saved?'★ Saved':'☆ Save',()=>run(async()=>{
+   if(saved&&!confirm('Remove this creation from Saved and any private folders?'))return;
    await organise({cmd:'star',work:r.work,on:!saved});drawList();bar.replaceWith(badges(r));
   }));
   bar.append(star);
@@ -216,7 +217,7 @@ export function setupForge({el,node,button,press,run,api,status,show,identity}){
   if(!allowed())return;
   run(async()=>{
    await refresh();dirty=false;current=null;drawList();
-   show('characters',false);press(el('archive'),false);show('hero',false);show('reviews',false);show('hub',false);show('room',false);panel.hidden=false;
+   hideCodex();show('characters',false);press(el('archive'),false);show('hero',false);show('reviews',false);show('hub',false);show('room',false);panel.hidden=false;
    press(el('openForge'),true);press(el('playDemo'),false);press(el('openHub'),false);
    heading('Choose an entry','Online Forge');
    page.append(node('p','Create a private draft or open a published entry to see its history and required versions.'));
