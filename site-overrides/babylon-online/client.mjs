@@ -40,6 +40,12 @@ async function api(path,payload,valid=()=>true){
  const {data}=await auth.token();
  if(!data?.token)throw Object.assign(Error(),{denied:true,publicMessage:'Sign in again to open your campaign.'});
  const res=await fetch(endpoint+path,{method:'POST',credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{Authorization:'Bearer '+data.token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ if(path==='session'&&[400,403,409,422].includes(res.status)){
+  if(!valid())return;
+  if(res.status===403&&payload.cmd==='sync'){heroes.reset();show('hub',true);inHub=true}
+  const publicMessage=res.status===409?'The turn changed. Your action was not repeated.':res.status===403?'Access changed or this action belongs to another player. Refresh the room.':'Check the message or encounter and try again.';
+  throw Object.assign(Error(),{recoverable:true,conflict:res.status===409,publicMessage});
+ }
  if(path==='characters'&&[400,403,409,412,422].includes(res.status)){
   if(!valid())return;
   if(res.status===403){heroes.reset();show('hub',true);inHub=true}
@@ -334,7 +340,8 @@ async function sync(){
   else status('Sync interrupted. Retrying automatically.');
  }finally{polling=false}
 }
-setInterval(sync,15000);
+setInterval(()=>{if(!heroes.session.visible())sync()},15000);
+setInterval(()=>{if(heroes.session.visible())return sync()},5000);
 document.addEventListener('visibilitychange',sync);
 async function start(){
  status('Checking your session…');

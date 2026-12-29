@@ -1,6 +1,6 @@
 export function createSession({node,button,press,run,status,vitality,field,details,request,read,list,back,panel}){
  let active=null;
- function start(table,party,preferred){
+ function start(table,initial,preferred){
   const heading=node('div',null,'line'),actions=node('div',null,'controls');
   const grid=node('div',null,'columns'),roster=node('nav'),sheet=node('article');
   roster.setAttribute('aria-label','Approved characters');
@@ -10,6 +10,84 @@ export function createSession({node,button,press,run,status,vitality,field,detai
   active=state;
   const choose=id=>{selected=id;draw(rows)};
   const updateVitals=(el,c)=>el.replaceChildren(...vitality(c).childNodes);
+  const board=node('div',null,'battleBoard'),left=node('div'),tracker=node('div',null,'turnBar');
+  const chat=node('article',null,'partyChat'),log=node('div',null,'chatLog'),form=node('form'),input=node('textarea');
+  log.setAttribute('role','log');log.setAttribute('aria-label','Party messages');
+  input.placeholder='Message the party…';input.maxLength=1000;input.required=true;input.rows=2;
+  input.setAttribute('aria-label','Message the party');
+  const send=node('button','Send','primary');
+  form.append(input,send);
+  chat.append(node('h2','Party chat'),node('small','Last 100 messages · Visible to campaign members'),log,form);
+  let battle,lastMessages,operation=null;
+  const action=(cmd,marker)=>run(async()=>{
+   if(cmd==='finish'&&!confirm('End this encounter and clear initiative?'))return;
+   const payload={cmd,revision:battle.revision};
+   if(marker)payload.marker=marker;
+   try{
+    const data=await request(payload,table.id,()=>active===state,'session');
+    if(active===state)render(data);
+   }catch(e){
+    if(e.conflict&&active===state)await refresh();
+    throw e;
+   }
+  });
+  input.oninput=()=>{operation=null};
+  input.onkeydown=e=>{
+   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!send.disabled)form.requestSubmit()}
+  };
+  form.onsubmit=e=>{
+   e.preventDefault();
+   const text=input.value.trim();
+   if(!text)return;
+   run(async()=>{
+    operation??=crypto.randomUUID();
+    const id=operation;
+    const data=await request({cmd:'chat',operation:id,text},table.id,()=>active===state,'session');
+    if(active!==state)return;
+    if(operation===id){input.value='';operation=null}
+    render(data);log.scrollTop=log.scrollHeight;input.focus({preventScroll:true});
+   });
+  };
+  function render({party,battle:next,messages,dm}){
+   const order=new Map(next.order.map((v,i)=>[v.id,i]));
+   party.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));
+   const change=JSON.stringify(next)!==JSON.stringify(battle);
+   if(dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
+   battle=next;
+   if(change||JSON.stringify(rows)!==JSON.stringify(party)){
+    draw(party);
+    tracker.replaceChildren();
+    const turn=rows.find(r=>r.id===battle.active);
+    if(turn){
+     const line=node('div',null,'line'),buttons=node('div',null,'controls');
+     const following=rows[(order.get(turn.id)+1)%order.size];
+     line.append(node('strong','Round '+battle.round+' · '+turn.name),node('small','Next · '+following.name));
+     if(dm)line.append(button('End encounter',()=>action('finish')));
+     for(const marker of ['Action','Bonus action','Movement','Reaction']){
+      const used=battle.spent.includes(marker);
+      const b=press(button((used?'✓ ':'○ ')+marker,()=>action('toggle',marker)),used);
+      b.disabled=!(dm||turn.mine);buttons.append(b);
+     }
+     if(dm||turn.mine)buttons.append(button('End turn',()=>action('advance'),'primary'));
+     tracker.append(line,buttons);
+    }else if(rows.length){
+     tracker.append(node('small',dm?'Roll d20 + DEX for all approved characters.':'Waiting for the DM to roll initiative.'));
+     if(dm)tracker.append(button('Roll initiative',()=>action('start'),'primary'));
+    }
+   }
+   const key=JSON.stringify(messages);
+   if(lastMessages!==key){
+    const follow=!lastMessages||log.scrollHeight-log.scrollTop-log.clientHeight<45;
+    lastMessages=key;
+    const items=messages.map(m=>{
+     const item=node('div'),stamp=new Date(m.at);
+     item.append(node('small',(m.dm?'DM · ':'')+m.author+' · '+stamp.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})),node('p',m.text));
+     return item;
+    });
+    log.replaceChildren(...items);
+    if(follow)log.scrollTop=log.scrollHeight;
+   }
+  }
   function draw(next){
    const c=next.find(r=>r.id===selected)||next.find(r=>r.mine)||next[0];
    if(!c){
@@ -22,13 +100,18 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    if(rows.length!==next.length||next.some((r,i)=>!same(rows[i],r))){
     roster.replaceChildren(...next.map(r=>{
      const item=button(r.name,()=>choose(r.id));
-     item.append(node('span',r.job+' · Level '+r.level+(r.mine?' · Yours':'')),vitality(r));
+     item.append(node('small'),node('span',r.job+' · Level '+r.level+(r.mine?' · Yours':'')),vitality(r));
      return item;
     }));
    }
    rows=next;
    rows.forEach((r,i)=>{
     const item=roster.children[i];press(item,r.id===selected);
+    const roll=battle.order.find(v=>v.id===r.id);
+    item.classList.toggle('acting',battle.active===r.id);
+    const badge=item.querySelector('small');
+    badge.hidden=!battle.active;
+    badge.textContent=roll?(battle.active===r.id?'Active turn · ':'Initiative ')+roll.total:'Joining next encounter';
     updateVitals(item.querySelector('.vitals'),r);
    });
    const keep=same(current,c)&&JSON.stringify(current.approved)===JSON.stringify(c.approved);
@@ -62,17 +145,18 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    sheet.append(bar,info,button('Open character sheet',()=>run(()=>read(c.id))));
   }
   async function refresh(valid=()=>true){
-   const data=await request({cmd:'list'},table.id,valid);
+   const data=await request({cmd:'sync'},table.id,valid,'session');
    if(active!==state||!valid())return;
-   if(JSON.stringify(rows)!==JSON.stringify(data.party))draw(data.party);
+   render(data);
    status('Session Room · Up to date');
   }
   heading.append(node('h2',table.name),actions);
   actions.append(button('Refresh room',()=>run(()=>refresh())),button('Characters',()=>run(()=>list(table))),button('Back to campaigns',back));
   const empty=node('p','No approved characters yet. Open Characters to submit a build or review a submission.');
   grid.classList.add('liveParty');grid.append(roster,sheet);
-  panel.replaceChildren(node('small','Session Room · '+table.rules),heading,empty,grid);
-  draw(party);status('Session Room · Up to date');
+  left.append(empty,grid,tracker);board.append(left,chat);
+  panel.replaceChildren(node('small','Session Room · '+table.rules),heading,board);
+  render(initial);status('Session Room · Up to date');
  }
  return {start,reset:()=>{active=null},visible:()=>!!active,sync:valid=>active?.refresh(valid)};
 }

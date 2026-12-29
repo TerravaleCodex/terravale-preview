@@ -6,8 +6,8 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
  const allowed=()=>!dirty||confirm('Discard unsaved character changes?');
  const reset=()=>{session.reset();dirty=false;table=null;panel.hidden=true;panel.replaceChildren()};
  const area=()=>{session.reset();for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
- const request=async(payload,campaign=table?.id||null,valid=()=>true)=>{
-  const data=await api('characters',{campaign,...payload},valid);
+ const request=async(payload,campaign=table?.id||null,valid=()=>true,endpoint='characters')=>{
+  const data=await api(endpoint,{campaign,...payload},valid);
   if(!valid())return;
   if(data.profile.tvuid!==identity())throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Sign in again.'});
   return data;
@@ -31,8 +31,8 @@ export function setupCharacters({el,node,button,press,run,api,status,show,identi
  };
  const session=createSession({node,button,press,run,status,vitality,field,details,request,read:id=>read(id),list,back,panel});
  const enter=(c,id)=>{if(allowed())run(async()=>{
-  const data=await request({cmd:'list'},c.id);
-  table=c;dirty=false;area();session.start(c,data.party,id);
+  const data=await request({cmd:'sync'},c.id,()=>true,'session');
+  table=c;dirty=false;area();session.start(c,data,id);
  })};
  const rows=(where,items,choose)=>{
   for(const c of items){
