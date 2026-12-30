@@ -1,6 +1,6 @@
-export function kitPanel({node,button,press,run,status,request},campaign,id){
+export function kitPanel({node,button,press,run,status,request},campaign,id,fixed){
  const box=node('section',null,'kit'),tabs=node('div',null,'controls'),body=node('div');
- let tab='',kit,query='',dirty=false;
+ let tab=fixed||'',kit,query='',dirty=false;
  const line=()=>node('div',null,'controls');
  const ask=payload=>request({id,...payload},campaign,()=>box.isConnected,'kit');
  const field=(title,max,type='text')=>{
@@ -24,8 +24,26 @@ export function kitPanel({node,button,press,run,status,request},campaign,id){
   }
  }
  box.hasDraft=()=>dirty;
- box.poll=async valid=>{if(tab&&!dirty)await load(valid)};
+ let loading=false;
+ box.poll=async valid=>{
+  if(!tab||dirty||loading||box.hidden)return;
+  loading=true;
+  try{await load(valid)}finally{loading=false}
+ };
+ if(fixed)box.activate=()=>{
+  if(!kit)body.textContent='Loading…';
+  box.poll(()=>box.isConnected).catch(e=>{
+   if(box.isConnected&&!kit)body.textContent=e.publicMessage||'Could not load this section. Refresh to retry.';
+  });
+ };
  function drawTabs(){
+  if(fixed){
+   tabs.replaceChildren(button('Refresh',()=>run(async()=>{
+    if(dirty){status('Save the new item first.');return}
+    await box.poll(()=>box.isConnected);
+   })));
+   return;
+  }
   tabs.replaceChildren(...['Inventory','Spells'].map(t=>press(button(t,()=>run(async()=>{
    if(dirty&&!confirm('Discard the unsaved item?'))return;
    dirty=false;tab=t===tab?'':t;

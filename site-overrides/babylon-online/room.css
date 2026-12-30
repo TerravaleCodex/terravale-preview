@@ -1,0 +1,64 @@
+/* V5.77.28 session sheet and customisation wizard */
+ .rs-tabs{display:flex;gap:4px;padding:5px;background:var(--panel);border-block:1px solid var(--edge);flex:none}
+ .rs-tabs button{background:transparent;color:var(--soft);font:600 13px var(--by-font);flex:1;border:1px solid transparent;border-radius:7px;padding:9px 2px;cursor:pointer}
+ .rs-tabs button:hover,.rs-tabs [aria-pressed=true]{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+ .rs-view{overflow:auto;min-height:0;flex:1;scrollbar-width:thin;overscroll-behavior:contain}
+ .rs-view>[hidden]{display:none!important}
+ .rs-tabs .rs-config{flex:0 0 42px;color:var(--accent);border-left:1px solid var(--edge)}
+ .rs-tabs button[hidden],.rs-options[hidden],.rs-charges[hidden],.rs-view .bt-book button[hidden]{display:none!important}
+.rs-stats details{border:1px solid var(--edge);border-radius:9px;background:var(--panel);padding:0;min-width:0}
+.rs-stats summary{display:flex;align-items:center;gap:8px;cursor:pointer;padding:11px;list-style:none;color:var(--accent)}
+.rs-stats summary small{margin-right:auto;color:var(--soft);font-weight:bold}
+.rs-stats summary strong{font-size:20px}
+.rs-stats summary:after{content:'⌄';color:var(--soft)}
+.rs-stats details[open] summary:after{transform:rotate(180deg)}
+.rs-stats .ri-skills{grid-template-columns:1fr;padding:0 7px 7px;margin:0;gap:4px}
+.rs-stats .ri-skills button{padding:7px;text-align:left}
+.rs-stats .ri-skills button[title=Trained]{border-left:2px solid var(--accent)}
+.rs-wizard{background:var(--panel,#241f20);color:var(--ink,#fff);border:1px solid var(--edge);border-radius:16px;width:min(430px,92vw);max-height:90vh;padding:24px;margin:auto;box-shadow:0 20px 70px #0008}
+.rs-wizard::backdrop{background:#09070acf}
+.rs-wizard small{color:var(--accent);font-weight:bold;letter-spacing:.12em}
+.rs-wizard h2{font:28px Georgia;margin:8px 0}
+.rs-wizard p{font-size:14px;line-height:1.5;color:var(--soft);margin:0 0 16px}
+.rs-wizard .rs-options>div,.rs-wizard footer,.rs-wizard label{display:flex;align-items:center;gap:8px}
+.rs-wizard .rs-options>div{padding:8px 0;border-top:1px solid var(--edge)}
+.rs-wizard label{flex:1;cursor:pointer;font-size:14px}
+.rs-wizard button:not(.primary){border:1px solid var(--edge);border-radius:8px;background:var(--bg);color:var(--ink);padding:8px 12px;cursor:pointer}
+.rs-wizard button:hover:not(:disabled){border-color:var(--accent)}
+.rs-wizard button:disabled,.rs-wizard input:disabled{opacity:.4}
+.rs-wizard footer{margin-top:16px}.rs-wizard footer button:first-child{margin-right:auto}
+.rs-wizard input[type=checkbox]{appearance:none!important;display:inline-grid!important;place-items:center;width:17px!important;height:17px!important;min-height:0!important;flex:none;border-radius:5px!important;border:1px solid var(--soft)!important;background:var(--bg)!important;padding:0!important;cursor:pointer}
+.rs-wizard input[type=checkbox]:checked{background:var(--accent)!important;border-color:var(--accent)!important}
+.rs-wizard input[type=checkbox]:checked:after{content:'';width:5px;height:9px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+:host{--by-font:system-ui,sans-serif;--bg:#141113;--panel:#241f20;--accent:var(--gold);--soft:var(--dim);--edge:var(--line)}
+:host(.light){--panel:#eff7ff;--bg:#fff}
+.rs-sheet{min-width:0;container-type:inline-size}
+.rs-tabs{flex-wrap:wrap;margin:12px 0}
+.rs-tabs button{min-width:max-content;padding:9px 7px}
+.rs-view{scrollbar-gutter:stable;overflow-anchor:none}
+.rs-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;align-items:start}
+#characters .rs-stats details,.rs-stats details{padding:0;border:1px solid var(--edge)}
+.ri-skills{display:grid}
+.ri-skills button.trained{color:var(--accent);border-left:2px solid var(--accent)}
+.rs-sheet .rs-list details,.rs-sheet .rs-list .line{margin:8px 0;overflow-wrap:anywhere}
+.rs-sheet .rs-list summary{color:var(--accent);cursor:pointer}
+#characters .rs-sheet .rs-wizard label{display:flex;align-items:center}
+#characters .rs-sheet .rs-wizard input[type=checkbox]{margin-right:6px}
+.rs-wizard footer{padding:12px 0 0}
+.rs-wizard footer button{flex:none}
+.sr-dice-panel{padding:10px 0}
+.sr-dice-panel label{display:grid;gap:5px;color:var(--soft)}
+.sr-dice-panel input{font:inherit;color:var(--ink);background:var(--bg);padding:9px;width:100px;max-width:100%;border:1px solid var(--edge);border-radius:8px}
+.sr-dice-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:16px 0}
+.sr-dice-grid button{padding:14px 0;color:var(--accent)}
+.sr-last-roll{display:block;font:20px/1.4 Georgia;color:var(--ink);overflow-wrap:anywhere;margin:12px 0}
+@container(max-width:540px){.rs-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rs-tabs button{flex:auto}.sr-dice-grid{grid-template-columns:repeat(4,1fr)}}
+@media(min-width:1091px) and (min-height:680px){
+ #characters .battleBoard .liveParty>.rs-sheet,#room.sessionMode>.columns>.rs-sheet{display:flex;flex-direction:column;overflow:hidden;min-height:0}
+ .battleBoard{grid-template-columns:minmax(0,1fr) clamp(346px,31vw,510px);gap:12px}
+ #characters .battleBoard .liveParty{grid-template-columns:clamp(190px,17vw,294px) minmax(0,1fr);gap:10px}
+ #characters .battleBoard .rs-sheet>.line{flex:none}
+ #characters .battleBoard .rs-tabs button{padding:8px 4px;font-size:12px}
+ #characters .battleBoard .liveParty .rs-view{padding-right:5px}
+ .battleBoard .turnBar{max-height:28vh;overflow:auto}
+}

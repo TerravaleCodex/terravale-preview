@@ -1,3 +1,4 @@
+import {roomTabs,dicePage,abilityCards} from './room-tabs.mjs';
 import {checkPanel,flash} from './sheet-tools.mjs';
 import {kitPanel} from './kit.mjs';
 import {createSession} from './session.mjs';
@@ -31,7 +32,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
   if(type==='number'){input.min=1;input.max=max}else input.maxLength=max;
   input.setAttribute('aria-label',title);label.append(input);return [label,input];
  };
- const session=createSession({node,button,press,run,status,vitality,field,details,request,read:id=>read(id),list,back,panel});
+ const session=createSession({node,button,press,run,status,vitality,field,details,request,identity,read:id=>read(id),list,back,panel});
  const enter=(c,id)=>{if(allowed())run(async()=>{
   const data=await request({cmd:'sync'},c.id,()=>true,'session');
   table=c;dirty=false;area();session.start(c,data,id);
@@ -166,6 +167,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
   if(x.mine&&x.state==='pending')actions.append(act('Withdraw submission','withdraw'));
   panel.append(actions);
   if(x.feedback)panel.append(node('p','DM feedback · '+x.feedback));
+  const sheet=node('article');
   if(x.approved){
    const hp=node('article'),bar=line(),[label,amount]=field('Amount',1,'number',9999);
    amount.min=0;bar.append(label);
@@ -188,14 +190,28 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
     });
    });
    for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']])bar.append(adjust(cmd,text));
-   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);panel.append(hp,kitPanel({node,button,press,run,status,request},table?.id||null,x.id));
+   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);if(x.draft)panel.append(hp,kitPanel({node,button,press,run,status,request},table?.id||null,x.id));
+   else{
+    panel.append(sheet);sheet.append(hp);
+    const stats=details(b),abilities=node('div',null,'rs-list');
+    stats.querySelector('h3').remove();
+    for(const fold of [...stats.querySelectorAll('details')]){
+     if(fold.querySelector('summary').textContent!=='Backstory')abilities.append(fold);
+    }
+    abilityCards(stats.querySelector('.checkPanel'),node);
+    const kit=key=>kitPanel({node,button,press,run,status,request},table?.id||null,x.id,key);
+    roomTabs({node,button,sheet,name:b.name,key:[identity(),table?.id||null,x.id],sections:[
+     ['Health & stats',stats],['Spells',kit('Spells')],['Inventory',kit('Inventory')],
+     ['Abilities & feats',abilities.childElementCount?abilities:null],['Dice',dicePage(node,button,b.name)]
+    ]});
+   }
   }
   if(x.draft&&x.approved){
    const d=node('details');d.append(node('summary','Current approved build'),details(x.approved));panel.append(d);
    panel.append(buildChanges(node,x.approved,b));
   }
   if(x.draft&&x.approved)panel.append(node('h3','Proposed build'));
-  panel.append(details(b));
+  if(!x.approved||x.draft)panel.append(details(b));
   if(x.dm&&x.state==='pending'){
    const [label,note]=field('Changes requested','','textarea',600),buttons=line();
    buttons.append(act('Approve build','approve',()=>confirm('Approve '+b.name+' at level '+b.level+'?')?{}:null,'primary'),act('Return for changes','return',()=>{note.required=true;return note.reportValidity()&&note.value.trim()?{note:note.value.trim()}:null}));

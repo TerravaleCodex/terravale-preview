@@ -1,0 +1,55 @@
+// Build-only browser regression fixture. No connection to production services.
+import {setupCharacters} from './characters.mjs';
+import {vitalBar} from './sheet-tools.mjs';
+import {diceResult} from './room-tabs.mjs';
+const assert=(condition,message)=>{if(!condition)throw Error(message)};
+async function test(){
+ const root=document.getElementById('host').attachShadow({mode:'open'});
+ root.append(document.querySelector('style').cloneNode(true));
+ const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
+ const main=node('main'),panel=node('section');panel.id='characters';main.append(panel);root.append(main);
+ const el=id=>root.getElementById(id)||node('button');
+ const press=(b,on)=>{b.setAttribute('aria-pressed',String(on));return b};
+ const button=(label,click,cls)=>{const b=node('button',label,cls);b.onclick=click;return b};
+ const noop=()=>{},tick=()=>new Promise(resolve=>setTimeout(resolve,15));
+ let done,active=1,dm=true;
+ const profile={tvuid:'fixture'};
+ const actor=id=>{
+  const name='Character '+id;
+  const approved={name,level:5,ancestry:'Elf',job:'Bard',scores:[8,18,14,10,12,16],saves:['DEX'],skills:['Performance'],features:[{name:'Inspiration',level:1,description:'Test'}],maxHp:35,die:8};
+  return {profile,id,name,hp:20,maxHp:35,temp:3,job:'Bard',level:5,mine:id===1,approved:dm||id===1?approved:null};
+ };
+ const api=async(route,body)=>{
+  if(route==='session'&&body.cmd==='sync')return {profile,party:[actor(1),actor(2)],battle:{active,order:[{id:1,total:19},{id:2,total:15}],round:1,spent:[]},messages:[],dm};
+  if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1}},options:[],spells:{},caps:[],spent:{}};
+  if(route==='characters'&&body.cmd==='read')return actor(body.id);
+  throw Error('Unexpected fixture request '+route+' '+body.cmd);
+ };
+ const handlers=setupCharacters({node,button,el,press,api,show:noop,status:noop,identity:()=>profile.tvuid,hideCodex:noop,back:noop,vitality:c=>vitalBar(node,c),run:f=>done=f()});
+ const table={id:'test',name:'Session',rules:'Tv5e'};
+ const find=s=>panel.querySelector(s);
+ const click=label=>{
+  const b=[...panel.querySelectorAll('button')].find(b=>b.textContent===label&&!b.closest('[hidden]'));
+  assert(b,'Missing button '+label);b.click();
+ };
+ handlers.enter(table);await done;
+ assert(find('.rs-stats')?.children.length===6,'six ability cards');
+ find('.rs-stats summary').click();find('.ri-skills button').click();
+ assert(find('.rollResult').textContent.includes('STR check'),'ability check');
+ assert(find('.partyChat').getBoundingClientRect().height>250,'chat height');
+ assert(find('.rs-view').clientHeight>100,'sheet height');
+ click('Inventory');await tick();assert(find('.kit:not([hidden])').textContent.includes('Ring'),'inventory');
+ click('Spells');await tick();assert(find('.kit:not([hidden])').textContent.includes('No matching'),'spell list');
+ click('Abilities & feats');assert(find('.rs-list').textContent.includes('Inspiration'),'abilities');
+ click('Dice');click('d20');click('Insert into chat');assert(find('.partyChat textarea').value.includes('1d20'),'private draft');
+ click('Tabs');const check=find('.rs-options>div:nth-child(2) input');check.click();click('Save tabs');await tick();
+ assert(find('.rs-tabs button:nth-child(2)').hidden,'tab preference');
+ click('Tabs');click('Reset');click('Save tabs');await tick();
+ assert(!find('.rs-tabs button:nth-child(2)').hidden,'reset tabs');
+ click('Open sheet ↗');await done;assert(find('.rs-tabs')&&!find('.battleBoard'),'full sheet');
+ handlers.enter(table);await done;active=2;await handlers.session.sync();
+ assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
+ dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');
+ assert(diceResult(3,6,-1,()=>0).total===2,'dice modifier');
+}
+test().then(()=>document.body.textContent='ROOM_BROWSER_PASS').catch(e=>document.body.textContent='ROOM_BROWSER_FAIL '+e.stack);

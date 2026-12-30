@@ -1,6 +1,7 @@
+import {roomTabs,dicePage,abilityCards} from './room-tabs.mjs';
 import {flash} from './sheet-tools.mjs';
 import {kitPanel} from './kit.mjs';
-export function createSession({node,button,press,run,status,vitality,field,details,request,read,list,back,panel}){
+export function createSession({node,button,press,run,status,vitality,field,details,request,read,list,back,panel,identity}){
  let active=null;
  function start(table,initial,preferred){
   const heading=node('div',null,'line'),actions=node('div',null,'controls');
@@ -12,7 +13,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
   active=state;
   const choose=id=>{
    if(id===selected)return;
-   if(sheet.querySelector('.kit')?.hasDraft?.()&&!confirm('Discard the unsaved item?'))return;
+   if([...sheet.querySelectorAll('.kit')].some(k=>k.hasDraft())&&!confirm('Discard the unsaved item?'))return;
    selected=id;draw(rows);sheet.scrollTop=0;
   };
   const updateVitals=(el,c)=>el.replaceChildren(...vitality(c).childNodes);
@@ -58,7 +59,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    const order=new Map(next.order.map((v,i)=>[v.id,i]));
    party.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));
    const change=JSON.stringify(next)!==JSON.stringify(battle);
-   if(!sheet.querySelector('input:focus,textarea:focus,select:focus')&&!sheet.querySelector('.kit')?.hasDraft?.()&&dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
+   if(!sheet.querySelector('dialog[open],input:focus,textarea:focus,select:focus')&&![...sheet.querySelectorAll('.kit')].some(k=>k.hasDraft())&&dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
    battle=next;
    if(change||JSON.stringify(rows)!==JSON.stringify(party)){
     draw(party);
@@ -127,7 +128,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    const top=node('div',null,'line');
    meter=vitality(c);meter.setAttribute('aria-live','polite');
    top.append(node('h2',c.name),meter);
-   sheet.replaceChildren(top);
+   sheet.classList.remove('rs-sheet');sheet.replaceChildren(top);
    if(!c.approved){
     sheet.append(node('p',c.job+' · Level '+c.level),node('p','Only the player and DM can manage this sheet.'));return;
    }
@@ -150,20 +151,36 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    }
    const info=details(c.approved);
    info.querySelector('h3').remove();
-   sheet.append(bar,kitPanel({node,button,press,run,status,request},table.id,c.id),info,button('Open character sheet',()=>run(()=>read(c.id))));
+   const stats=node('div'),abilities=node('div',null,'rs-list');
+   const checks=abilityCards(info.querySelector('.checkPanel'),node);
+   for(const fold of [...info.querySelectorAll('details')]){
+    if(!checks.contains(fold)&&fold.querySelector('summary').textContent!=='Backstory')abilities.append(fold);
+   }
+   stats.append(bar,checks,info);
+   if(!abilities.childElementCount)abilities.append(node('p','No abilities or feats recorded.'));
+   const kit=key=>kitPanel({node,button,press,run,status,request},table.id,c.id,key);
+   const dice=dicePage(node,button,c.name,text=>{
+    const draft=input.value+(input.value?'\n':'')+text;
+    if(draft.length>1000){status('There is not enough space in the current chat draft.');return}
+    input.value=draft;operation=null;input.focus();
+   });
+   top.append(button('Open sheet ↗',()=>run(()=>read(c.id))));
+   roomTabs({node,button,sheet,name:c.name,key:[identity(),table.id,c.id],sections:[
+    ['Health & stats',stats],['Spells',kit('Spells')],['Inventory',kit('Inventory')],['Abilities & feats',abilities],['Dice',dice]
+   ]});
   }
   async function refresh(valid=()=>true){
    const data=await request({cmd:'sync'},table.id,valid,'session');
    if(active!==state||!valid())return;
    render(data);
-   await sheet.querySelector('.kit')?.poll(valid);
+   await sheet.querySelector('.kit:not([hidden])')?.poll(valid);
    status('Session Room · Up to date');
   }
   heading.append(node('h2',table.name),actions);
   actions.append(button('Refresh room',()=>run(()=>refresh())),button('Characters',()=>run(()=>list(table))),button('Back to campaigns',back));
   const empty=node('p','No approved characters yet. Open Characters to submit a build or review a submission.');
   grid.classList.add('liveParty');grid.append(roster,sheet);
-  left.append(tracker,empty,grid);board.append(left,chat);
+  left.append(empty,grid,tracker);board.append(left,chat);
   panel.replaceChildren(node('small','Session Room · '+table.rules),heading,board);
   window.scrollTo(0,0);render(initial);status('Session Room · Up to date');
  }

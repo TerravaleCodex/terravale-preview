@@ -1,3 +1,4 @@
+import {roomTabs,dicePage,abilityCards} from './room-tabs.mjs';
 import {checkPanel,vitalBar,flash} from './sheet-tools.mjs';
 import {setupInbox} from './inbox.mjs';
 import {setupCodex} from './codex.mjs';
@@ -302,11 +303,11 @@ function render(){
    if(mode==='session')b.append(vitality(c));
    return b;
  }));
- const sheet=el('sheet'), c=active;
+ const sheet=el('sheet'), c=active;sheet.classList.remove('rs-sheet');
  sheet.replaceChildren(node('small',c.job+' · Level '+c.level),node('h2',c.name),vitality(c));
  if(!c.editable){sheet.append(node('p','Only the assigned player and DM can edit this character.'));return}
- const s=c.stats;
- sheet.append(node('p',[s.ancestry,'AC '+s.ac,s.speed+' ft'].join(' · ')));
+ const s=c.stats,stats=node('div'),abilities=node('div',null,'rs-list');
+ stats.append(node('p',[s.ancestry,'AC '+s.ac,s.speed+' ft'].join(' · ')));
  const fields=node('div',null,'controls'), amount=node('input');
  amount.type='number';amount.min=0;amount.max=9999;amount.value=amounts.get(c.id)??1;
  amount.setAttribute('aria-label','HP amount');amount.oninput=()=>amounts.set(c.id,amount.value);
@@ -318,17 +319,17 @@ function render(){
   });
   b.disabled=key==='heal'&&c.hp===c.maxHp||key==='damage'&&c.hp+c.temp===0;fields.append(b);
  }
- amount.required=true;sheet.append(fields);
+ amount.required=true;stats.append(fields);
  const scores=['str','dex','con','int','wis','cha'].map(key=>s[key]);
- if(scores.every(Number.isFinite))sheet.append(checkPanel(node,button,{scores,level:c.level,skills:s.skills||[],saves:s.saves}));
- if(c.charges.length)sheet.append(node('h3','Class charges'));
+ if(scores.every(Number.isFinite))stats.append(abilityCards(checkPanel(node,button,{scores,level:c.level,skills:s.skills||[],saves:s.saves}),node));
+ if(c.charges.length)abilities.append(node('h3','Class charges'));
  for(const r of c.charges){
    const line=node('div',null,'line'),b=button('Spend 1',()=>change(c,'charge',r.id,r.name),'primary');
    b.disabled=r.current<1;b.setAttribute('aria-label','Spend 1 '+r.name);
-   line.append(node('span',r.name),node('strong',r.current+' / '+r.max),b);sheet.append(line);
+   line.append(node('span',r.name),node('strong',r.current+' / '+r.max),b);abilities.append(line);
  }
  {
-   const inventory=section(sheet,c.id,'Inventory');
+   const inventory=node('div',null,'rs-list');
    if(!c.items.length)inventory.append(node('p','No items carried.'));
    for(const item of c.items){
     const row=node('div',null,'line');
@@ -338,13 +339,13 @@ function render(){
    story.maxLength=1500;story.rows=5;story.value=draft?.text??c.story??'';
    story.setAttribute('aria-label','Backstory');
    story.oninput=()=>drafts.set(c.id,{text:story.value,base:drafts.get(c.id)?.base??c.story});
-   const biography=section(sheet,c.id,'Backstory');biography.append(story);
+   const biography=section(stats,c.id,'Backstory');biography.append(story);
    if(draft&&draft.base!==c.story)biography.append(node('p','A newer version was saved. Compare it below before replacing it.'),node('blockquote',c.story));
    const actions=node('div',null,'controls');
    actions.append(button(draft&&draft.base!==c.story?'Replace saved story':'Save story',()=>change(c,'story',story.value,'Backstory')),button('Discard draft',()=>{drafts.delete(c.id);render()}));biography.append(actions);
    if(room.dm){
     const row=node('div',null,'controls');
-    const access=section(sheet,c.id,'Player access');access.append(node('p',c.player?'Assigned to '+c.player+'. Revoking removes control of this sheet.':'Assign this character to a registered player. They can see party HP and edit this sheet.'));
+    const access=section(stats,c.id,'Player access');access.append(node('p',c.player?'Assigned to '+c.player+'. Revoking removes control of this sheet.':'Assign this character to a registered player. They can see party HP and edit this sheet.'));
     if(c.player)row.append(button('Revoke access',()=>change(c,'assign','','Access revoked')));
     else{
      const id=node('input');id.placeholder='TV-002';id.required=true;id.maxLength=21;id.pattern='TV-[0-9]{3,18}';id.setAttribute('aria-label','Player TvUID');
@@ -352,6 +353,9 @@ function render(){
     }
     access.append(row);
    }
+   roomTabs({node,button,sheet,name:c.name,key:[profile.tvuid,campaign,c.id],sections:[
+    ['Health & stats',stats],['Inventory',inventory],['Abilities & feats',c.charges.length?abilities:null],['Dice',dicePage(node,button,c.name)]
+   ]});
  }
 }
 function change(c,kind,value,label){
@@ -402,7 +406,7 @@ async function sync(){
   if(JSON.stringify(latest)===JSON.stringify(room)){if(el('status').textContent.startsWith('Sync interrupted'))status('Online · Party up to date');return}
   if(el('editor').hidden)displayProfile(latest.profile);
   const focused=root.activeElement;
-  const keep=el('sheet').contains(focused)&&focused.matches('input,textarea')&&latest.characters.some(c=>c.id===selected&&c.editable);
+  const keep=(el('sheet').querySelector('dialog[open]')||el('sheet').contains(focused)&&focused.matches('input,textarea,select'))&&latest.characters.some(c=>c.id===selected&&c.editable);
   if(keep){status('Party changed. Finish editing or refresh to see updates.');return}
   room=latest;render();status('Party updated');
  }catch(e){
