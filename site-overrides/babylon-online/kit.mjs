@@ -58,7 +58,7 @@ export function kitPanel({node,button,press,run,status,request},campaign,id,fixe
   form.oninput=()=>dirty=true;
   form.onsubmit=e=>{e.preventDefault();if(name.value.trim())write('item',{name:name.value.trim(),notes:notes.value,quantity:+qty.value})};
   for(const equipped of [true,false]){
-   const items=Object.entries(kit.gear).filter(([,i])=>i.equipped===equipped);
+   const items=Object.entries(kit.gear).filter(([,i])=>(i.equipped===true)===equipped);
    body.append(node('h3',(equipped?'Equipped':'Backpack')+' · '+items.length));
    for(const [key,item] of items){
     const row=line();

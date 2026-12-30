@@ -21,7 +21,7 @@ async function test(){
  };
  const api=async(route,body)=>{
   if(route==='session'&&body.cmd==='sync')return {profile,party:[actor(1),actor(2)],battle:{active,order:[{id:1,total:19},{id:2,total:15}],round:1,spent:[]},messages:[],dm};
-  if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1}},options:[],spells:{},caps:[],spent:{}};
+  if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1,equipped:false}},options:[],spells:{},caps:[],spent:{}};
   if(route==='characters'&&body.cmd==='read')return actor(body.id);
   throw Error('Unexpected fixture request '+route+' '+body.cmd);
  };
@@ -38,7 +38,7 @@ async function test(){
  assert(find('.rollResult').textContent.includes('STR check'),'ability check');
  assert(find('.partyChat').getBoundingClientRect().height>250,'chat height');
  assert(find('.rs-view').clientHeight>100,'sheet height');
- click('Inventory');await tick();assert(find('.kit:not([hidden])').textContent.includes('Ring'),'inventory');
+ click('Inventory');await tick();assert(find('.kit:not([hidden])').textContent.includes('Ring'),'inventory '+find('.kit:not([hidden])').textContent);
  click('Spells');await tick();assert(find('.kit:not([hidden])').textContent.includes('No matching'),'spell list');
  click('Abilities & feats');assert(find('.rs-list').textContent.includes('Inspiration'),'abilities');
  click('Dice');click('d20');click('Insert into chat');assert(find('.partyChat textarea').value.includes('1d20'),'private draft');
