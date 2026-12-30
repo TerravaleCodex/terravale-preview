@@ -11,7 +11,7 @@ prefix=online.split('<title>')[0]+net+'</head>'
 (out/'connection.html').write_text(prefix+'<body></body></html>')
 (out/'index.html').write_text(prefix+'''<body><p id="status">Opening Babylon…</p>
 <a href="../">Return to Babylon</a><script type="module" src="./callback.js"></script></body></html>''')
-body=online.split('<body>')[1].split('<footer>')[0]+'</main>'
+body=online.replace('../art/', './art/').replace('href="../"','href="./"').split('<body>')[1].split('<footer>')[0]+'</main>'
 nav=source[source.index('<nav id="babylon-spaces"'):source.index('</nav>',source.index('<nav id="babylon-spaces"'))+6]
 nav=nav.replace('href="#/studio" hidden','href="#/studio"')
 icon,=(app.parent/'art').glob('babylon-32-*.png')
@@ -37,3 +37,15 @@ for page in (app,out/'index.html',out/'connection.html'):
 assert html.count('id="tv-preview"')==1 and nav.count('<a ')==4
 assert all(x not in html for x in ['preview.js','Offline Adventurer','Local Babylon','by-storage','./js/'])
 assert not any(p.suffix=='.js' and out not in p.parents for p in app.parent.rglob('*.js'))
+# Check asset references in the main page, account callback and network frame.
+from html.parser import HTMLParser
+class Assets(HTMLParser):
+    def handle_starttag(self,tag,attrs):
+        for key,value in attrs:
+            if key in ('src','href') and value and not value.startswith(('#','https:','data:')):
+                assert (self.page.parent/value.split('?')[0]).exists(),value
+for page in (app,out/'index.html',out/'connection.html'):
+    parser=Assets()
+    parser.page=page
+    parser.feed(page.read_text())
+    parser.close()
