@@ -9,12 +9,14 @@ trap 'rm -f "$meta"' EXIT
 ./node_modules/.bin/esbuild --metafile="$meta" network.mjs --bundle --target=es2022 --format=esm --minify --outfile="$out/network.js"
 node software-notices.mjs "$meta" "$out/software-notices.txt"
 ./node_modules/.bin/esbuild client.mjs --bundle --target=es2022 --format=esm --minify --outfile="$out/client.js"
+node reference.cjs "$out"
+node --input-type=module --check < "$out/reference.js"
 python3 install.py "$out"
 # Exercise the real character and Session Room components in an isolated fixture.
 if command -v google-chrome >/dev/null; then
   qa=$(mktemp -d)
   trap 'rm -f "$meta"; rm -rf "$qa"' EXIT
-  ./node_modules/.bin/esbuild room.browser.mjs --bundle --target=es2022 --outfile="$qa/test.js"
+  ./node_modules/.bin/esbuild room.browser.mjs --alias:reference-fixture="$(realpath "$out/reference.js")" --bundle --target=es2022 --outfile="$qa/test.js"
   {
     echo '<!doctype html><meta charset="utf-8"><style>'
     cat "$out/online.css"

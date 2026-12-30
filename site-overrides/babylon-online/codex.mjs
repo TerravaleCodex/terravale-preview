@@ -4,7 +4,9 @@ export function setupCodex({social,el,node,button,press,run,api,status,identity,
  const fresh=()=>({view:'Browse',query:'',tags:[],kind:'',creator:null,collection:null,folder:null});
  let currentView=directory;
  let data,state=fresh(),works=[],byRelease=new Map(),history=[];
+ let book,drawReference;
  const reset=()=>{
+  book=null;drawReference=null;press(el('openRules'),false);
   currentView=directory;root.hidden=true;root.replaceChildren();press(nav,false);
   data=null;works=[];byRelease.clear();history=[];state=fresh();
  };
@@ -171,7 +173,7 @@ export function setupCodex({social,el,node,button,press,run,api,status,identity,
   }
  }
  const enter=id=>run(async()=>{
-  await update();leave();history=[];state=fresh();
+  await update();leave();book=null;drawReference=null;history=[];state=fresh();
   for(const id of ['hero','room','forge','hub','reviews','characters'])show(id,false);
   for(const b of el('areas').querySelectorAll('button'))press(b,b===nav);
   root.hidden=false;directory();
@@ -182,6 +184,27 @@ export function setupCodex({social,el,node,button,press,run,api,status,identity,
   }
   status('Community Codex · Published creations');
  });
- nav.onclick=()=>{if(allowed())enter()};
- return {reset,openRelease:enter};
+ async function reference(){
+  const path=location.hash;
+  if(book?.isConnected&&drawReference){drawReference(path);return}
+  reset();leave();
+  for(const id of ['hero','room','forge','hub','reviews','characters'])show(id,false);
+  for(const b of el('areas').querySelectorAll('button'))press(b,b===el('openRules'));
+  const owner=identity(),host=node('div');book=host;host.id='reference';
+  const target=node('div');target.id='pageRoot';host.append(target);
+  root.hidden=false;root.replaceChildren(host);status('Opening rules…');
+  try{
+   const url=new URL('./reference.js',import.meta.url);url.search=new URL(import.meta.url).search;
+   const {mountReference}=await import(url.href);
+   if(book!==host||!host.isConnected||identity()!==owner)return;
+   drawReference=mountReference(host,owner);drawReference(path);status('');
+  }catch{
+   if(book===host){book=null;root.replaceChildren(button('Retry rules',reference));status('Could not open the rules library.')}
+  }
+ }
+ nav.onclick=()=>{if(allowed()){
+  if(location.hash.startsWith('#/public-codex'))globalThis.history.pushState(null,'','#/community');
+  enter();
+ }};
+ return {reset,openRelease:enter,reference};
 }

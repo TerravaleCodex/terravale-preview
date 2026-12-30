@@ -1,0 +1,19 @@
+:host{--sheet:var(--panel);--surface:var(--panel);--raised:var(--panel);--stroke:1px solid var(--edge);--muted:var(--soft);--by-tint:color-mix(in srgb,var(--gold) 11%,transparent);--serif:Georgia,serif;--by-gap:16px;--by-gutter:24px}
+:host main:has(#reference){max-width:none;margin:0;padding:0}
+main:has(#reference) .welcome{display:none}
+main:has(#reference) #areas{margin:0 auto;max-width:1300px;padding:6px 16px}
+#community:has(#reference){margin:0;padding:0;border:0;background:none}
+#reference #pageRoot article,#reference #pageRoot section{background:transparent;margin:0;padding:12px 0;border:none;min-width:0}
+#reference #pageRoot .bx-main{min-width:0;overflow-wrap:anywhere}
+#reference #pageRoot .bx-heading h1{font:clamp(30px,4vw,52px) Georgia}
+#reference .v2-overline,#reference .eyebrow{font:700 11px system-ui;color:var(--gold);letter-spacing:.12em}
+#reference .v542-description,#reference .bookText{white-space:pre-wrap;line-height:1.7}
+#reference .v542-stat{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin-block:16px}
+#reference .v542-stat strong{display:block;margin-top:4px}
+#reference .v542-chips{display:flex;gap:10px;flex-wrap:wrap}
+#reference .v542-chips span{border:var(--stroke);padding:6px 12px;border-radius:50px}
+#reference #pageRoot button[aria-selected=true]{color:var(--gold);border-color:var(--gold)}
+#reference #pageRoot [hidden]{display:none!important}
+#reference #pageRoot .bx-open{min-width:0}
+#reference #pageRoot .v56-level-tab{padding:7px 2px}
+#reference a{color:var(--gold)}

@@ -44,10 +44,13 @@ export function mount(){
  const spaces=document.querySelector('.by-spaces');
  const frame=document.createElement('iframe');frame.hidden=true;frame.title='Babylon account connection';
  frame.src='./online/connection.html'+new URL(import.meta.url).search;
- const routes={'#/public-codex':'openCodex','#/studio':'openForge','#/campaigns':'openHub','#/characters':'archive','#/':'openHub'};
+ const routes={'#/public-codex':'openRules','#/community':'openCodex','#/studio':'openForge','#/campaigns':'openHub','#/characters':'archive','#/':'openHub'};
+ const rules=document.createElement('button');rules.id='openRules';rules.textContent='Rules Codex';
+ get('openCodex').before(rules);
+ const route=key=>key.startsWith('#/public-codex/')?'openRules':routes[key];
  const home=()=>window.scrollTo(0,0);
  const navigate=key=>{
-  if(!spaces.hidden){get(routes[key]||'openHub').click();home()}
+  if(!spaces.hidden){get(route(key)||'openHub').click();home()}
  };
  document.getElementById('babylon-spaces').addEventListener('click',event=>{
   const link=event.target.closest('a');
@@ -67,7 +70,7 @@ export function mount(){
  return {root,controls,activate:home,identity,connection:()=>frame.contentWindow.babylonNetwork,
   connect(start){
    frame.onload=()=>start().then(()=>{
-    if(!spaces.hidden&&routes[location.hash]&&location.hash!=='#/')navigate(location.hash);
+    if(!spaces.hidden&&route(location.hash)&&location.hash!=='#/')navigate(location.hash);
    });
    document.body.append(frame);
   }

@@ -51,5 +51,28 @@ async function test(){
  assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
  dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');
  assert(diceResult(3,6,-1,()=>0).total===2,'dice modifier');
+ checkCodex(root);
 }
 test().then(()=>document.body.textContent='ROOM_BROWSER_PASS').catch(e=>document.body.textContent='ROOM_BROWSER_FAIL '+e.stack);
+
+import {mountReference} from 'reference-fixture';
+function checkCodex(root){
+ const host=document.createElement('div'),target=document.createElement('div');
+ target.id='pageRoot';host.append(target);root.append(host);
+ const render=mountReference(host,'test');
+ render('#/public-codex/class');
+ const find=selector=>target.querySelector(selector);
+ const search=find('.bx-search input');
+ search.value='Bard';search.dispatchEvent(new Event('input',{bubbles:true}));
+ assert(target.querySelectorAll('.bx-open').length===1,'Bard search');
+ render(find('.bx-open').getAttribute('href'));
+ find('[data-v56-class-level="6"]').click();
+ assert(!find('[data-v56-panel="6"]').hidden,'native class level tabs');
+ render('#/public-codex/spells');
+ const filter=find('[data-bx-facet="0"]');
+ filter.value='Cantrip';filter.dispatchEvent(new Event('change',{bubbles:true}));
+ assert(find('.bx-open').textContent.includes('Cantrip'),'cantrip filter');
+ render(find('.bx-open').getAttribute('href'));
+ assert(find('.v542-description')?.textContent.length>0,'spell description');
+ host.remove();
+}

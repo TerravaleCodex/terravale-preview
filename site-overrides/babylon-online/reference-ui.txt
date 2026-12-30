@@ -1,0 +1,44 @@
+const {entries,lists}=/*DATA*/;
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const title=ed=>({tv5e:'Tv5e','5e2014':'5e 2014','5e2024':'5e 2024'})[ed]||ed;
+export function mountReference(host,owner){
+ const document={addEventListener:(...args)=>host.addEventListener(...args),getElementById:id=>host.querySelector('#'+id)};
+ const window={};
+ let edition='all',path='/public-codex';
+ /*CLASS*/
+ /*SPELL*/
+ window.LivingCodexSpellUI={publicSpells:ed=>lists[ed]||[],detail};
+ const section=(heading,text)=>text?'<h3>'+e(heading)+'</h3><p class="bookText">'+rulesText(text)+'</p>':'';
+ function renderItem(item){
+  const f=item.feat_data;
+  let text='';
+  if(item.type==='class')text=window.LivingCodexClassReader.render(item);
+  else if(f){
+   text=section('Prerequisites',[f.min_level?'Level '+f.min_level:'',f.required_class,f.required_ancestry,f.required_other].filter(Boolean).join(' · '))+section('Mechanical benefits',f.benefits||item.description)+section('Limitations',f.limitations);
+  }else if(item.path){
+   text='<a href="#/public-codex/class/'+encodeURIComponent(item.parent_class_id)+'">'+e(item.parent_class_name)+'</a>'+section('Subclass',item.description)
+    +item.path.features.map(x=>section('Level '+x.unlock_level+' · '+x.name,x.description||'See class rules.')).join('');
+  }else text=section('Ancestry reference',item.description);
+  return '<article class="v49-reader"><small>'+e(title(item.edition))+'</small><h2>'+e(item.name)+'</h2><div class="v49-reader-body">'+text+section('Source',item.source_attribution)+'</div></article>';
+ }
+ window.LivingCodexCommunity={subclassId:(id,p)=>id+'::'+p,subclassDetail:renderItem};
+ window.LivingCodexContentDetails={render:renderItem};
+ const ctx={esc:e,identity:()=>({id:owner}),campaign:()=>null,dm:()=>false,getEditionFilter:()=>edition,getSavedEntries:()=>[],getNotice:()=>''};
+ function renderPage(top){
+  const target=document.getElementById('pageRoot');
+  if(!target)return;
+  target.innerHTML=window.BabylonCodex.render({path,all:entries,ctx,hideTerravale:true,warning:''});
+  if(top)globalThis.scrollTo(0,0);
+ }
+ /*BROWSER*/
+ document.addEventListener('click',event=>{
+  const b=event.target.closest('[data-v4-action="edition"]');
+  if(!b)return;
+  edition=b.dataset.type;
+  renderPage(false);
+ });
+ return hash=>{
+  try{path=decodeURIComponent(hash.slice(1))}catch{path='/public-codex'}
+  renderPage(true);
+ };
+}

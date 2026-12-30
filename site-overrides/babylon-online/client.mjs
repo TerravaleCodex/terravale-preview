@@ -117,9 +117,14 @@ const forge=setupForge({hideCodex:()=>codex.reset(),el,node,button,press,run,api
 const reviews=setupReviews({el,node,button,run,api,status,identity:()=>profile?.tvuid,back:()=>manage({cmd:'list'})});
 const heroes=setupCharacters({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,vitality,back:()=>manage({cmd:'list'})});
 const codex=setupCodex({social:id=>inbox.open('Friends',id),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,allowed:()=>forge.allowed(),leave:()=>{heroes.reset();reviews.reset();forge.reset();inHub=false}});
-for(const id of ['playDemo','openHub','openForge','logout','archive','openCodex'])el(id).addEventListener('click',event=>{
+for(const id of ['playDemo','openHub','openForge','logout','archive','openCodex','openRules'])el(id).addEventListener('click',event=>{
  if((id!=='archive'&&!heroes.allowed())||(id==='archive'&&!forge.allowed()))event.stopImmediatePropagation();
 },true);
+el('openRules').onclick=()=>{
+ if(!profile||busy||!forge.allowed())return;
+ if(!location.hash.startsWith('#/public-codex'))history.pushState(null,'','#/public-codex');
+ codex.reference();
+};
 const inbox=setupInbox({el,node,button,press,api,identity:()=>profile?.tvuid,changed:()=>{
  clear();status('Account changed. Sign in again.');show('retry',true);
 },navigate:e=>{

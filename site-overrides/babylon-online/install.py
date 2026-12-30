@@ -12,6 +12,8 @@ prefix=online.split('<title>')[0]+net+'</head>'
 (out/'index.html').write_text(prefix+'''<body><p id="status">Opening Babylon…</p>
 <a href="../">Return to Babylon</a><script type="module" src="./callback.js"></script></body></html>''')
 body=online.replace('../art/', './art/').replace('href="../"','href="./"').split('<body>')[1].split('<footer>')[0]+'</main>'
+icons=source[source.index('<svg aria-hidden="true" width="0"'):source.index('</svg>',source.index('<svg aria-hidden="true" width="0"'))+6]
+body=icons+body
 nav=source[source.index('<nav id="babylon-spaces"'):source.index('</nav>',source.index('<nav id="babylon-spaces"'))+6]
 nav=nav.replace('href="#/studio" hidden','href="#/studio"')
 icon,=(app.parent/'art').glob('babylon-32-*.png')
@@ -27,7 +29,7 @@ app.write_text(html)
 for folder in ['js','css']:
     shutil.rmtree(app.parent/folder)
 (app.parent/'preview.js').unlink()
-assets=('client.js','network.js','online.css','header.css','callback.js')
+assets=('reference.js','client.js','network.js','online.css','header.css','callback.js')
 release=sha256(b''.join((out/n).read_bytes() for n in assets)).hexdigest()[:14]
 for page in (app,out/'index.html',out/'connection.html'):
     content=page.read_text()
