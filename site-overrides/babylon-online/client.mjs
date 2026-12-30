@@ -1,3 +1,4 @@
+import {drawOverview} from './overview.mjs';
 import {roomTabs,dicePage,abilityCards} from './room-tabs.mjs';
 import {checkPanel,vitalBar,flash} from './sheet-tools.mjs';
 import {setupInbox} from './inbox.mjs';
@@ -21,7 +22,7 @@ function clear(){
  heroes.reset();
  reviews.reset();
  forge.reset();
- el('onlineOverview').replaceChildren();highlighted=null;shell.started=false;
+ el('onlineOverview').replaceChildren();highlighted=null;recent=[];shell.started=false;
  listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
  sheetSections.clear();inHub=false;show('hub',false);show('areas',false);show('hero',true);
  el('confirmReset').close();pendingReset=null;
@@ -116,7 +117,10 @@ let inHub=false,listing=[],creationKey=null;
 const forge=setupForge({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid});
 const reviews=setupReviews({el,node,button,run,api,status,identity:()=>profile?.tvuid,back:()=>manage({cmd:'list'})});
 const heroes=setupCharacters({hideCodex:()=>codex.reset(),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,vitality,back:()=>manage({cmd:'list'})});
-const codex=setupCodex({social:id=>inbox.open('Friends',id),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,allowed:()=>forge.allowed(),leave:()=>{heroes.reset();reviews.reset();forge.reset();inHub=false}});
+let recent=[];
+const codex=setupCodex({remember:entry=>{
+ recent=[entry,...recent.filter(x=>x.href!==entry.href)].slice(0,5);
+},social:id=>inbox.open('Friends',id),el,node,button,press,run,api,status,show,identity:()=>profile?.tvuid,allowed:()=>forge.allowed(),leave:()=>{heroes.reset();reviews.reset();forge.reset();inHub=false}});
 for(const id of ['playDemo','openHub','openForge','logout','archive','openCodex','openRules'])el(id).addEventListener('click',event=>{
  if((id!=='archive'&&!heroes.allowed())||(id==='archive'&&!forge.allowed()))event.stopImmediatePropagation();
 },true);
@@ -148,42 +152,10 @@ function switchArea(open){
 // Only render data supplied by the authenticated room/campaign services.
 let highlighted=null;
 function dashboard(){
- const view=el('onlineOverview'),rows=listing.filter(c=>c.role!=='invited');
- const table=rows.find(c=>c.id===highlighted)||(highlighted==='demo'?null:rows[0]);
- const grid=node('div',null,'overviewGrid'),left=node('div'),hero=node('div',null,'hero'),
-  side=node('article'),actions=node('div',null,'controls'),shortcuts=node('div',null,'controls shortcuts');
- const picker=node('select');picker.setAttribute('aria-label','Switch online campaign');
- for(const c of rows)picker.append(new Option(c.name,c.id));
- picker.append(new Option('The Wayfarers’ Table · Demo','demo'));
- picker.value=table?.id||'demo';
- picker.onchange=()=>{highlighted=picker.value;dashboard()};
- const demo=(key,id)=>{
-  if(busy)return;
-  mode=key;selected=id||null;el('playDemo').click();
- };
- const members=table?table.members.filter(m=>m.joined):room.characters;
- const dm=table?table.role==='dm':room.dm;
- hero.append(node('small',(table?'Active campaign':'Demo campaign')+'   /   '+(table?.rules||'Tv5e')),
-  node('h2',table?.name||'The Wayfarers’ Table · Demo'),
-  node('p',(dm?'Dungeon Master':'Player')+'  ·  '+members.length+(table?' joined players':' on the roster')));
- actions.append(button('Enter room',()=>table?heroes.enter(table):demo('session'),'primary'),
-  button(table?'Campaign rules':'Character sheets',()=>table?reviews.open(table):demo('sheet')));
- hero.append(actions);
- shortcuts.append(button('My characters',()=>el('archive').click()),button('Friends',()=>inbox.open('Friends')),
-  button('Notifications',()=>inbox.open()),button('New campaign',()=>{
-   el('newTable').open=true;el('newName').focus();el('newTable').scrollIntoView({block:'center'});
-  }));
- side.append(node('small','Your table'),node('h3',table?'Players':'At a glance'));
- if(table){
-  side.append(button('Campaign characters',()=>heroes.open(table),'primary'));
-  for(const m of members)side.append(node('p',m.name+' · '+m.tvuid));
-  if(!members.length)side.append(node('p','No players have joined yet.'));
- }else for(const c of members){
-  const b=button(c.name,()=>demo('sheet',c.id));
-  b.append(node('span',c.job+' · Level '+c.level));side.append(b);
- }
- left.append(hero,shortcuts);grid.append(left,side);
- view.replaceChildren(...(rows.length?[picker]:[]),grid);
+ drawOverview({el,node,button,listing,highlighted,room,recent,heroes,reviews,inbox,
+  select:id=>{highlighted=id;dashboard()},
+  demo:(key,id)=>{if(!busy){mode=key;selected=id||null;el('playDemo').click()}}
+ });
 }
 function drawHub(data){
  listing=data.campaigns;
@@ -258,7 +230,10 @@ el('createTable').onsubmit=e=>{
  if(!name){el('newName').setCustomValidity('Enter a campaign name.');el('newName').reportValidity();return}
  manage({cmd:'create',name,rules:el('createTable').elements.rules.value,operation:creationKey??=crypto.randomUUID()});
 };
-el('openHub').onclick=el('refreshHub').onclick=()=>{if(forge.allowed())manage({cmd:'list'})};
+el('openHub').onclick=el('refreshHub').onclick=()=>{if(!busy&&forge.allowed()){
+ if(location.hash!=='#/'&&location.hash!=='#/campaigns')history.pushState(null,'','#/campaigns');
+ manage({cmd:'list'});
+}};
 el('playDemo').onclick=()=>forge.allowed()&&run(async()=>{await loadParty();switchArea(false)});
 
 const vitality=c=>vitalBar(node,c);

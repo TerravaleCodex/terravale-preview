@@ -1,7 +1,7 @@
 const {entries,lists}=/*DATA*/;
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title=ed=>({tv5e:'Tv5e','5e2014':'5e 2014','5e2024':'5e 2024'})[ed]||ed;
-export function mountReference(host,owner){
+export function mountReference(host,owner,remember=()=>{}){
  const document={addEventListener:(...args)=>host.addEventListener(...args),getElementById:id=>host.querySelector('#'+id)};
  const window={};
  let edition='all',path='/public-codex';

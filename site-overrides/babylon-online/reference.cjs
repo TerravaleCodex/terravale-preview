@@ -20,6 +20,7 @@ assert.equal(classes.length,56);assert.equal(new Set(entries.map(r=>r.id)).size,
 assert.equal(lists['2014'].length+lists['2024'].length,658);
 const data={entries,lists};
 const browser=source('codex-browser')
+ .replace('const peers=list.filter', "remember({href:url(item),name:item.name,detail:label+' · '+title(item.edition)});const peers=list.filter")
  .replace(/^const shelves=.*/m,"const shelves={all:['Everything','globe'],class:['Classes','book'],subclass:['Subclasses','scroll'],ancestry:['Ancestries','runes'],feat:['Feats','star'],spells:['Spells','runes']};")
  .replace(",custom:'Custom'","")
  .replace(/^  const save=item.*/m,"  const save='';")

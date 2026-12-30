@@ -1,3 +1,4 @@
+import {drawOverview} from './overview.mjs';
 // Build-only browser regression fixture. No connection to production services.
 import {setupCharacters} from './characters.mjs';
 import {vitalBar} from './sheet-tools.mjs';
@@ -51,7 +52,18 @@ async function test(){
  assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
  dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');
  assert(diceResult(3,6,-1,()=>0).total===2,'dice modifier');
- checkCodex(root);
+ const recent=checkCodex(root);
+ const view=node('div');root.append(view);
+ let entered,selected;
+ const options={el:()=>view,node,button,listing:[{...table,role:'dm',dm:'DM',members:[{name:'Player One',tvuid:'TV-002',joined:true},{name:'Pending',joined:false}]},{id:'private',name:'Invitation',role:'invited'}],
+  room:{characters:[actor(1)],dm:false},recent,heroes:{enter:c=>entered=c.id},select:id=>selected=id,demo:(key,id)=>selected=id};
+ drawOverview(options);
+ assert(view.querySelectorAll('option').length===2&&!view.textContent.includes('Pending'),'joined roster and campaigns only');
+ assert(view.textContent.includes('Bard')&&view.textContent.includes('Player One'),'recent rules and roster');
+ view.querySelector('.hero button').click();assert(entered==='test','enter correct campaign');
+ const picker=view.querySelector('select');picker.value='demo';picker.onchange();
+ drawOverview({...options,highlighted:selected});
+ view.querySelector('.overviewGrid>div:last-child .overviewRow').click();assert(selected===1,'demo character');
 }
 test().then(()=>document.body.textContent='ROOM_BROWSER_PASS').catch(e=>document.body.textContent='ROOM_BROWSER_FAIL '+e.stack);
 
@@ -59,7 +71,7 @@ import {mountReference} from 'reference-fixture';
 function checkCodex(root){
  const host=document.createElement('div'),target=document.createElement('div');
  target.id='pageRoot';host.append(target);root.append(host);
- const render=mountReference(host,'test');
+ const recent=[];const render=mountReference(host,'test',item=>recent.push(item));
  render('#/public-codex/class');
  const find=selector=>target.querySelector(selector);
  const search=find('.bx-search input');
@@ -74,5 +86,6 @@ function checkCodex(root){
  assert(find('.bx-open').textContent.includes('Cantrip'),'cantrip filter');
  render(find('.bx-open').getAttribute('href'));
  assert(find('.v542-description')?.textContent.length>0,'spell description');
- host.remove();
+ assert(recent.some(r=>r.href.startsWith('#/public-codex/spells/')),'recent spell link');
+ host.remove();return recent;
 }

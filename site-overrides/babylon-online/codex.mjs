@@ -1,4 +1,4 @@
-export function setupCodex({social,el,node,button,press,run,api,status,identity,show,allowed,leave}){
+export function setupCodex({remember,social,el,node,button,press,run,api,status,identity,show,allowed,leave}){
  const root=el('community'),nav=el('openCodex');
  const line=()=>node('div',null,'controls');
  const fresh=()=>({view:'Browse',query:'',tags:[],kind:'',creator:null,collection:null,folder:null});
@@ -197,7 +197,7 @@ export function setupCodex({social,el,node,button,press,run,api,status,identity,
    const url=new URL('./reference.js',import.meta.url);url.search=new URL(import.meta.url).search;
    const {mountReference}=await import(url.href);
    if(book!==host||!host.isConnected||identity()!==owner)return;
-   drawReference=mountReference(host,owner);drawReference(path);status('');
+   drawReference=mountReference(host,owner,remember);drawReference(location.hash);status('');
   }catch{
    if(book===host){book=null;root.replaceChildren(button('Retry rules',reference));status('Could not open the rules library.')}
   }
