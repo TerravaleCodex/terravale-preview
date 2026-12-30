@@ -151,11 +151,11 @@ main:has(#community:not([hidden])){max-width:1240px}
 :host #hero{margin:16px 0}
 :host #hub{margin:0;background:none;padding:0;border:0}
 :host #newTable{padding:16px 20px;border:1px solid var(--line);border-radius:12px;background:#231f20}
-:host #switch,:host #bell{padding:9px 11px;border-radius:24px;background:transparent;font-size:13px}
+:host #bell{padding:9px 11px;border-radius:24px;background:transparent;font-size:13px}
 :host #bell{border:0}
 :host #bell svg{width:22px;height:22px}
 :host #bellCount{top:-2px;right:-2px}
-@media(max-width:700px){:host #areas{overflow:auto;flex-wrap:nowrap;justify-content:flex-start}:host #areas button{white-space:nowrap;padding:10px}:host #identity button{padding:8px}:host #switch,:host #bell{padding:8px}}
+@media(max-width:700px){:host #areas{overflow:auto;flex-wrap:nowrap;justify-content:flex-start}:host #areas button{white-space:nowrap;padding:10px}:host #identity button{padding:8px}:host #bell{padding:8px}}
 #inbox[open]{width:100%;height:100dvh;max-width:none;max-height:100dvh;margin:0;border:0;border-radius:0;background:#141113;padding:clamp(18px,4vw,60px) max(18px,calc((100vw - 1060px)/2));gap:16px}
 #inbox[open].quick{inset:var(--bell-top,64px) var(--bell-right,20px) auto auto;max-width:410px;width:90vw;height:auto;max-height:calc(98dvh - var(--bell-top,64px));background:#231f20;border:1px solid var(--line);border-radius:14px;padding:18px}
 #inbox.quick::backdrop{background:#0002}
@@ -183,5 +183,12 @@ main:has(#community:not([hidden])){max-width:1240px}
 :host .shortcuts button{background:none;border-color:transparent}
 :host .shortcuts button:hover{color:var(--gold)}
 :host(#by-connection){color:inherit}
-:host #switch,:host #bell{color:inherit}
+:host #bell{color:inherit}
 @media(max-width:900px){:host .overviewGrid{grid-template-columns:minmax(0,1fr)}:host .overviewGrid .hero{min-height:300px}:host .welcome h1{font-size:29px}:host main{margin-top:18px}:host #areas{margin-top:4px}}
+
+
+:host(.light){color-scheme:light;--ink:#142f4b;--dim:#435d76;--line:#284f7738;--gold:#1666af}
+:host(.light) :is(section,article,dialog,button,input,textarea,select,fieldset,details,.shortcuts,#newTable,#inbox[open],#inboxBody .unseen):not(.primary){background-color:#f6fbff!important;color:var(--ink)!important;border-color:var(--line)!important}
+:host(.light) button:not(.primary):is(:hover,[aria-pressed=true]){background-color:#d7eaff!important;color:var(--gold)!important}
+:host(.light) .hero :is(h1,h2,p,small){color:#fff4df}
+:host(.light) .primary{color:white}

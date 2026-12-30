@@ -5,21 +5,21 @@ import {setupReviews} from './reviews.mjs';
 import {setupForge} from './forge.mjs';
 import {mount} from './shell.mjs';
 const shell=mount();
-const root=shell?.root||document;
-const network=()=>shell?shell.connection():window.babylonNetwork;
-const el=id=>shell?.controls[id]||root.getElementById(id);
+const root=shell.root;
+const network=()=>shell.connection();
+const el=id=>shell.controls[id]||root.getElementById(id);
 const show=(id,on)=>el(id).hidden=!on;
 const status=message=>el('status').textContent=message;
 const node=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n};
 let profile,selected,owner,busy=false;
 function clear(){
- shell?.identity(null);
+ shell.identity(null);
  inbox.reset();
  codex.reset();
  heroes.reset();
  reviews.reset();
  forge.reset();
- if(shell){el('onlineOverview').replaceChildren();highlighted=null}
+ el('onlineOverview').replaceChildren();highlighted=null;shell.started=false;
  listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
  inHub=false;show('hub',false);show('areas',false);show('hero',true);
  el('confirmReset').close();pendingReset=null;
@@ -84,7 +84,7 @@ async function api(path,payload,valid=()=>true){
  return res.json();
 }
 function displayProfile(current){
- profile=current;shell?.identity(profile);
+ profile=current;shell.identity(profile);
  el('display').textContent=current.name;
  el('tvuid').textContent=current.tvuid+(current.role==='owner'?' · Owner':'');
  show('account',true);show('identity',true);show('editor',false);
@@ -122,7 +122,7 @@ const inbox=setupInbox({el,node,button,press,api,identity:()=>profile?.tvuid,cha
  clear();status('Account changed. Sign in again.');show('retry',true);
 },navigate:e=>{
  if(busy||!forge.allowed()||!heroes.allowed())return;
- el('inbox').close();shell?.activate();
+ el('inbox').close();shell.activate();
  if(e.route==='work'){codex.openRelease(e.target);return}
  if(e.route==='send'){manage({cmd:'invite',campaign:e.campaign,tvuid:e.target});return}
  if(['invite','decline'].includes(e.route)){manage({cmd:e.route==='invite'?'accept':'decline',seat:e.target});return}
@@ -180,7 +180,7 @@ function dashboard(){
 }
 function drawHub(data){
  listing=data.campaigns;
- if(shell)dashboard();
+ dashboard();
  reviews.check(listing);heroes.check(listing);
  const roster=el('tables');
  roster.replaceChildren();
@@ -373,7 +373,7 @@ async function loadParty(){
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
 async function sync(){
- if((shell&&!shell.active())||!el('community').hidden||(!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
+ if(!el('community').hidden||(!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
  const ticket=epoch;
  polling=true;
  try{
@@ -422,33 +422,24 @@ async function start(){
  owner=user;
  show('logout',!!owner);show('gate',!owner);
  if(!owner){clear();status(new URLSearchParams(location.search).has('error')?'Sign-in didn’t finish. Try Discord again.':'');return}
- if(!shell&&sessionStorage.getItem('by.return')==='1'){
-   sessionStorage.removeItem('by.return');location.replace('../#/');return;
- }
  status('Loading your campaign…');await loadParty();inbox.start();
- if(shell){
-   shell.ready();
+
    if(!shell.started){
      const result=await api('campaigns',{cmd:'list'});
      if(result.profile.tvuid!==profile.tvuid)fail('Account changed. Refresh to continue.');
      drawHub(result);switchArea(true);status('');shell.started=true;
    }
- }
 }
 for(const b of root.querySelectorAll('[data-provider]'))b.onclick=()=>run(async()=>{
  status('Opening sign-in…');
- if(shell){sessionStorage.setItem('by.mode','online');sessionStorage.setItem('by.return','1');location.assign('./online/?signin=discord');return}
- try{await network().login()}catch{fail('Discord sign-in couldn’t start. Try again.')}
+ sessionStorage.setItem('by.return','1');location.assign('./online/?signin=discord');
 });
 el('logout').onclick=()=>forge.allowed()&&run(async()=>{
  clear();owner=null;
  try{await network().logout()}catch{fail('Sign-out could not be confirmed.')}
- location.replace(shell?'./#/':'./');
+ location.replace('./');
 });
-el('refresh').onclick=el('retry').onclick=()=>run(start);
+el('refresh').onclick=()=>run(start);
+el('retry').onclick=()=>location.reload();
 window.addEventListener('pageshow',event=>{if(event.persisted){clear();run(start)}});
-if(!shell&&location.search==='?signin=discord'&&sessionStorage.getItem('by.return')==='1'){
- history.replaceState(null,'','./');
- root.querySelector('[data-provider]').click();
-}else if(shell)shell.connect(()=>run(start));
-else run(start);
+shell.connect(()=>run(start));

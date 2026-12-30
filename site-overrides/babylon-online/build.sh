@@ -1,7 +1,7 @@
 set -eu
 out="$1"
 mkdir -p "$out"
-cp index.html online.css "$out/"
+cp callback.js header.css online.css "$out/"
 meta=$(mktemp)
 trap 'rm -f "$meta"' EXIT
 ./node_modules/.bin/esbuild --metafile="$meta" network.mjs --bundle --target=es2022 --format=esm --minify --outfile="$out/network.js"
