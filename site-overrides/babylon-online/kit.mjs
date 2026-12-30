@@ -23,6 +23,7 @@ export function kitPanel({node,button,press,run,status,request},campaign,id){
    kit=next;render();
   }
  }
+ box.hasDraft=()=>dirty;
  box.poll=async valid=>{if(tab&&!dirty)await load(valid)};
  function drawTabs(){
   tabs.replaceChildren(...['Inventory','Spells'].map(t=>press(button(t,()=>run(async()=>{

@@ -1,4 +1,5 @@
 set -eu
+node sheet-tools.test.mjs
 out="$1"
 mkdir -p "$out"
 cp callback.js header.css online.css "$out/"

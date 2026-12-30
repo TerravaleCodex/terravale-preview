@@ -1,3 +1,4 @@
+import {checkPanel,flash} from './sheet-tools.mjs';
 import {kitPanel} from './kit.mjs';
 import {createSession} from './session.mjs';
 import {buildChanges} from './compare.mjs';
@@ -139,10 +140,9 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
  function details(b){
   const box=node('div');
   box.append(node('h3',b.name+' · Level '+b.level),node('p',b.ancestry+' ('+b.ancestryVersion+') · '+b.job+' ('+b.classVersion+')'+(b.pathName?' · '+b.pathName:'')));
-  const grid=node('div',null,'scoreGrid');
-  abilities.forEach((a,i)=>{const n=b.scores[i],m=mod(n);const cell=node('div',null,'statCell');cell.append(node('small',a),node('strong',n+' '+signed(m)),node('span','Save '+signed(m+(b.saves?.includes(a)?pb(b.level):0))));grid.append(cell)});
+  const grid=checkPanel(node,button,b);
   box.append(grid,node('p','Max HP '+b.maxHp+' · Hit die d'+b.die+' · Base AC '+(10+mod(b.scores[1]))+' · Initiative '+signed(mod(b.scores[1]))+' · Proficiency +'+pb(b.level)));
-  if(b.skills.length)box.append(node('p','Proficient · '+b.skills.join(', ')));
+  if(b.skills.length)box.append(node('small','Proficient · '+b.skills.join(' · ')));
   function fold(label,body){
    if(!body)return;
    const d=node('details');d.append(node('summary',label),node('div',body,'rulesText'));box.append(d);
@@ -172,6 +172,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
    const meter=vitality({hp:x.hp,temp:x.temp,maxHp:x.approved.maxHp});
    meter.setAttribute('aria-live','polite');
    const adjust=(cmd,text)=>button(text,()=>{
+    amount.min=cmd==='temp'?0:1;
     if(!amount.reportValidity())return;
     const value=+amount.value;
     run(async()=>{
@@ -180,7 +181,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
         JSON.stringify([x.approved,x.draft,x.feedback])!==JSON.stringify([next.approved,next.draft,next.feedback])){
       display(next);status('Sheet updated. Review the latest build.');return;
      }
-     x=next;
+     flash(meter,x,next);x=next;
      const updated=vitality({hp:x.hp,temp:x.temp,maxHp:x.approved.maxHp});
      meter.replaceChildren(...updated.childNodes);
      status(text+' saved · '+meter.textContent);

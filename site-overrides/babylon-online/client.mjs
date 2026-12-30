@@ -1,3 +1,4 @@
+import {checkPanel,vitalBar,flash} from './sheet-tools.mjs';
 import {setupInbox} from './inbox.mjs';
 import {setupCodex} from './codex.mjs';
 import {setupCharacters} from './characters.mjs';
@@ -21,7 +22,7 @@ function clear(){
  forge.reset();
  el('onlineOverview').replaceChildren();highlighted=null;shell.started=false;
  listing=[];creationKey=null;el('tables').replaceChildren();el('createTable').reset();el('newTable').open=false;
- inHub=false;show('hub',false);show('areas',false);show('hero',true);
+ sheetSections.clear();inHub=false;show('hub',false);show('areas',false);show('hero',true);
  el('confirmReset').close();pendingReset=null;
  epoch++;room=null;campaign=null;drafts.clear();amounts.clear();
  el('campaigns').replaceChildren();el('modes').replaceChildren();
@@ -254,16 +255,13 @@ el('createTable').onsubmit=e=>{
 el('openHub').onclick=el('refreshHub').onclick=()=>{if(forge.allowed())manage({cmd:'list'})};
 el('playDemo').onclick=()=>forge.allowed()&&run(async()=>{await loadParty();switchArea(false)});
 
-function vitality(c){
- const total=c.hp+c.temp,r=total/c.maxHp;
- const line=node('div',null,'vitals'), meter=node('meter');
- meter.min=0;meter.max=c.maxHp;meter.value=Math.min(total,c.maxHp);
- meter.setAttribute('aria-label','Hit points');
- const tone=r>1?205+65*Math.min(1,r-1):Math.min(150,Math.max(0,r*180-14));
- const colour='hsl('+tone+' 75% 70%)';
- const label=node('strong',total+' / '+c.maxHp+' HP'+(c.temp?' · '+c.temp+' temp':''));
- label.style.color=colour;meter.style.setProperty('--hp',colour);
- line.append(label,meter);return line;
+const vitality=c=>vitalBar(node,c);
+const sheetSections=new Map();
+function section(sheet,id,title){
+ const fold=node('details',null,'sheetFold');
+ fold.append(node('summary',title));fold.open=sheetSections.get(id+title)||false;
+ fold.ontoggle=()=>{if(fold.isConnected)sheetSections.set(id+title,fold.open)};
+ sheet.append(fold);return fold;
 }
 let pendingReset=null;
 el('reset').onclick=()=>{
@@ -286,6 +284,8 @@ el('applyReset').onclick=()=>{
  });
 };
 function render(){
+ switchArea(false);
+ el('room').classList.toggle('sessionMode',mode==='session');
  show('reset',room.dm&&room.source==='TV-DEMO');
  const rows=room.characters;
  const active=rows.find(c=>c.id===selected)||rows.find(c=>c.editable&&c.job==='Bard')||rows.find(c=>c.editable)||rows[0];
@@ -319,42 +319,40 @@ function render(){
   b.disabled=key==='heal'&&c.hp===c.maxHp||key==='damage'&&c.hp+c.temp===0;fields.append(b);
  }
  amount.required=true;sheet.append(fields);
- const scores=node('div',null,'scores');
- for(const key of ['str','dex','con','int','wis','cha'])scores.append(node('span',key.toUpperCase()+' '+s[key]));
- sheet.append(scores);
+ const scores=['str','dex','con','int','wis','cha'].map(key=>s[key]);
+ if(scores.every(Number.isFinite))sheet.append(checkPanel(node,button,{scores,level:c.level,skills:s.skills||[],saves:s.saves}));
  if(c.charges.length)sheet.append(node('h3','Class charges'));
  for(const r of c.charges){
    const line=node('div',null,'line'),b=button('Spend 1',()=>change(c,'charge',r.id,r.name),'primary');
    b.disabled=r.current<1;b.setAttribute('aria-label','Spend 1 '+r.name);
    line.append(node('span',r.name),node('strong',r.current+' / '+r.max),b);sheet.append(line);
  }
- if(mode==='sheet'){
-   if(s.skills?.length)sheet.append(node('h3','Skills'),node('p',s.skills.join(' · ')));
-   sheet.append(node('h3','Inventory'));
+ {
+   const inventory=section(sheet,c.id,'Inventory');
+   if(!c.items.length)inventory.append(node('p','No items carried.'));
    for(const item of c.items){
     const row=node('div',null,'line');
-    row.append(node('span',item.name+' × '+item.quantity),node('span',item.location==='equipped'?item.slot||'Equipped':'Backpack'));sheet.append(row);
+    row.append(node('span',item.name+' × '+item.quantity),node('span',item.location==='equipped'?item.slot||'Equipped':'Backpack'));inventory.append(row);
    }
    const story=node('textarea'),draft=drafts.get(c.id);
    story.maxLength=1500;story.rows=5;story.value=draft?.text??c.story??'';
    story.setAttribute('aria-label','Backstory');
    story.oninput=()=>drafts.set(c.id,{text:story.value,base:drafts.get(c.id)?.base??c.story});
-   sheet.append(node('h3','Backstory'),story);
-   if(draft&&draft.base!==c.story)sheet.append(node('p','A newer version was saved. Compare it below before replacing it.'),node('blockquote',c.story));
+   const biography=section(sheet,c.id,'Backstory');biography.append(story);
+   if(draft&&draft.base!==c.story)biography.append(node('p','A newer version was saved. Compare it below before replacing it.'),node('blockquote',c.story));
    const actions=node('div',null,'controls');
-   actions.append(button(draft&&draft.base!==c.story?'Replace saved story':'Save story',()=>change(c,'story',story.value,'Backstory')),button('Discard draft',()=>{drafts.delete(c.id);render()}));sheet.append(actions);
+   actions.append(button(draft&&draft.base!==c.story?'Replace saved story':'Save story',()=>change(c,'story',story.value,'Backstory')),button('Discard draft',()=>{drafts.delete(c.id);render()}));biography.append(actions);
    if(room.dm){
     const row=node('div',null,'controls');
-    sheet.append(node('h3','Player access'),node('p',c.player?'Assigned to '+c.player+'. Revoking removes control of this sheet.':'Assign this character to a registered player. They can see party HP and edit this sheet.'));
+    const access=section(sheet,c.id,'Player access');access.append(node('p',c.player?'Assigned to '+c.player+'. Revoking removes control of this sheet.':'Assign this character to a registered player. They can see party HP and edit this sheet.'));
     if(c.player)row.append(button('Revoke access',()=>change(c,'assign','','Access revoked')));
     else{
      const id=node('input');id.placeholder='TV-002';id.required=true;id.maxLength=21;id.pattern='TV-[0-9]{3,18}';id.setAttribute('aria-label','Player TvUID');
      row.append(id,button('Assign player',()=>{id.value=id.value.trim().toUpperCase();if(id.reportValidity())change(c,'assign',id.value,'Player assigned')}));
     }
-    sheet.append(row);
+    access.append(row);
    }
  }
- switchArea(false);
 }
 function change(c,kind,value,label){
  run(async()=>{
@@ -363,7 +361,10 @@ function change(c,kind,value,label){
   if(kind==='charge')await api('charge',{...base,resource:value,operation:crypto.randomUUID()});
   else await api('sheet',{...base,kind,value});
   if(kind==='story')drafts.delete(c.id);
-  await loadParty();status(c.name+' · '+label+' saved');
+  await loadParty();
+  const now=room.characters.find(r=>r.id===c.id);
+  if(now&&selected===c.id)flash(el('sheet').querySelector('.vitals'),c,now);
+  status(c.name+' · '+label+' saved');
  });
 }
 async function loadParty(){
@@ -373,7 +374,7 @@ async function loadParty(){
  if(el('editor').hidden||!profile)displayProfile(current.profile);render();status('Online · Changes save to this campaign');
 }
 async function sync(){
- if(!el('community').hidden||(!el('characters').hidden&&!inHub)||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
+ if(!el('community').hidden||(!el('characters').hidden&&!heroes.session.visible())||!el('forge').hidden||busy||polling||!room||document.hidden||el('confirmReset').open)return;
  const ticket=epoch;
  polling=true;
  try{

@@ -1,3 +1,4 @@
+import {flash} from './sheet-tools.mjs';
 import {kitPanel} from './kit.mjs';
 export function createSession({node,button,press,run,status,vitality,field,details,request,read,list,back,panel}){
  let active=null;
@@ -9,7 +10,11 @@ export function createSession({node,button,press,run,status,vitality,field,detai
   let rows=[],current=null,selected=preferred,meter;
   const state={refresh};
   active=state;
-  const choose=id=>{selected=id;draw(rows)};
+  const choose=id=>{
+   if(id===selected)return;
+   if(sheet.querySelector('.kit')?.hasDraft?.()&&!confirm('Discard the unsaved item?'))return;
+   selected=id;draw(rows);sheet.scrollTop=0;
+  };
   const updateVitals=(el,c)=>el.replaceChildren(...vitality(c).childNodes);
   const board=node('div',null,'battleBoard'),left=node('div'),tracker=node('div',null,'turnBar');
   const chat=node('article',null,'partyChat'),log=node('div',null,'chatLog'),form=node('form'),input=node('textarea');
@@ -53,7 +58,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    const order=new Map(next.order.map((v,i)=>[v.id,i]));
    party.sort((a,b)=>(order.get(a.id)??Infinity)-(order.get(b.id)??Infinity));
    const change=JSON.stringify(next)!==JSON.stringify(battle);
-   if(!sheet.querySelector('.kit form input:focus')&&dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
+   if(!sheet.querySelector('input:focus,textarea:focus,select:focus')&&!sheet.querySelector('.kit')?.hasDraft?.()&&dm&&next.active&&battle?.active!==next.active&&(battle||!preferred))selected=next.active;
    battle=next;
    if(change||JSON.stringify(rows)!==JSON.stringify(party)){
     draw(party);
@@ -116,6 +121,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
     updateVitals(item.querySelector('.vitals'),r);
    });
    const keep=same(current,c)&&JSON.stringify(current.approved)===JSON.stringify(c.approved);
+   if(keep)flash(meter,current,c);
    current=c;
    if(keep){updateVitals(meter,c);return}
    const top=node('div',null,'line');
@@ -131,6 +137,7 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    bar.append(label);
    for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']]){
     bar.append(button(text,()=>{
+     amount.min=cmd==='temp'?0:1;
      if(!amount.reportValidity())return;
      const value=+amount.value,target=current;
      run(async()=>{
@@ -156,9 +163,9 @@ export function createSession({node,button,press,run,status,vitality,field,detai
   actions.append(button('Refresh room',()=>run(()=>refresh())),button('Characters',()=>run(()=>list(table))),button('Back to campaigns',back));
   const empty=node('p','No approved characters yet. Open Characters to submit a build or review a submission.');
   grid.classList.add('liveParty');grid.append(roster,sheet);
-  left.append(empty,grid,tracker);board.append(left,chat);
+  left.append(tracker,empty,grid);board.append(left,chat);
   panel.replaceChildren(node('small','Session Room · '+table.rules),heading,board);
-  render(initial);status('Session Room · Up to date');
+  window.scrollTo(0,0);render(initial);status('Session Room · Up to date');
  }
  return {start,reset:()=>{active=null},visible:()=>!!active,sync:valid=>active?.refresh(valid)};
 }
