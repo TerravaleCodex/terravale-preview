@@ -20,7 +20,18 @@ async function test(){
   const approved={name,level:5,ancestry:'Elf',job:'Bard',scores:[8,18,14,10,12,16],saves:['DEX'],skills:['Performance'],features:[{name:'Inspiration',level:1,description:'Test'}],maxHp:35,die:8};
   return {profile,id,name,hp:20,maxHp:35,temp:3,job:'Bard',level:5,mine:id===1,approved:dm||id===1?approved:null};
  };
+ let customRules,submitted;
  const api=async(route,body)=>{
+  if(route==='characters'&&body.cmd==='list')return {profile,characters:[]};
+  if(route==='characters'&&body.cmd==='options')return {profile,options:[
+   {kind:'ancestry',title:'Elf',id:'elf',version:'core'},
+   ...Array.from({length:7},(_,i)=>({kind:'class',title:'Other '+i,id:'other'+i,version:'core',requires:[],paths:[],die:6})),
+   {kind:'class',title:'Test',id:'test-class',version:'v2',requires:[],paths:[],text:customRules}
+  ]};
+  if(route==='characters'&&body.cmd==='save'){
+   submitted=body.build;
+   return {profile,id:body.id,rules:body.rules,state:'draft',mine:true,draft:{...body.build,job:'Test',ancestry:'Elf',classVersion:'v2',ancestryVersion:'core',maxHp:46,customRules,features:[]}};
+  }
   if(route==='session'&&body.cmd==='sync')return {profile,party:[actor(1),actor(2)],battle:{active,order:[{id:1,total:19},{id:2,total:15}],round:1,spent:[]},messages:[],dm};
   if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1,equipped:false}},options:[],spells:{},caps:[],spent:{}};
   if(route==='characters'&&body.cmd==='read')return actor(body.id);
@@ -52,7 +63,22 @@ async function test(){
  assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
  dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');
  assert(diceResult(3,6,-1,()=>0).total===2,'dice modifier');
- await checkForge({root,node,button,press,noop,profile});
+ customRules=await checkForge({root,node,button,press,noop,profile});
+ handlers.open(table);await done;click('New character');await done;
+ find('[aria-label="Character name"]').value='Example';
+ click('Elf');
+ const search=find('[aria-label="Find class"]');search.value='test';search.dispatchEvent(new Event('input',{bubbles:true}));
+ assert(search.parentElement.querySelectorAll('button:not([hidden])').length===1,'filter class options');
+ click('Test · Forge v2');
+ const setLevel=n=>{const field=find('[aria-label="Level"]');field.value=n;field.dispatchEvent(new Event('input',{bubbles:true}))};
+ assert(panel.textContent.includes('Starting HP 11')&&find('.levelPreview').textContent.includes('0 unlocked'),'Forge hit die and locked feature');
+ setLevel(6);
+ assert(panel.textContent.includes('Starting HP 46')&&find('.levelPreview').textContent.includes('1 unlocked'),'builder scales HP and features');
+ click('Save private draft');await done;
+ assert(submitted.die===10&&submitted.classId==='test-class','save matching Forge version and hit die');
+ assert(find('[aria-label="Roll STR save +5"]')&&panel.textContent.includes('Level 6 · Ward'),'derived save and level feature');
+ assert(panel.textContent.includes('Spell save DC 12'),'spellcasting modifier');
+ handlers.reset();
  const recent=checkCodex(root);
  const view=node('div');root.append(view);
  let entered,selected;
@@ -115,16 +141,17 @@ async function checkForge({root,node,button,press,noop,profile}){
   field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));
  };
  el('workTitle').value='Test';el('workRules').value='Keep <b>literal</b>';
- fill('Hit die','d8');click('Add feature');fill('Level','6');fill('Feature name','Ward');fill('Feature rules','First\nSecond');
+ fill('Hit die','d10');fill('Saving throws','STR, CON');fill('Spellcasting ability','INT');click('Add feature');fill('Level','6');fill('Feature name','Ward');fill('Feature rules','First\nSecond');
  click('Save draft');await pending;
- assert(saved.doc.rules.includes('Hit die: d8')&&page.querySelector('.workFeature textarea').value==='First\nSecond','Forge feature roundtrip');
+ assert(saved.doc.rules.includes('Hit die: d10')&&page.querySelector('.workFeature textarea').value==='First\nSecond','Forge feature roundtrip');
  assert(el('workRules').value==='Keep <b>literal</b>'&&page.querySelector('button[disabled]')===null,'draft restored');
+ const classRules=saved.doc.rules;
  const article=readRules(node,'Class',saved.doc.rules);
- assert(article.querySelector('dd').textContent==='d8'&&!article.querySelector('b'),'safe rule display');
+ assert(article.querySelector('dd').textContent==='d10'&&!article.querySelector('b'),'safe rule display');
  el('newWork').click();click('Spell');fill('Spell level','Cantrip');fill('Ritual','Yes');
  el('workTitle').value='Spell';el('workRules').value='Spell text';
  click('Save draft');await pending;assert(saved.kind==='Class','illegal ritual blocked');
  fill('Ritual','No');click('Save draft');await pending;
  assert(saved.kind==='Spell'&&saved.doc.rules.includes('Spell level: Cantrip'),'spell saved');
- forge.reset();panel.remove();
+ forge.reset();panel.remove();return classRules;
 }

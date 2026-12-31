@@ -42,14 +42,14 @@ export function decode(kind,text){
  if(result.features.some(f=>!f.text)||!result.description||encode(kind,result)!==text)return plain;
  return result;
 }
-export function readRules(node,kind,text){
+export function readRules(node,kind,text,includeFeatures=true){
  const data=decode(kind,text),body=node('div',null,'workReader'),grid=node('dl');
  for(const [key,value] of Object.entries(data.values)){
   const cell=node('div');cell.append(node('dt',key),node('dd',value));grid.append(cell);
  }
  if(grid.childElementCount)body.append(grid);
  body.append(node('div',data.description,'prose rulesText'));
- for(const f of data.features)body.append(node('h3','Level '+f.level+' · '+f.name),node('div',f.text,'prose rulesText'));
+ if(includeFeatures)for(const f of data.features)body.append(node('h3','Level '+f.level+' · '+f.name),node('div',f.text,'prose rulesText'));
  return body;
 }
 export function workshop({node,button,kind,source,mark}){
@@ -62,6 +62,7 @@ export function workshop({node,button,kind,source,mark}){
    for(const v of choices)input.append(new Option(v,v));
   }else if(type==='area')input.rows=4;
   else input.type=type;
+  if(key==='Saving throws')input.placeholder='STR, CON';
   input.value=value;label.append(input);parent.append(label);return input;
  }
  for(const name of names(kind))inputs.set(name,control(grid,name,data.values[name]));

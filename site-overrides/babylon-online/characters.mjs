@@ -1,3 +1,5 @@
+import {progression,effectiveBuild} from './progression.mjs';
+import {readRules} from './workshop.mjs';
 import {roomTabs,dicePage,abilityCards} from './room-tabs.mjs';
 import {checkPanel,flash} from './sheet-tools.mjs';
 import {kitPanel} from './kit.mjs';
@@ -90,18 +92,70 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
   const pickName=o=>o.title+(o.version.startsWith('v')?' · Forge '+o.version:'');
   const required=()=>Number(cls?.skills?.choose||0);
   const permitted=()=>!cls?.requires.length||(!race?.version.startsWith('v')&&cls.requires.includes(race?.title));
+  const preview=node('div',null,'levelPreview'),casting=node('p');
+  const choices=new Map();
+  if(cls&&base?.die)choices.set(cls.id,base.die);
+  die.oninput=()=>{if(cls)choices.set(cls.id,die.value)};
+  function chooseClass(o){
+   if(cls===o)return;
+   cls=o;skills.clear();path='';
+  }
   const calculate=()=>{
    const faces=Number(cls?.die||die.value),con=mod(+inputs[2].value);
+   casting.textContent=progression(cls?.text,+level.value,inputs.map(n=>+n.value)).casting;
+   if(!faces||!level.value||!inputs[2].value){summary.textContent='Complete your level, hit die and Constitution to calculate HP.';return}
    const hp=Math.max(1,faces+con)+Math.max(0,level.value-1)*Math.max(1,Math.floor(faces/2)+1+con);
    summary.textContent=cls?'Starting HP '+hp+' · d'+faces+' · Fixed average after level 1 · Proficiency +'+pb(level.value):'Choose a class to calculate HP.';
   };
   const choose=(label,selected,fn)=>{
    const b=press(button(label,()=>{dirty=true;fn();render()}),selected);b.type='button';return b;
   };
+  function picker(label,list,items,selected){
+   const box=node('div'),title=node('h3',label);box.append(title);
+   if(items.length>6){
+    const query=node('input'),count=node('small');
+    query.type='search';query.placeholder='Find '+label.toLowerCase();query.setAttribute('aria-label',query.placeholder);
+    query.oninput=e=>{e.stopPropagation();filter()};
+    query.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
+    function filter(){
+     const q=query.value.trim().toLowerCase();
+     let found=0;
+     for(const [i,b] of [...list.children].entries()){
+      const match=b.textContent.toLowerCase().includes(q);
+      b.hidden=!match&&items[i]!==selected();
+      if(match)found++;
+     }
+     count.textContent=q?found+' matches':'';
+    }
+    list.refreshFilter=filter;
+    box.append(query,count);
+   }
+   box.append(list);return box;
+  }
   function render(){
    raceList.replaceChildren(...races.map(o=>choose(pickName(o),o===race,()=>race=o)));
-   classList.replaceChildren(...classes.map(o=>choose(pickName(o),o===cls,()=>{if(cls!==o){cls=o;skills.clear();path=''}})));
-   dieLabel.hidden=!cls||!!cls.die;die.disabled=dieLabel.hidden;
+   classList.replaceChildren(...classes.map(o=>choose(pickName(o),o===cls,()=>chooseClass(o))));
+   raceList.refreshFilter?.();classList.refreshFilter?.();
+   const rules=progression(cls?.text,+level.value);
+   const fixed=cls?.die||rules.die;
+   const keep=cls&&choices.has(cls.id);
+   die.value=keep?choices.get(cls.id):fixed||8;
+   dieLabel.hidden=!cls||!!cls.die||!!rules.die&&(!keep||Number(die.value)===rules.die);
+   die.disabled=dieLabel.hidden;
+   preview.replaceChildren();
+   if(rules.die&&!dieLabel.hidden)preview.append(node('p','This class specifies d'+rules.die+'. Your saved hit die is shown below. Review it before saving.'));
+   if(rules.saves)preview.append(node('p','Saving throw proficiencies · '+rules.saves.join(' · ')));
+   if(rules.unlocked.length||rules.future.length){
+    preview.append(node('h4','Class features · '+rules.unlocked.length+' unlocked'));
+    for(const f of rules.unlocked){
+     const d=node('details');d.append(node('summary','Level '+f.level+' · '+f.name),node('div',f.description,'rulesText'));preview.append(d);
+    }
+    if(rules.future.length){
+     const upcoming=node('details');upcoming.append(node('summary','Later levels · '+rules.future.length));
+     for(const f of rules.future)upcoming.append(node('p','Level '+f.level+' · '+f.name));
+     preview.append(upcoming);
+    }
+   }
    const available=(cls?.paths||[]).filter(o=>+o.level<=+level.value);
    if(!available.some(o=>o.id===path))path='';
    paths.replaceChildren();
@@ -109,12 +163,13 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
    skillList.replaceChildren();
    if(required())skillList.append(node('strong','Skills · '+skills.size+' / '+required()),...cls.skills.from.map(s=>choose(s,skills.has(s),()=>{if(skills.has(s))skills.delete(s);else if(skills.size<required())skills.add(s)})));
    info.replaceChildren();
-   if(cls?.text||race?.text)info.append(node('p','Forge entries use written rules. Confirm the mechanics with your DM.'));
-   for(const o of [cls,race])if(o?.text)info.append(node('div',o.text,'rulesText'));
+   for(const [o,kind] of [[cls,'Class'],[race,'Ancestry']])if(o?.text){
+    const d=node('details');d.append(node('summary',pickName(o)+' · '+kind+' rules'),readRules(node,kind,o.text,false));info.append(d);
+   }
    notice.textContent=!permitted()?'Requires '+cls.requires.join(' or '):'';
    calculate();
   }
-  form.append(grid,node('h3','Ability scores'),scores,node('h3','Ancestry'),raceList,node('h3','Class'),classList,notice,info,dieLabel,paths,skillList,summary,storyLabel);
+  form.append(grid,node('h3','Ability scores'),scores,picker('Ancestry',raceList,races,()=>race),picker('Class',classList,classes,()=>cls),notice,info,preview,dieLabel,paths,skillList,summary,casting,storyLabel);
   const actions=line();actions.append(node('button',table?'Save private draft':'Save character','primary'));
   if(x){const cancel=action('Cancel editing',()=>read(x.id));cancel.type='button';actions.append(cancel)}
   const error=node('p');error.setAttribute('role','alert');form.append(error,actions);
@@ -138,17 +193,20 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
   if(base&&(!cls||!race))panel.insertBefore(node('p','A previous version is unavailable for new submissions. Choose the current release to propose a change. Your approved sheet stays intact.'),form);
   status('Building with '+rules);
  }
- function details(b){
+ function details(source){
+  const b=effectiveBuild(source);
   const box=node('div');
   box.append(node('h3',b.name+' · Level '+b.level),node('p',b.ancestry+' ('+b.ancestryVersion+') · '+b.job+' ('+b.classVersion+')'+(b.pathName?' · '+b.pathName:'')));
   const grid=checkPanel(node,button,b);
   box.append(grid,node('p','Max HP '+b.maxHp+' · Hit die d'+b.die+' · Base AC '+(10+mod(b.scores[1]))+' · Initiative '+signed(mod(b.scores[1]))+' · Proficiency +'+pb(b.level)));
   if(b.skills.length)box.append(node('small','Proficient · '+b.skills.join(' · ')));
-  function fold(label,body){
+  if(b.forgeCasting)box.append(node('p',b.forgeCasting));
+  if(b.customRules&&b.saves?.length)box.append(node('p','Saving throw proficiencies · '+b.saves.join(' · ')));
+  function fold(label,body,kind){
    if(!body)return;
-   const d=node('details');d.append(node('summary',label),node('div',body,'rulesText'));box.append(d);
+   const d=node('details');d.append(node('summary',label),kind?readRules(node,kind,body,false):node('div',body,'rulesText'));box.append(d);
   }
-  fold('Backstory',b.story);fold('Ancestry · '+b.ancestry,b.ancestryRules);fold('Class · '+b.job,b.customRules);
+  fold('Backstory',b.story);fold('Ancestry · '+b.ancestry,b.ancestryRules,'Ancestry');fold('Class · '+b.job,b.customRules,'Class');
   for(const f of b.features)fold('Level '+f.level+' · '+f.name,f.description||'See class rules.');
   return box;
  }
@@ -208,7 +266,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
   }
   if(x.draft&&x.approved){
    const d=node('details');d.append(node('summary','Current approved build'),details(x.approved));panel.append(d);
-   panel.append(buildChanges(node,x.approved,b));
+   panel.append(buildChanges(node,effectiveBuild(x.approved),effectiveBuild(b)));
   }
   if(x.draft&&x.approved)panel.append(node('h3','Proposed build'));
   if(!x.approved||x.draft)panel.append(details(b));
