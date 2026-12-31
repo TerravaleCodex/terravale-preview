@@ -52,6 +52,7 @@ async function test(){
  assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
  dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');
  assert(diceResult(3,6,-1,()=>0).total===2,'dice modifier');
+ await checkForge({root,node,button,press,noop,profile});
  const recent=checkCodex(root);
  const view=node('div');root.append(view);
  let entered,selected;
@@ -88,4 +89,42 @@ function checkCodex(root){
  assert(find('.v542-description')?.textContent.length>0,'spell description');
  assert(recent.some(r=>r.href.startsWith('#/public-codex/spells/')),'recent spell link');
  host.remove();return recent;
+}
+
+import {setupForge} from './forge.mjs';
+import {readRules} from './workshop.mjs';
+async function checkForge({root,node,button,press,noop,profile}){
+ const panel=node('section');panel.id='forge';root.append(panel);
+ for(const [tag,id] of Object.entries({input:'forgeSearch',article:'forgePage',nav:'forgeList',div:'scopes',button:'openForge',aside:'newWork'})){
+  const n=node(tag);n.id=id;panel.append(n);
+ }
+ const el=id=>root.getElementById(id)||node('button');
+ let pending,saved;
+ const api=async(route,p)=>{
+  if(route==='organise')return {profile,catalog:[],folders:[],saved:[],meta:{}};
+  if(p.cmd==='save'){saved=p;return {profile}}
+  if(p.cmd==='list')return {profile,entries:saved?[{work:saved.work,kind:saved.kind,mine:true,owner:profile.tvuid,title:saved.doc.title}]:[]};
+  if(p.cmd==='read')return {profile,draft:true,stamp:1,doc:saved.doc};
+  throw Error('Unexpected Forge operation '+p.cmd);
+ };
+ const forge=setupForge({el,node,button,press,api,hideCodex:noop,show:noop,status:noop,identity:()=>profile.tvuid,run:fn=>pending=fn()});
+ el('openForge').click();await pending;el('newWork').click();
+ const page=el('forgePage'),click=text=>[...page.querySelectorAll('button')].find(b=>b.textContent===text).click();
+ const fill=(key,value)=>{
+  const field=[...page.querySelectorAll('label')].find(l=>l.firstChild.textContent===key).querySelector('input,textarea,select');
+  field.value=value;field.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+ el('workTitle').value='Test';el('workRules').value='Keep <b>literal</b>';
+ fill('Hit die','d8');click('Add feature');fill('Level','6');fill('Feature name','Ward');fill('Feature rules','First\nSecond');
+ click('Save draft');await pending;
+ assert(saved.doc.rules.includes('Hit die: d8')&&page.querySelector('.workFeature textarea').value==='First\nSecond','Forge feature roundtrip');
+ assert(el('workRules').value==='Keep <b>literal</b>'&&page.querySelector('button[disabled]')===null,'draft restored');
+ const article=readRules(node,'Class',saved.doc.rules);
+ assert(article.querySelector('dd').textContent==='d8'&&!article.querySelector('b'),'safe rule display');
+ el('newWork').click();click('Spell');fill('Spell level','Cantrip');fill('Ritual','Yes');
+ el('workTitle').value='Spell';el('workRules').value='Spell text';
+ click('Save draft');await pending;assert(saved.kind==='Class','illegal ritual blocked');
+ fill('Ritual','No');click('Save draft');await pending;
+ assert(saved.kind==='Spell'&&saved.doc.rules.includes('Spell level: Cantrip'),'spell saved');
+ forge.reset();panel.remove();
 }

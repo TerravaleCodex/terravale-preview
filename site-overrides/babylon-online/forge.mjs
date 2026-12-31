@@ -1,3 +1,4 @@
+import {workshop,encode,readRules} from './workshop.mjs';
 export function setupForge({hideCodex,el,node,button,press,run,api,status,show,identity}){
  const panel=el('forge'), list=el('forgeList'), page=el('forgePage');
  let entries=[],canDemo=false,dirty=false,scope='Mine',current=null;
@@ -117,7 +118,7 @@ export function setupForge({hideCodex,el,node,button,press,run,api,status,show,i
   history(r.work,r.release);page.append(badges(r));if(r.mine)page.append(manageTags(r));
   page.append(node('p','Published '+new Date(r.published).toLocaleDateString('en-GB')+(r.allow?' · Branching allowed':' · Branching disabled')));
   if(r.origin)goTo(r.origin,'Branched from ');
-  page.append(node('div',d.rules,'rulesText'));
+  page.append(readRules(node,r.kind,d.rules));
   if(d.deps.length)page.append(node('h3','Required versions'));
   for(const id of d.deps)goTo(id,'');
   const actions=node('div',null,'controls');
@@ -149,18 +150,34 @@ export function setupForge({hideCodex,el,node,button,press,run,api,status,show,i
   const form=node('form'),types=node('div',null,'controls');
   let kind=r?.kind||'Class';
   const [demoLabel,demo]=checkbox('Create under TV-DEMO',false);
-  const mark=()=>{dirty=true;publish.disabled=true};
+  const mark=()=>{dirty=true;publish.disabled=true;if(preview.open)update()};
+  const drafts=new Map(),slot=node('div');
+  const active=()=>drafts.get(kind);
+  function switchKind(k){
+   kind=k;
+   if(!active())drafts.set(k,workshop({node,button,kind,source:doc.rules,mark}));
+   slot.replaceChildren(active().box);
+  }
+  switchKind(kind);
   if(!r){
    const kinds=['Class','Subclass','Ancestry','Spell','Item','Feat','Boon','Deity'];
-   const redraw=()=>types.replaceChildren(...kinds.map(k=>{const b=press(button(k,()=>{kind=k;redraw();mark()}),kind===k);b.type='button';return b}));
+   const redraw=()=>types.replaceChildren(...kinds.map(k=>{const b=press(button(k,()=>{switchKind(k);redraw();mark();preview.open=false}),kind===k);b.type='button';return b}));
    redraw();form.append(types);if(canDemo)form.append(demoLabel);
   }
   const title=node('input'),rules=node('textarea');
   title.id='workTitle';title.maxLength=100;title.required=true;title.value=doc.title;
-  rules.id='workRules';rules.rows=8;rules.maxLength=24000;rules.required=true;rules.value=doc.rules;
+  rules.id='workRules';rules.rows=8;rules.maxLength=24000;rules.required=true;rules.value=active().description;
   for(const [input,text] of [[title,'Title'],[rules,'Rules and description']]){
-   const l=node('label',text);l.htmlFor=input.id;form.append(l,input);
+   const l=node('label',text);l.htmlFor=input.id;form.append(l,input);if(input===title)form.append(slot);
   }
+  const preview=node('details'),sample=node('div');
+  preview.append(node('summary','Preview entry'),sample);
+  const update=()=>{
+   const text=encode(kind,{...active().get(),description:rules.value.trim()});
+   sample.replaceChildren(node('h2',title.value||'Untitled'),readRules(node,kind,text),node('p',text.length+' / 24,000 characters'));
+  };
+  preview.ontoggle=()=>{if(preview.open)update()};
+  form.append(preview);
   const [allowLabel,allow]=checkbox('Allow others to branch this version',doc.allow);
   form.append(allowLabel);
   const deps=new Set(doc.deps),details=node('details'),summary=node('summary'),search=node('input'),options=node('div',null,'depList');
@@ -199,7 +216,13 @@ export function setupForge({hideCodex,el,node,button,press,run,api,status,show,i
    e.preventDefault();
    if(!title.value.trim()||!rules.value.trim()){status('Enter a title and rules.');return}
    if(deps.size>40){status('Choose up to 40 dependencies.');return}
-   const payload={cmd:'save',work,stamp:data?.stamp||0,doc:{title:title.value.trim(),rules:rules.value.trim(),deps:[...deps],allow:allow.checked}};
+   const dataFields=active().get();
+   if(dataFields.features.some(x=>!x.name||!x.text)){status('Each feature needs a name and rules.');return}
+   if(kind==='Spell'&&dataFields.values['Spell level']==='Cantrip'&&dataFields.values.Ritual==='Yes'){status('A cantrip cannot be cast as a ritual.');return}
+   const content=encode(kind,{...dataFields,description:rules.value.trim()});
+   if(content.length>24000){status('Shorten the entry by '+(content.length-24000)+' characters before saving.');return}
+   if([...drafts].some(([k,d])=>k!==kind&&encode(k,{...d.get(),description:''}))&&!confirm('Only the selected '+kind+' will be saved. Discard fields entered under other types?'))return;
+   const payload={cmd:'save',work,stamp:data?.stamp||0,doc:{title:title.value.trim(),rules:content,deps:[...deps],allow:allow.checked}};
    if(!r)Object.assign(payload,{kind,demo:demo.checked});
    run(async()=>{
     form.inert=true;
@@ -219,7 +242,7 @@ export function setupForge({hideCodex,el,node,button,press,run,api,status,show,i
    await refresh();dirty=false;current=null;drawList();
    hideCodex();show('characters',false);press(el('archive'),false);show('hero',false);show('reviews',false);show('hub',false);show('room',false);panel.hidden=false;
    press(el('openForge'),true);press(el('playDemo'),false);press(el('openHub'),false);
-   heading('Choose an entry','Online Forge');
+   heading('Creator Studio','Forge');
    page.append(node('p','Create a private draft or open a published entry to see its history and required versions.'));
    status('Forge · Rules are saved as text. Character automation is separate.');
   });

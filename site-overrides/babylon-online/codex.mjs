@@ -1,3 +1,4 @@
+import {readRules} from './workshop.mjs';
 export function setupCodex({remember,social,el,node,button,press,run,api,status,identity,show,allowed,leave}){
  const root=el('community'),nav=el('openCodex');
  const line=()=>node('div',null,'controls');
@@ -166,7 +167,7 @@ export function setupCodex({remember,social,el,node,button,press,run,api,status,
    if(entry.value.trim())chosen.add(entry.value.trim());save(true,[...chosen]);
   }));
   root.append(organize,node('p','Saves follow the latest publication. Campaign versions stay pinned.'),versions);
-  const body=node('article');body.append(node('div',doc.rules,'prose'));root.append(body);
+  const body=node('article');body.append(readRules(node,r.kind,doc.rules));root.append(body);
   for(const [key,prefix] of [[r.origin,'Branched from'],...doc.deps.map(id=>[id,'Requires'])]){
    const v=byRelease.get(key);
    if(v)root.append(button(prefix+' · '+v.title+' v'+v.version,()=>read(v,redraw)));
