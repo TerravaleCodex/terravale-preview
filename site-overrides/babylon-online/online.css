@@ -257,3 +257,10 @@ main:has(#community:not([hidden])){max-width:1240px}
 #forge .workFeature>label{margin:12px 0}
 .workReader dd{margin:4px 0 0}
 .workReader .rulesText{white-space:pre-wrap}
+#characters .kit .gearCard{border-top:1px solid var(--line);padding:13px 0}
+#characters .gearCard .controls{margin:6px 0}
+#characters .gearCard output{display:block;color:var(--gold)}
+#characters .gearCard summary{font-weight:600}
+#characters .pinnedKit{margin:12px 0}
+#characters .pinnedKit>div{padding:14px;margin-top:8px;border:1px solid var(--line);border-radius:12px}
+#characters .pinnedKit input{margin-top:10px}

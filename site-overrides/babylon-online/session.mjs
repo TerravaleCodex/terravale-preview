@@ -158,12 +158,13 @@ export function createSession({node,button,press,run,status,vitality,field,detai
    }
    stats.append(bar,checks,info);
    if(!abilities.childElementCount)abilities.append(node('p','No abilities or feats recorded.'));
-   const kit=key=>kitPanel({node,button,press,run,status,request},table.id,c.id,key);
-   const dice=dicePage(node,button,c.name,text=>{
+   const kit=key=>kitPanel({node,button,press,run,status,request,owner:identity(),character:c.name,insert},table.id,c.id,key);
+   const insert=text=>{
     const draft=input.value+(input.value?'\n':'')+text;
     if(draft.length>1000){status('There is not enough space in the current chat draft.');return}
     input.value=draft;operation=null;input.focus();
-   });
+   };
+   const dice=dicePage(node,button,c.name,insert);
    top.append(button('Open sheet ↗',()=>run(()=>read(c.id))));
    roomTabs({node,button,sheet,name:c.name,key:[identity(),table.id,c.id],sections:[
     ['Health & stats',stats],['Spells',kit('Spells')],['Inventory',kit('Inventory')],['Abilities & feats',abilities],['Dice',dice]

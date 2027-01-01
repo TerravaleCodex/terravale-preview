@@ -33,7 +33,13 @@ async function test(){
    return {profile,id:body.id,rules:body.rules,state:'draft',mine:true,draft:{...body.build,job:'Test',ancestry:'Elf',classVersion:'v2',ancestryVersion:'core',maxHp:46,customRules,features:[]}};
   }
   if(route==='session'&&body.cmd==='sync')return {profile,party:[actor(1),actor(2)],battle:{active,order:[{id:1,total:19},{id:2,total:15}],round:1,spent:[]},messages:[],dm};
-  if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1,equipped:false}},options:[],spells:{},caps:[],spent:{}};
+  if(route==='pins'&&body.cmd==='list')return {profile,pins:[{chosen:'ring1',active:'ring2'},{chosen:'spell1'}]};
+  if(route==='forge'&&body.cmd==='list')return {profile,entries:[
+   {kind:'Item',title:'Marked ring',release:'ring1',version:1,owner:'Creator'},
+   {kind:'Item',title:'Marked ring',release:'ring2',version:2,owner:'Creator'},
+   {kind:'Spell',title:'Ward',release:'spell1',version:1,owner:'Creator'}]};
+  if(route==='forge'&&body.cmd==='read')return {profile,doc:{rules:body.release==='ring1'?'Kept version':'Prevent damage'}};
+  if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1,equipped:false,notes:'Moonstone'}},options:[{id:'a',name:'Light',level:0,edition:'5e'},{id:'b',name:'Healing Word',level:1,edition:'5e'}],spells:{},caps:[],spent:{}};
   if(route==='characters'&&body.cmd==='read')return actor(body.id);
   throw Error('Unexpected fixture request '+route+' '+body.cmd);
  };
@@ -51,7 +57,21 @@ async function test(){
  assert(find('.partyChat').getBoundingClientRect().height>250,'chat height');
  assert(find('.rs-view').clientHeight>100,'sheet height');
  click('Inventory');await tick();assert(find('.kit:not([hidden])').textContent.includes('Ring'),'inventory '+find('.kit:not([hidden])').textContent);
- click('Spells');await tick();assert(find('.kit:not([hidden])').textContent.includes('No matching'),'spell list');
+ click('Campaign items');await done;
+ assert(!find('.pinnedKit').textContent.includes('v2'),'honour kept version');
+ click('Marked ring · v1 · Creator');await done;
+ assert(find('.pinnedKit').textContent.includes('Kept version'),'pinned item read');
+ find('.gearCard summary').click();click('+ Quick roll');
+ find('[aria-label="Action name"]').value='Strike';find('[aria-label="Dice formula"]').value='2d6+3';
+ click('Save roll');click('Strike · 2d6+3');
+ assert(find('.gearCard output').textContent.includes('2d6+3')&&!find('.partyChat textarea').value,'private item roll');
+ click('Insert into chat');
+ assert(find('.partyChat textarea').value.includes('Ring · Strike'),'draft item roll');
+ find('.partyChat textarea').value='';
+ click('Spells');await tick();
+ click('Cantrips');assert(find('.kit:not([hidden]) .kitResults').textContent.includes('Light')&&!find('.kit:not([hidden]) .kitResults').textContent.includes('Healing Word'),'spell level filter');
+ click('Campaign spells');await done;click('Ward · v1 · Creator');await done;
+ assert(find('.kit:not([hidden])').textContent.includes('Prevent damage'),'campaign spell preview');
  click('Abilities & feats');assert(find('.rs-list').textContent.includes('Inspiration'),'abilities');
  click('Dice');click('d20');click('Insert into chat');assert(find('.partyChat textarea').value.includes('1d20'),'private draft');
  click('Tabs');const check=find('.rs-options>div:nth-child(2) input');check.click();click('Save tabs');await tick();
@@ -59,6 +79,10 @@ async function test(){
  click('Tabs');click('Reset');click('Save tabs');await tick();
  assert(!find('.rs-tabs button:nth-child(2)').hidden,'reset tabs');
  click('Open sheet ↗');await done;assert(find('.rs-tabs')&&!find('.battleBoard'),'full sheet');
+ click('Inventory');await tick();assert(find('.gearCard').textContent.includes('Strike · 2d6+3'),'same item roll on full sheet');
+ click('Campaign items');await done;click('Marked ring · v1 · Creator');await done;click('Copy to item form');
+ assert(find('[aria-label="Item name"]').value==='Marked ring'&&find('[aria-label="Stats or special ability"]').value.includes('Kept version'),'review before adding');
+ click('Clear item');
  handlers.enter(table);await done;active=2;await handlers.session.sync();
  assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
  dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');

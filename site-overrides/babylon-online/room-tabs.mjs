@@ -71,7 +71,7 @@ export function roomTabs({node,button,sheet,sections,key,name}){
 }
 
 export function diceResult(count,faces,modifier,random=Math.random){
- if(![4,6,8,10,12,20,100].includes(faces)||!Number.isInteger(count)||count<1||count>10||!Number.isInteger(modifier)||Math.abs(modifier)>999)throw RangeError('Invalid roll');
+ if(![4,6,8,10,12,20,100].includes(faces)||!Number.isInteger(count)||count<1||count>12||!Number.isInteger(modifier)||Math.abs(modifier)>999)throw RangeError('Invalid roll');
  const rolls=Array.from({length:count},()=>1+Math.floor(random()*faces));
  return {rolls,total:rolls.reduce((a,b)=>a+b,modifier)};
 }

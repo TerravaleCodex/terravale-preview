@@ -1,6 +1,8 @@
-export function kitPanel({node,button,press,run,status,request},campaign,id,fixed){
+import {itemRoll,pinnedPicker} from './equipment.mjs';
+export function kitPanel({node,button,press,run,status,request,owner,character,insert},campaign,id,fixed){
  const box=node('section',null,'kit'),tabs=node('div',null,'controls'),body=node('div');
- let tab=fixed||'',kit,query='',dirty=false;
+ const expanded=new Set();
+ let filter=null,tab=fixed||'',kit,query='',dirty=false;
  const line=()=>node('div',null,'controls');
  const ask=payload=>request({id,...payload},campaign,()=>box.isConnected,'kit');
  const field=(title,max,type='text')=>{
@@ -55,15 +57,30 @@ export function kitPanel({node,button,press,run,status,request},campaign,id,fixe
   const form=node('form',null,'controls'),name=field('Item name',80),qty=field('Quantity',999,'number'),notes=field('Stats or special ability',1000);
   name.required=qty.required=true;
   form.append(name,qty,notes,node('button','Add item','primary'));
-  form.oninput=()=>dirty=true;
+  const clear=button('Clear item',()=>{name.value=notes.value='';qty.value=1;dirty=false;clear.hidden=true});
+  clear.type='button';clear.hidden=true;form.append(clear);
+  form.oninput=()=>{dirty=!!(name.value||notes.value||qty.value!=='1');clear.hidden=!dirty};
   form.onsubmit=e=>{e.preventDefault();if(name.value.trim())write('item',{name:name.value.trim(),notes:notes.value,quantity:+qty.value})};
+  if(campaign)body.append(pinnedPicker({node,button,run,request,campaign,kind:'Item',copy:(r,text)=>{
+   if(dirty&&!confirm('Replace the unsaved item fields?'))return;
+   const source=r.owner+' · v'+r.version;
+   const full=source+' · '+text.replace(/\s+/g,' ');
+   name.value=r.title.slice(0,80);notes.value=full.length<=1000?full:source+' · See campaign items for full rules.';
+   qty.value=1;form.oninput();name.focus();
+   status((full.length>1000?'Rules exceed the notes limit. Only the source was copied. ':'')+(r.title.length>80?'Name shortened to 80 characters. ':'')+'Review the item, then choose Add item.');
+  }}));
   for(const equipped of [true,false]){
    const items=Object.entries(kit.gear).filter(([,i])=>(i.equipped===true)===equipped);
    body.append(node('h3',(equipped?'Equipped':'Backpack')+' · '+items.length));
    for(const [key,item] of items){
     const row=line();
-    row.append(node('strong',item.name),button('−',()=>{if(item.quantity>1)write('quantity',{key,quantity:item.quantity-1})}),node('span',String(item.quantity)),button('+',()=>{if(item.quantity<999)write('quantity',{key,quantity:item.quantity+1})}),button(equipped?'Unequip':'Equip',()=>write('equip',{key})),button('Remove',()=>{if(confirm('Remove all '+item.name+'?'))write('remove',{key})}));
-    body.append(row);if(item.notes)body.append(node('p',item.notes));
+    const card=node('details',null,'gearCard');
+    card.open=expanded.has(key);
+    card.ontoggle=()=>{if(card.isConnected){if(card.open)expanded.add(key);else expanded.delete(key)}};
+    card.append(node('summary',item.name+' × '+item.quantity));
+    row.append(button('−',()=>{if(item.quantity>1)write('quantity',{key,quantity:item.quantity-1})}),node('span',String(item.quantity)),button('+',()=>{if(item.quantity<999)write('quantity',{key,quantity:item.quantity+1})}),button(equipped?'Unequip':'Equip',()=>write('equip',{key})),button('Remove',()=>{if(confirm('Remove all '+item.name+'?'))write('remove',{key})}));
+    if(item.notes)card.append(node('p',item.notes));
+    card.append(row,itemRoll({node,button,insert,owner,campaign,id,character,key,item}));body.append(card);
    }
   }
   body.append(form,node('small','Equipment stats and effects are tracked manually.'));
@@ -71,6 +88,7 @@ export function kitPanel({node,button,press,run,status,request},campaign,id,fixe
  function spells(){
   const {spent,caps,spells,options,mode,points,last_cast}=kit;
   const left=points-(spent.points||0),costs=[0,2,3,5,6,7,9,10,11,13];
+  if(campaign)body.append(pinnedPicker({node,button,run,request,campaign,kind:'Spell'}));
   if(!options.length)body.append(node('p','No matching core spell list for this class and level.'));
   if(!options.length&&!Object.keys(spells).length)return;
   const bar=line();
@@ -85,6 +103,9 @@ export function kitPanel({node,button,press,run,status,request},campaign,id,fixe
    detail.append(node('summary',s.name+' · '+(s.level?'L'+s.level:'Cantrip')+' · '+s.edition),
     node('small',[s.castingTime,s.range,s.duration,s.components?.join?.(', '),s.concentration?'Concentration':'',s.ritual?'Ritual':''].filter(Boolean).join(' · ')),
     node('p',(s.description||'').replace(/[_*]+/g,'')),button('Remove from ready spells',()=>write('forget',{key})));
+   const track='spell:'+key;
+   detail.open=expanded.has(track);
+   detail.ontoggle=()=>{if(detail.isConnected){if(detail.open)expanded.add(track);else expanded.delete(track)}};
    if(s.classes.includes(kit.job)&&caps.length){
     for(let level=s.level;level<=(s.level?caps.length:0);level++){
      if(level&&!caps[level-1])continue;
@@ -95,16 +116,19 @@ export function kitPanel({node,button,press,run,status,request},campaign,id,fixe
    }
    row.append(detail,actions);body.append(row);
   }
-  const search=field('Find a spell to add',100),results=node('div',null,'kitResults');
+  const search=field('Find a spell to add',100),filters=line(),results=node('div',null,'kitResults');
   search.value=query;
+  const levels=[...new Set(options.map(s=>s.level))].sort((a,b)=>a-b);
+  if(!levels.includes(filter))filter=null;
   search.oninput=()=>{
    query=search.value;results.replaceChildren();
-   for(const s of options.filter(o=>!names.has(o.name)&&o.name.toLowerCase().includes(query.trim().toLowerCase()))){
+   filters.replaceChildren(...[null,...levels].map(n=>press(button(n===null?'All levels':n?'Level '+n:'Cantrips',()=>{filter=n;search.oninput()}),filter===n)));
+   for(const s of options.filter(o=>(filter===null||filter===o.level)&&!names.has(o.name)&&o.name.toLowerCase().includes(query.trim().toLowerCase()))){
     results.append(button('+ '+s.name+' · '+(s.level?'L'+s.level:'Cantrip')+' · '+s.edition,()=>write('learn',{key:s.id})));
    }
    if(!results.childElementCount)results.append(node('p','No other matching spells.'));
   };
-  if(options.length){body.append(search,results);search.oninput()}
+  if(options.length){body.append(search,filters,results);search.oninput()}
  }
  function render(){
   drawTabs();body.replaceChildren();if(!tab||!kit)return;

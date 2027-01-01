@@ -8,11 +8,12 @@ import {buildChanges} from './compare.mjs';
 export function setupCharacters({hideCodex,el,node,button,press,run,api,status,show,identity,vitality,back}){
  const panel=el('characters'),abilities=['STR','DEX','CON','INT','WIS','CHA'],editions=['Tv5e','5e 2014','5e 2024'];
  let table=null,dirty=false;
- const allowed=()=>!dirty||confirm('Discard unsaved character changes?');
+ const changed=()=>dirty||[...panel.querySelectorAll('.kit')].some(k=>k.hasDraft?.());
+ const allowed=()=>!changed()||confirm('Discard unsaved character or inventory changes?');
  const reset=()=>{session.reset();dirty=false;table=null;panel.hidden=true;panel.replaceChildren()};
  const area=()=>{hideCodex();session.reset();for(const key of ['hero','hub','forge','reviews','room'])show(key,false);for(const key of ['openHub','openForge','playDemo','archive'])press(el(key),key===(table?'openHub':'archive'));panel.hidden=false};
  const request=async(payload,campaign=table?.id||null,valid=()=>true,endpoint='characters')=>{
-  const data=await api(endpoint,{campaign,...payload},valid);
+  const data=await api(endpoint,endpoint==='forge'?payload:{campaign,...payload},valid);
   if(!valid())return;
   if(data.profile.tvuid!==identity())throw Object.assign(Error(),{denied:true,publicMessage:'Account changed. Sign in again.'});
   return data;
@@ -248,7 +249,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
     });
    });
    for(const [cmd,text] of [['damage','Damage'],['heal','Heal'],['temp','Set temp HP']])bar.append(adjust(cmd,text));
-   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);if(x.draft)panel.append(hp,kitPanel({node,button,press,run,status,request},table?.id||null,x.id));
+   hp.append(node('small',table?'Approved · '+x.approved.name:'Health'),meter,bar);if(x.draft)panel.append(hp,kitPanel({node,button,press,run,status,request,owner:identity(),character:x.approved.name},table?.id||null,x.id));
    else{
     panel.append(sheet);sheet.append(hp);
     const stats=details(b),abilities=node('div',null,'rs-list');
@@ -257,7 +258,7 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
      if(fold.querySelector('summary').textContent!=='Backstory')abilities.append(fold);
     }
     abilityCards(stats.querySelector('.checkPanel'),node);
-    const kit=key=>kitPanel({node,button,press,run,status,request},table?.id||null,x.id,key);
+    const kit=key=>kitPanel({node,button,press,run,status,request,owner:identity(),character:x.approved.name},table?.id||null,x.id,key);
     roomTabs({node,button,sheet,name:b.name,key:[identity(),table?.id||null,x.id],sections:[
      ['Health & stats',stats],['Spells',kit('Spells')],['Inventory',kit('Inventory')],
      ['Abilities & feats',abilities.childElementCount?abilities:null],['Dice',dicePage(node,button,b.name)]
@@ -278,6 +279,6 @@ export function setupCharacters({hideCodex,el,node,button,press,run,api,status,s
   panel.scrollIntoView({block:'start'});
  }
  el('archive').onclick=()=>open(null);
- window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+ window.addEventListener('beforeunload',e=>{if(changed()){e.preventDefault();e.returnValue=true}});
  return {open,list,reset,allowed,enter,session,check:rows=>{if(table&&!rows.some(c=>c.id===table.id&&c.role!=='invited')){reset();show('hub',true)}}};
 }

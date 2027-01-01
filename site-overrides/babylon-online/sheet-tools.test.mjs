@@ -39,3 +39,9 @@ const meter=vitalBar(node,{hp:8,maxHp:20,temp:5}).children[1];
 assert.equal(meter.value,13);
 assert.equal(meter['aria-valuetext'],'8 / 20 HP · +5 temp');
 console.log('Roll controls and meter passed');
+
+import {formula} from './equipment.mjs';
+assert.deepEqual(formula('12d100 - 30'),[12,100,-30]);
+assert.deepEqual(formula('1d20+4'),[1,20,4]);
+for(const invalid of ['13d4','1d5','0d6','2d6+31','2d6 + foo','1d20-31'])assert.equal(formula(invalid),null);
+console.log('Item roll limits passed');
