@@ -50,7 +50,7 @@ export function itemRoll({node,button,insert,owner,campaign,id,character,key,ite
  actions.append(roll,edit,share);group.append(actions,editor,result);refresh();return group;
 }
 
-export function pinnedPicker({node,button,run,request,campaign,kind,copy}){
+export function pinnedPicker({node,button,run,request,campaign,kind,copy,prepare}){
  const box=node('div',null,'pinnedKit'),body=node('div');
  const load=(endpoint,payload)=>request(payload,campaign,()=>box.isConnected,endpoint);
  const open=button('Campaign '+kind.toLowerCase()+'s',()=>{
@@ -69,7 +69,7 @@ export function pinnedPicker({node,button,run,request,campaign,kind,copy}){
     if(!data)return;
     view.replaceChildren(node('h3',r.title),node('small',r.owner+' · v'+r.version),readRules(node,kind,data.doc.rules));
     if(copy)view.append(button('Copy to item form',()=>copy(r,data.doc.rules),'primary'));
-    else view.append(node('p','Reference only. Casting costs and effects are handled at the table.'));
+    else view.append(prepare(r));
    });
    search.oninput=()=>{
     const q=search.value.trim().toLowerCase();

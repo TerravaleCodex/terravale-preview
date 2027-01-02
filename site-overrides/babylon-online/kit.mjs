@@ -1,3 +1,4 @@
+import {readRules} from './workshop.mjs';
 import {itemRoll,pinnedPicker} from './equipment.mjs';
 export function kitPanel({node,button,press,run,status,request,owner,character,insert},campaign,id,fixed){
  const box=node('section',null,'kit'),tabs=node('div',null,'controls'),body=node('div');
@@ -20,7 +21,7 @@ export function kitPanel({node,button,press,run,status,request,owner,character,i
  async function load(valid=()=>true){
   const next=await ask({cmd:'read'});
   if(!next||!valid())return;
-  if(!kit||kit.revision!==next.revision||kit.job!==next.job||JSON.stringify(kit.caps)!==JSON.stringify(next.caps)){
+  if(!kit||kit.revision!==next.revision||kit.job!==next.job||kit.mode!==next.mode||kit.points!==next.points||JSON.stringify(kit.options)!==JSON.stringify(next.options)||JSON.stringify(kit.caps)!==JSON.stringify(next.caps)){
    if(dirty)return;
    kit=next;render();
   }
@@ -88,25 +89,34 @@ export function kitPanel({node,button,press,run,status,request,owner,character,i
  function spells(){
   const {spent,caps,spells,options,mode,points,last_cast}=kit;
   const left=points-(spent.points||0),costs=[0,2,3,5,6,7,9,10,11,13];
-  if(campaign)body.append(pinnedPicker({node,button,run,request,campaign,kind:'Spell'}));
-  if(!options.length)body.append(node('p','No matching core spell list for this class and level.'));
+  const ready=new Set(Object.values(spells).map(s=>s.name));
+  const eligible=new Set(options.map(s=>s.id));
+  if(campaign)body.append(pinnedPicker({node,button,run,request,campaign,kind:'Spell',prepare:r=>{
+   const key='forge:'+r.release;
+   if(spells[key])return node('p','Already in ready spells.');
+   if(!eligible.has(key))return node('p','Reference only for this character. Check the spell level, eligible class or subclass, ruleset and chosen version.');
+   if(ready.has(r.title))return node('p','Remove the other version of this spell before adding this one.');
+   return button('Add to ready spells',()=>write('learn',{key}),'primary');
+  }}));
+  if(!options.length)body.append(node('p','No eligible spells for this class and level.'));
   if(!options.length&&!Object.keys(spells).length)return;
   const bar=line();
   bar.append(node('strong',mode+' · '+(points?left+' / '+points:caps.map((v,i)=>v?'L'+(i+1)+' '+Math.max(0,v-(spent[i+1]||0))+'/'+v:'').filter(Boolean).join(' · '))),
    button('Restore casting resources',()=>{if(confirm('Restore all casting resources for this character?'))write('recover')}));
   body.append(bar,node('small','Choose ready spells with your DM. Resolve targets and effects at the table.'));
   if(last_cast)body.append(node('p','Last cast · '+last_cast.name+' · '+(last_cast.level?'Level '+last_cast.level:'Cantrip')));
-  const names=new Set();
+
   for(const [key,s] of Object.entries(spells).sort((a,b)=>a[1].level-b[1].level||a[1].name.localeCompare(b[1].name))){
-   names.add(s.name);
+
    const row=node('div',null,'line'),detail=node('details'),actions=line();
    detail.append(node('summary',s.name+' · '+(s.level?'L'+s.level:'Cantrip')+' · '+s.edition),
-    node('small',[s.castingTime,s.range,s.duration,s.components?.join?.(', '),s.concentration?'Concentration':'',s.ritual?'Ritual':''].filter(Boolean).join(' · ')),
-    node('p',(s.description||'').replace(/[_*]+/g,'')),button('Remove from ready spells',()=>write('forget',{key})));
+    s.forge?readRules(node,'Spell',s.description):node('small',[s.castingTime,s.range,s.duration,s.components?.join?.(', '),s.concentration?'Concentration':'',s.ritual?'Ritual':''].filter(Boolean).join(' · ')),
+    ...s.forge?[]:[node('p',(s.description||'').replace(/[_*]+/g,''))],button('Remove from ready spells',()=>write('forget',{key})));
    const track='spell:'+key;
    detail.open=expanded.has(track);
    detail.ontoggle=()=>{if(detail.isConnected){if(detail.open)expanded.add(track);else expanded.delete(track)}};
-   if(s.classes.includes(kit.job)&&caps.length){
+   if(s.forge&&!eligible.has(key))actions.append(node('small','Unavailable for this build or campaign version. Remove this spell to choose a replacement.'));
+   else if((s.forge||s.classes.includes(kit.job))&&caps.length){
     for(let level=s.level;level<=(s.level?caps.length:0);level++){
      if(level&&!caps[level-1])continue;
      const cast=button(level?'Cast L'+level+(points?' · '+costs[level]+' SP':''):'Cast cantrip',()=>write('cast',{key,level}),'primary');
@@ -123,7 +133,7 @@ export function kitPanel({node,button,press,run,status,request,owner,character,i
   search.oninput=()=>{
    query=search.value;results.replaceChildren();
    filters.replaceChildren(...[null,...levels].map(n=>press(button(n===null?'All levels':n?'Level '+n:'Cantrips',()=>{filter=n;search.oninput()}),filter===n)));
-   for(const s of options.filter(o=>(filter===null||filter===o.level)&&!names.has(o.name)&&o.name.toLowerCase().includes(query.trim().toLowerCase()))){
+   for(const s of options.filter(o=>(filter===null||filter===o.level)&&!ready.has(o.name)&&o.name.toLowerCase().includes(query.trim().toLowerCase()))){
     results.append(button('+ '+s.name+' · '+(s.level?'L'+s.level:'Cantrip')+' · '+s.edition,()=>write('learn',{key:s.id})));
    }
    if(!results.childElementCount)results.append(node('p','No other matching spells.'));

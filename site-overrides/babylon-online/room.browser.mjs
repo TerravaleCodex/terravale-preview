@@ -20,7 +20,7 @@ async function test(){
   const approved={name,level:5,ancestry:'Elf',job:'Bard',scores:[8,18,14,10,12,16],saves:['DEX'],skills:['Performance'],features:[{name:'Inspiration',level:1,description:'Test'}],maxHp:35,die:8};
   return {profile,id,name,hp:20,maxHp:35,temp:3,job:'Bard',level:5,mine:id===1,approved:dm||id===1?approved:null};
  };
- let customRules,submitted;
+ let customRules,submitted,prepared=false,cast=false,eligible=true;
  const api=async(route,body)=>{
   if(route==='characters'&&body.cmd==='list')return {profile,characters:[]};
   if(route==='characters'&&body.cmd==='options')return {profile,options:[
@@ -39,7 +39,15 @@ async function test(){
    {kind:'Item',title:'Marked ring',release:'ring2',version:2,owner:'Creator'},
    {kind:'Spell',title:'Ward',release:'spell1',version:1,owner:'Creator'}]};
   if(route==='forge'&&body.cmd==='read')return {profile,doc:{rules:body.release==='ring1'?'Kept version':'Prevent damage'}};
-  if(route==='kit'&&body.cmd==='read')return {profile,revision:1,gear:{ring:{name:'Ring',quantity:1,equipped:false,notes:'Moonstone'}},options:[{id:'a',name:'Light',level:0,edition:'5e'},{id:'b',name:'Healing Word',level:1,edition:'5e'}],spells:{},caps:[],spent:{}};
+  if(route==='kit'){
+   if(body.cmd==='learn'){assert(body.key==='forge:spell1','learn pinned spell');prepared=true}
+   if(body.cmd==='cast'){assert(prepared&&body.key==='forge:spell1'&&body.level===2&&body.revision===2,'upcast prepared spell');cast=true}
+   const options=[{id:'a',name:'Light',level:0,edition:'5e'},{id:'b',name:'Healing Word',level:1,edition:'5e'}];
+   const ward={id:'forge:spell1',name:'Ward',level:1,edition:'Forge v1',forge:true,description:'Prevent damage',classes:['Bard']};
+   if(eligible)options.push(ward);
+   return {profile,revision:cast?3:prepared?2:1,gear:{ring:{name:'Ring',quantity:1,equipped:false,notes:'Moonstone'}},options,job:'Bard',mode:'Spell points',points:14,
+    spells:prepared?{[ward.id]:ward}:{},caps:[4,2],spent:cast?{points:3,2:1}:{},last_cast:cast?{name:'Ward',level:2}:null};
+  }
   if(route==='characters'&&body.cmd==='read')return actor(body.id);
   throw Error('Unexpected fixture request '+route+' '+body.cmd);
  };
@@ -72,6 +80,10 @@ async function test(){
  click('Cantrips');assert(find('.kit:not([hidden]) .kitResults').textContent.includes('Light')&&!find('.kit:not([hidden]) .kitResults').textContent.includes('Healing Word'),'spell level filter');
  click('Campaign spells');await done;click('Ward · v1 · Creator');await done;
  assert(find('.kit:not([hidden])').textContent.includes('Prevent damage'),'campaign spell preview');
+ click('Add to ready spells');await done;click('Cast L2 · 3 SP');await done;
+ assert(find('.kit:not([hidden])').textContent.includes('11 / 14')&&find('.kit:not([hidden])').textContent.includes('Last cast · Ward'),'spell cost and history');
+ eligible=false;await find('.kit:not([hidden])').poll(()=>true);
+ assert(find('.kit:not([hidden])').textContent.includes('Unavailable for this build')&&!find('.kit:not([hidden])').textContent.includes('Cast L2'),'superseded version cannot cast');
  click('Abilities & feats');assert(find('.rs-list').textContent.includes('Inspiration'),'abilities');
  click('Dice');click('d20');click('Insert into chat');assert(find('.partyChat textarea').value.includes('1d20'),'private draft');
  click('Tabs');const check=find('.rs-options>div:nth-child(2) input');check.click();click('Save tabs');await tick();

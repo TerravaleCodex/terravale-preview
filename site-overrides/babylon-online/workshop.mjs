@@ -62,11 +62,13 @@ export function workshop({node,button,kind,source,mark}){
    for(const v of choices)input.append(new Option(v,v));
   }else if(type==='area')input.rows=4;
   else input.type=type;
+  if(key==='Eligible spell lists')input.placeholder='Class or subclass names, separated by commas';
   if(key==='Saving throws')input.placeholder='STR, CON';
   input.value=value;label.append(input);parent.append(label);return input;
  }
  for(const name of names(kind))inputs.set(name,control(grid,name,data.values[name]));
  box.append(node('h3',kind+' details'),grid);
+ if(kind==='Spell')box.append(node('p','For casting, set a spell level and list the eligible classes or subclasses. A DM must pin the published version to the campaign.'));
  function action(label,fn){const b=button(label,fn);b.type='button';return b}
  function add(f){
   const row=node('div',null,'workFeature'),pair=node('div',null,'workGrid');
