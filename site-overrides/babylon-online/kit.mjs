@@ -21,7 +21,7 @@ export function kitPanel({node,button,press,run,status,request,owner,character,i
  async function load(valid=()=>true){
   const next=await ask({cmd:'read'});
   if(!next||!valid())return;
-  if(!kit||kit.revision!==next.revision||kit.job!==next.job||kit.mode!==next.mode||kit.points!==next.points||JSON.stringify(kit.options)!==JSON.stringify(next.options)||JSON.stringify(kit.caps)!==JSON.stringify(next.caps)){
+  if(!kit||kit.revision!==next.revision||kit.job!==next.job||kit.mode!==next.mode||kit.afterRestore!==next.afterRestore||kit.points!==next.points||JSON.stringify(kit.options)!==JSON.stringify(next.options)||JSON.stringify(kit.caps)!==JSON.stringify(next.caps)){
    if(dirty)return;
    kit=next;render();
   }
@@ -104,6 +104,7 @@ export function kitPanel({node,button,press,run,status,request,owner,character,i
   bar.append(node('strong',mode+' · '+(points?left+' / '+points:caps.map((v,i)=>v?'L'+(i+1)+' '+Math.max(0,v-(spent[i+1]||0))+'/'+v:'').filter(Boolean).join(' · '))),
    button('Restore casting resources',()=>{if(confirm('Restore all casting resources for this character?'))write('recover')}));
   body.append(bar,node('small','Choose ready spells with your DM. Resolve targets and effects at the table.'));
+  if(kit.afterRestore&&kit.afterRestore!==mode)body.append(node('p',kit.afterRestore+' will apply after you restore casting resources.','castingPending'));
   if(last_cast)body.append(node('p','Last cast · '+last_cast.name+' · '+(last_cast.level?'Level '+last_cast.level:'Cantrip')));
 
   for(const [key,s] of Object.entries(spells).sort((a,b)=>a[1].level-b[1].level||a[1].name.localeCompare(b[1].name))){

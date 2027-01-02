@@ -66,6 +66,9 @@ async function api(path,payload,valid=()=>true){
   const messages={403:'Access changed. Refresh campaigns.',409:'Another save changed this character. Refresh the sheet and check before trying again.',412:'The selected rules changed. Return the build or edit the draft using an available release.'};
   throw Object.assign(Error(),{recoverable:true,publicMessage:messages[res.status]||'Check the scores, ancestry, class, skills and subclass.'});
  }
+ if(path==='pins'&&payload.cmd==='casting'&&[400,403,409,422].includes(res.status)){
+  throw Object.assign(Error(),{recoverable:true,publicMessage:res.status===409?'Campaign settings changed. Refresh rules before editing.':res.status===403?'Only the campaign DM can change spellcasting.':'Spellcasting changes could not be saved. Refresh campaign rules.'});
+ }
  if(['collections','pins'].includes(path)&&[400,403,409,422].includes(res.status)){
   if(res.status===403){reviews.reset();show('hub',true)}
   throw Object.assign(Error(),{recoverable:true,publicMessage:res.status===403?'Access changed. Refresh campaigns.':'Rules or player choices changed. Refresh rules and review again.'});

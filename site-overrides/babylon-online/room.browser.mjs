@@ -99,6 +99,7 @@ async function test(){
  assert(find('.rs-sheet h2').textContent==='Character 2','DM follows turn');
  dm=false;handlers.enter(table);await done;assert(find('.rs-sheet h2').textContent==='Character 1','player remains on own character');
  assert(diceResult(3,6,-1,()=>0).total===2,'dice modifier');
+ await checkCasting({root,node,button,profile,noop});
  customRules=await checkForge({root,node,button,press,noop,profile});
  handlers.open(table);await done;click('New character');await done;
  find('[aria-label="Character name"]').value='Example';
@@ -190,4 +191,33 @@ async function checkForge({root,node,button,press,noop,profile}){
  fill('Ritual','No');click('Save draft');await pending;
  assert(saved.kind==='Spell'&&saved.doc.rules.includes('Spell level: Cantrip'),'spell saved');
  forge.reset();panel.remove();return classRules;
+}
+
+import {setupReviews} from './reviews.mjs';
+async function checkCasting({root,node,button,profile,noop}){
+ const panel=node('section');panel.id='reviews';root.append(panel);
+ const el=id=>id==='reviews'?panel:node('div');
+ let pending,dm=true,casting={mode:'default',stamp:4,rules:'Tv5e'};
+ const api=async(route,payload)=>{
+  if(route==='pins'){
+   if(payload.cmd==='casting'){
+    assert(payload.stamp===4&&payload.mode==='slots'&&payload.campaign==='table','save selected mode and revision');
+    casting={...casting,mode:payload.mode,stamp:5};
+   }
+   return {profile,pins:[],dm,casting};
+  }
+  if(route==='collections')return {profile,groups:[]};
+  if(route==='forge')return {profile,entries:[]};
+  throw Error('Unexpected rules request');
+ };
+ const reviews=setupReviews({el,node,button,run:f=>pending=f(),api,status:noop,identity:()=>profile.tvuid,back:noop});
+ const table={id:'table',name:'Campaign'};
+ await reviews.load(table);
+ const find=q=>panel.querySelector('.castingSettings '+q);
+ assert(find('strong').textContent==='Spell points'&&find('button').disabled,'Tv5e default');
+ find('input[value=slots]').click();find('button').click();await pending;
+ assert(find('strong').textContent==='Spell slots'&&find('input[value=slots]').checked,'DM saved override');
+ dm=false;await reviews.load(table);
+ assert(!find('form')&&find('strong').textContent==='Spell slots','player cannot edit');
+ reviews.reset();panel.remove();
 }

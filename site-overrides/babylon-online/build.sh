@@ -25,5 +25,5 @@ if command -v google-chrome >/dev/null; then
   } > "$qa/test.html"
   timeout 35 google-chrome --headless --disable-gpu --disable-background-networking --user-data-dir="$qa/profile" --window-size=1440,900 --virtual-time-budget=4000 --dump-dom "file://$qa/test.html" > "$qa/result"
   grep -q 'ROOM_BROWSER_PASS' "$qa/result" || { tail -c 700 "$qa/result"; exit 1; }
-  echo 'PASS: Chrome Forge, dashboard, Codex, Session Room, character access and sheet controls'
+  echo 'PASS: Chrome campaign casting settings, Forge, dashboard, Codex, Session Room, character access and sheet controls'
 fi

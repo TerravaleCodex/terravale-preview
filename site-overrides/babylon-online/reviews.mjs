@@ -1,8 +1,9 @@
+import {castingSettings} from './casting.mjs';
 import {collectionPicker} from './collections.mjs';
 import {textChanges} from './compare.mjs';
 export function setupReviews({el,node,button,run,api,status,identity,back}){
  const panel=el('reviews');
- let groups=[],table=null,records=[],pins=[],dm=false;
+ let casting,groups=[],table=null,records=[],pins=[],dm=false;
  const find=id=>records.find(x=>x.release===id);
  const version=id=>'v'+find(id).version;
  const title=id=>find(id).title+' · '+version(id)+' · '+find(id).owner;
@@ -17,7 +18,7 @@ export function setupReviews({el,node,button,run,api,status,identity,back}){
   const next=await request('pins',{campaign:c.id,...body});
   const batch=next.dm?await request('collections',{cmd:'list',campaign:c.id}):null;
   const library=await request('forge',{cmd:'list'});
-  groups=batch?.groups||[];table=c;records=library.entries.filter(x=>x.release);pins=next.pins;dm=next.dm;
+  casting=next.casting;groups=batch?.groups||[];table=c;records=library.entries.filter(x=>x.release);pins=next.pins;dm=next.dm;
   el('hub').hidden=true;panel.hidden=false;
   render();
  }
@@ -71,6 +72,10 @@ export function setupReviews({el,node,button,run,api,status,identity,back}){
   const header=node('div',null,'line');
   header.append(node('h2',table.name),button('Refresh rules',()=>open(table)),button('Back to campaigns',back));
   panel.replaceChildren(header,node('p',dm?'Choose published versions for this campaign. Approving an update invites each current player to review it.':'Your choice applies to your membership in this campaign. Character sheets are unchanged.'));
+  if(casting)panel.append(castingSettings({node,button,setting:casting,dm,save:payload=>run(async()=>{
+   await load(table,payload);
+   status(casting?.mode===payload.mode?'Spellcasting rules saved.':'Save unconfirmed. Refresh campaign rules.');
+  })}));
   if(dm)panel.append(collectionPicker({node,button,groups,find,read,run,status,apply:async payload=>{
    const result=await request('collections',{campaign:table.id,...payload});
    await load(table);
